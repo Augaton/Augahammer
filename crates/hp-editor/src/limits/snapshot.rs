@@ -14,6 +14,8 @@ use crate::scene::{EntityNode, Owner, Renumbered, SolidNode};
 use crate::{Document, Id, IdMap, ObjRef};
 
 const CHUNK: usize = 2048;
+/// Small enough for one piece to fit a time budget of a few milliseconds when every object changed.
+const SMALL_CHUNK: usize = 64;
 const MAX_LIGHTMAP_DIM: f64 = 32.0;
 
 #[derive(Default)]
@@ -409,6 +411,14 @@ pub struct SnapshotBuilder {
     rebuilt: usize,
 }
 
+fn map_range<T: Send>(
+    shared: bool,
+    range: std::ops::Range<usize>,
+    f: impl Fn(usize) -> Option<T> + Sync + Send,
+) -> Vec<T> {
+    if shared { range.into_par_iter().filter_map(f).collect() } else { range.filter_map(f).collect() }
+}
+
 impl SnapshotBuilder {
     pub fn new() -> Self {
         Self::default()
@@ -426,8 +436,12 @@ impl SnapshotBuilder {
         self.pass = None;
     }
 
+    /// With a time budget the work stays on this thread. The shared threads may be busy for seconds (shaders, a map
+    /// that opens), and the window would freeze until one of them is free.
     pub fn step(&mut self, doc: &Document, budget: Duration) -> Option<MapSnapshot> {
         let start = Instant::now();
+        let shared = budget == Duration::MAX;
+        let chunk = if shared { CHUNK } else { SMALL_CHUNK };
         let key = pass_key(doc);
         if self.pass.as_ref().is_none_or(|p| p.key != key) {
             self.pass = Some(Pass {
@@ -446,18 +460,15 @@ impl SnapshotBuilder {
         loop {
             let pass = self.pass.as_mut()?;
             if pass.solid_pos < key.solids {
-                let end = (pass.solid_pos + CHUNK).min(key.solids);
+                let end = (pass.solid_pos + chunk).min(key.solids);
                 let cache = &self.solids;
-                let results: Vec<(Id, u64, Option<Draft<'_>>, bool)> = (pass.solid_pos..end)
-                    .into_par_iter()
-                    .filter_map(|i| {
-                        let (&id, n) = scene.solids.get_index(i)?;
-                        let fp = solid_fingerprint(n);
-                        let fresh = cache.get(&id).is_some_and(|(f, _)| *f == fp);
-                        let draft = (!fresh).then(|| solid_draft(n));
-                        Some((id, fp, draft, doc.is_solid_visible(id)))
-                    })
-                    .collect();
+                let results: Vec<(Id, u64, Option<Draft<'_>>, bool)> = map_range(shared, pass.solid_pos..end, |i| {
+                    let (&id, n) = scene.solids.get_index(i)?;
+                    let fp = solid_fingerprint(n);
+                    let fresh = cache.get(&id).is_some_and(|(f, _)| *f == fp);
+                    let draft = (!fresh).then(|| solid_draft(n));
+                    Some((id, fp, draft, doc.is_solid_visible(id)))
+                });
                 for (id, fp, draft, visible) in results {
                     let rec = match draft {
                         Some(Draft { mut rec, materials }) => {
@@ -481,19 +492,16 @@ impl SnapshotBuilder {
                 }
                 pass.solid_pos = end;
             } else if pass.entity_pos < key.entities {
-                let end = (pass.entity_pos + CHUNK).min(key.entities);
+                let end = (pass.entity_pos + chunk).min(key.entities);
                 let cache = &self.entities;
-                let results: Vec<EntityStep> = (pass.entity_pos..end)
-                    .into_par_iter()
-                    .filter_map(|i| {
-                        let (&id, n) = scene.entities.get_index(i)?;
-                        let fp = entity_fingerprint(n);
-                        let fresh = cache.get(&id).is_some_and(|(f, _)| *f == fp);
-                        let rec = (!fresh).then(|| Arc::new(EntityRec { entity: n.entity.clone() }));
-                        let solids = scene.entity_solid_count(id) as u32;
-                        Some((id, fp, rec, solids, doc.is_entity_visible(id)))
-                    })
-                    .collect();
+                let results: Vec<EntityStep> = map_range(shared, pass.entity_pos..end, |i| {
+                    let (&id, n) = scene.entities.get_index(i)?;
+                    let fp = entity_fingerprint(n);
+                    let fresh = cache.get(&id).is_some_and(|(f, _)| *f == fp);
+                    let rec = (!fresh).then(|| Arc::new(EntityRec { entity: n.entity.clone() }));
+                    let solids = scene.entity_solid_count(id) as u32;
+                    Some((id, fp, rec, solids, doc.is_entity_visible(id)))
+                });
                 for (id, fp, rec, solids, visible) in results {
                     let rec = match rec {
                         Some(r) => {

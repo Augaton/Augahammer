@@ -20,7 +20,7 @@ use super::knowledge::{AssetAnswers, ClassFacts, Knowledge, class_facts, materia
 use crate::runtime::instances::{InstanceCache, instance_target_names};
 use crate::state::{AssetStatus, AssetsApi};
 
-const SLICE: Duration = Duration::from_millis(3);
+const SLICE: Duration = Duration::from_millis(5);
 const MATERIAL_POLL: Duration = Duration::from_millis(1000);
 
 #[derive(Debug)]
