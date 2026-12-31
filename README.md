@@ -8,6 +8,8 @@
 
 Hammer Pro opens and saves standard `.vmf` files, so you can use it side by side with Hammer and Hammer++. It is written in Rust, renders with the GPU through wgpu, stays smooth on huge maps and compiles maps with its own built in compiler: no VBSP, VVIS or VRAD needed.
 
+<p align="center"><img src="assets/preview.png" alt="Hammer Pro with the camera and the three 2D views, the tool palette on the left, the object bar on the right and the entity properties window"></p>
+
 Version **2.5.3**.
 
 Russian is available for the interface and the [documentation](docs/ru/README.md). Compile settings now expose the selected external compiler's VBSP, VVIS and VRAD options. Static scenery can use physics-capable models by default; missing skies have a reported fallback and black lightmaps have a separate diagnostic.
