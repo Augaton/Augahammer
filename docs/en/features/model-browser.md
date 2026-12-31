@@ -128,7 +128,7 @@ Two toggles of **View > Display options** show the collisions of props:
 | Option | What it does | Default |
 |---|---|---|
 | **Collision models** | Draws the collision hull of props over them in the 3D view, and in the model browser preview. Also in **Settings > Rendering**. `collision_models` in `[render]`. | Off |
-| **Show model collisions** | The 3D views show each model as its collision model only (what the player bumps into); an orange box marks a model that has no collision model. Also a toolbar button. `collision_only` in `[render]`. | Off |
+| **Show model collisions** | The 3D views show each model as its collision model only (what the player bumps into); an orange box marks a model that has no collision model. Also in the **Show** menu of the toolbar. `collision_only` in `[render]`. | Off |
 
 ## Settings
 

@@ -493,7 +493,7 @@ pub fn menu_entry(
     ui.add_enabled(enabled, button)
 }
 
-fn action_item(ui: &mut Ui, state: &mut AppState, action: Action) {
+pub(crate) fn action_item(ui: &mut Ui, state: &mut AppState, action: Action) {
     if PANEL_ORDER.contains(&action) {
         panel_toggle(ui, state, action);
         return;

@@ -35,13 +35,13 @@ La barre d'outils sous les menus suit l'ordre de Hammer : la grille d'abord, pui
 3. Creuser, Grouper, Dégrouper, Ignorer les groupes.
 4. Masquer la sélection, Masquer le reste, Tout afficher.
 5. Utiliser les cordons, Outil cordon, Limite de distance circulaire.
-6. Maillage des displacements en vue 2D, Praticabilité des displacements, Afficher le nodraw, Afficher les collisions des modèles, Verrouillage des textures, Verrouillage de l'échelle des textures.
-7. Afficher les aides et sprites, Afficher les modèles, Afficher les textures outils, Afficher les objets d'éditeur, Skybox 3D, Afficher les particules, Simuler les cordes.
+6. Verrouillage des textures, Verrouillage de l'échelle des textures.
+7. Le menu **Afficher**, avec toutes les bascules des vues : aides et sprites, modèles, props dans les vues 2D, noms des entités, textures outils, nodraw, objets d'éditeur, collisions des modèles, maillage et praticabilité des displacements, herbe, skybox 3D, brouillard, particules et cordes. Il reste ouvert pendant que vous cochez ses lignes.
 8. La liste des modes de rendu 3D, Vue joueur, Vérifier les problèmes.
 9. Nouvelle map, Ouvrir une map, Enregistrer.
 10. **Compiler** (avec son icône de marteau), seul tout à droite de la première ligne : ouvre la fenêtre Compiler et lancer (le Run Map de Hammer). Pendant une compilation, le bouton garde sa taille et affiche un anneau de progression avec le pourcentage (un clic ouvre la fenêtre Compiler et lancer) et un carré d'arrêt à son extrémité droite qui annule la compilation.
 
-Par défaut, la barre d'outils reste sur une seule ligne. Quand la fenêtre est trop étroite pour tous les groupes (petit écran, grande échelle d'interface, libellés plus longs en français ou en russe), les groupes les moins utilisés passent dans le bouton **»** au bout de la ligne, dans cet ordre : les bascules d'affichage (7), les bascules de displacement et de verrou de texture (6), le groupe des cordons (5), les boutons de masquage et de groupe (4 et 3), le groupe du mode de rendu (8), les boutons de fichier (9), puis Annuler, Rétablir, Couper, Copier, Coller (2). Les groupes restants gardent leur ordre, et le menu **»** montre les groupes cachés avec les mêmes boutons, infobulles et raccourcis ; il reste ouvert pendant que vous cliquez sur ses boutons. **Compiler** est toujours le dernier à partir.
+Par défaut, la barre d'outils reste sur une seule ligne. Quand la fenêtre est trop étroite pour tous les groupes (petit écran, grande échelle d'interface, libellés plus longs en français ou en russe), les groupes les moins utilisés passent dans le bouton **»** au bout de la ligne, dans cet ordre : le menu **Afficher** (7), les bascules de verrou de texture (6), le groupe des cordons (5), les boutons de masquage et de groupe (4 et 3), le groupe du mode de rendu (8), les boutons de fichier (9), puis Annuler, Rétablir, Couper, Copier, Coller (2). Les groupes restants gardent leur ordre, et le menu **»** montre les groupes cachés avec les mêmes boutons, infobulles et raccourcis ; il reste ouvert pendant que vous cliquez sur ses boutons. **Compiler** est toujours le dernier à partir.
 
 **Personnaliser la barre d'outils** : clic droit sur la barre d'outils (sur un bouton ou entre les boutons) pour ouvrir son menu :
 
@@ -70,7 +70,7 @@ Le centre de la fenêtre est une grille de 2x2 vues : la vue 3D en haut à gauch
 
 ## Panneaux séparés
 
-Les propriétés d'entité, le navigateur de modèles et les options des outils s'ouvrent dans leur propre fenêtre déplaçable et redimensionnable dans l'éditeur, comme la fenêtre Object Properties de Hammer (`Alt+Entrée`). Fermer la fenêtre masque le panneau. **Rattacher le panneau** le place plutôt dans les onglets du panneau de droite. Pour ressortir un panneau rattaché, faites un clic droit sur son onglet puis **Détacher le panneau**, ou utilisez le bouton du même nom à côté des onglets. Le choix et la position sont conservés au redémarrage ; la visibilité reste réglée dans **Affichage > Panneaux**.
+Les propriétés d'entité, le navigateur de modèles et les options des outils s'ouvrent dans leur propre fenêtre déplaçable et redimensionnable dans l'éditeur, comme la fenêtre Object Properties de Hammer (`Alt+Entrée`). Fermer la fenêtre masque le panneau. Le bouton **Rattacher le panneau**, à côté du bouton de fermeture de la fenêtre, le place plutôt dans les onglets du panneau de droite. Pour ressortir un panneau rattaché, faites un clic droit sur son onglet puis **Détacher le panneau**, ou utilisez le bouton du même nom à côté des onglets. Le choix et la position sont conservés au redémarrage ; la visibilité reste réglée dans **Affichage > Panneaux**.
 
 ## Onglets des maps
 

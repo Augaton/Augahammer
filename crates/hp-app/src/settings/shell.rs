@@ -230,7 +230,7 @@ impl Default for UiSettings {
             show_outliner: false,
             show_model_browser: false,
             show_console: false,
-            dock_width: 260.0,
+            dock_width: 296.0,
             console_height: 150.0,
             thumbnail_size: 96.0,
             split_x: 0.5,

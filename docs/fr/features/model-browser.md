@@ -128,7 +128,7 @@ Deux options de **Affichage > Options d'affichage** montrent les collisions des 
 | Option | Effet | Défaut |
 |---|---|---|
 | **Modèles de collision** | Dessine l'enveloppe de collision des props par-dessus dans la vue 3D, et dans l'aperçu du navigateur de modèles. Aussi dans **Paramètres > Rendu**. `collision_models` dans `[render]`. | Désactivé |
-| **Afficher les collisions des modèles** | Les vues 3D montrent chaque modèle par son seul modèle de collision (ce que le joueur percute) ; une boîte orange signale un modèle sans modèle de collision. Aussi un bouton de la barre d'outils. `collision_only` dans `[render]`. | Désactivé |
+| **Afficher les collisions des modèles** | Les vues 3D montrent chaque modèle par son seul modèle de collision (ce que le joueur percute) ; une boîte orange signale un modèle sans modèle de collision. Aussi dans le menu **Afficher** de la barre d'outils. `collision_only` dans `[render]`. | Désactivé |
 
 ## Paramètres
 

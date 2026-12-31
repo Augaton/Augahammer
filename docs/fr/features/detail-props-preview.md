@@ -6,7 +6,7 @@ Les matériaux qui ont la clé `%detailtype` (les textures d'herbe de Garry's Mo
 
 ## L'activer
 
-- Le bouton **Aperçu des detail props (herbe)** de la barre d'outils (icône de feuille), à côté des boutons de brouillard.
+- **Aperçu des detail props (herbe)** dans le menu **Afficher** de la barre d'outils.
 - **Réglages > Rendu > Aperçu des detail props (herbe)**, réglage `render.detail_preview` (désactivé par défaut).
 - L'action `toggle_detail_preview`, ou l'outil MCP `detail_preview` avec `enabled` à true ou false. `detail_preview` sans argument rapporte seulement l'état.
 

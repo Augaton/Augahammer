@@ -98,7 +98,7 @@ Surtout sur **Paramètres > Vues** ; les clés `show_*` sont aussi dans le menu 
 | `show_outliner` | `false` | Onglet Arborescence. |
 | `show_model_browser` | `false` | Onglet Modèles. |
 | `show_console` | `true` | Panneau de la console. |
-| `dock_width` | `260.0` | Largeur du panneau de droite en points (tirez son bord gauche ; au moins 220). |
+| `dock_width` | `296.0` | Largeur du panneau de droite en points (tirez son bord gauche ; au moins 220). |
 | `console_height` | `150.0` | Hauteur de la console en points (tirez son bord supérieur ; au moins 60). |
 | `floating_panels` | `["entity", "models", "tool"]` | Panneaux latéraux ouverts dans des fenêtres séparées à l'intérieur de l'éditeur. Utilisez **Détacher le panneau** ou **Rattacher le panneau**. |
 | `collapsed_dock` | `[]` | Sections du panneau de droite repliées avec la flèche de leur séparateur (`selection`, `tabs`). |

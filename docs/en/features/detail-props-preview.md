@@ -6,7 +6,7 @@ Materials with the `%detailtype` key (the grass textures of Garry's Mod and the 
 
 ## Turning it on
 
-- The **Detail props preview (grass)** button in the toolbar (leaf icon), next to the fog buttons.
+- **Detail props preview (grass)** in the **Show** menu of the toolbar.
 - **Settings > Rendering > Detail props preview (grass)**, setting `render.detail_preview` (off by default).
 - The `toggle_detail_preview` action, or the MCP tool `detail_preview` with `enabled` true or false. `detail_preview` without arguments only reports.
 

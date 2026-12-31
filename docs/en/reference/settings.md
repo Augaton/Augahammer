@@ -98,7 +98,7 @@ Mostly on **Settings > Viewports**; the `show_*` toggles are also in the **View*
 | `show_outliner` | `false` | Outliner tab. |
 | `show_model_browser` | `false` | Models tab. |
 | `show_console` | `true` | Console panel. |
-| `dock_width` | `260.0` | Width of the right dock in points (drag its left edge; at least 220). |
+| `dock_width` | `296.0` | Width of the right dock in points (drag its left edge; at least 220). |
 | `console_height` | `150.0` | Height of the console in points (drag its top edge; at least 60). |
 | `floating_panels` | `["entity", "models", "tool"]` | Side panels shown in separate movable windows inside the editor. Use **Float panel** or **Dock panel** to manage them. |
 | `collapsed_dock` | `[]` | Right sidebar sections collapsed with their divider arrow (`selection`, `tabs`). |

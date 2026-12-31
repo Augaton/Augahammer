@@ -72,18 +72,7 @@ pub const TOOLBAR: [ToolbarGroup; GROUPS] = {
         g("groups", "shell.toolbar.group_groups", &[I(A::Carve), I(A::Group), I(A::Ungroup), I(A::ToggleIgnoreGroups)]),
         g("hide", "shell.toolbar.group_hide", &[I(A::HideSelected), I(A::HideUnselected), I(A::UnhideAll)]),
         g("cordon", "shell.toolbar.group_cordon", &[I(A::ToggleCordon), I(A::ToolCordon), I(A::ToggleRadiusCulling)]),
-        g(
-            "display",
-            "shell.toolbar.group_display",
-            &[
-                I(A::ToggleDispMesh2d),
-                I(A::ToggleDispWalkable),
-                I(A::ToggleNodraw),
-                I(A::ToggleCollisionOnly),
-                I(A::ToggleTextureLock),
-                I(A::ToggleTextureScaleLock),
-            ],
-        ),
+        g("display", "shell.toolbar.group_display", &[I(A::ToggleTextureLock), I(A::ToggleTextureScaleLock)]),
         g(
             "show",
             "shell.toolbar.group_show",
@@ -93,11 +82,15 @@ pub const TOOLBAR: [ToolbarGroup; GROUPS] = {
                 Props2d,
                 I(A::ToggleEntityNames),
                 I(A::ToggleToolTextures),
+                I(A::ToggleNodraw),
                 I(A::ToggleEditorObjects),
+                I(A::ToggleCollisionOnly),
+                I(A::ToggleDispMesh2d),
+                I(A::ToggleDispWalkable),
+                I(A::ToggleDetailPreview),
                 I(A::ToggleSkybox3d),
                 I(A::ToggleFogPreview),
                 I(A::ToggleFogVolumes),
-                I(A::ToggleDetailPreview),
                 I(A::ToggleParticles),
                 I(A::SimulateRopes),
             ],
@@ -111,6 +104,8 @@ pub const TOOLBAR: [ToolbarGroup; GROUPS] = {
         g("compile", "shell.toolbar.group_compile", &[Compile]),
     ]
 };
+
+const SHOW_GROUP: usize = 6;
 
 pub const HIDE_ORDER: [usize; GROUPS] = [6, 5, 4, 3, 2, 7, 8, 1, 0, 9];
 
@@ -400,6 +395,7 @@ pub fn plan_rows(
 
 const OVERFLOW_WIDTH: f32 = 28.0;
 const SEPARATOR_ESTIMATE: f32 = 8.0;
+const SHOW_ESTIMATE: f32 = 90.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ToolbarWidths {
@@ -414,7 +410,9 @@ impl ToolbarWidths {
     }
 
     fn widths(&self, items: &[Vec<ToolbarItem>; GROUPS]) -> [f32; GROUPS] {
-        std::array::from_fn(|i| self.groups[i].unwrap_or_else(|| estimate_width(&items[i])))
+        std::array::from_fn(|i| {
+            self.groups[i].unwrap_or_else(|| if i == SHOW_GROUP { SHOW_ESTIMATE } else { estimate_width(&items[i]) })
+        })
     }
 }
 
@@ -465,8 +463,27 @@ fn group_items(ui: &mut Ui, state: &mut AppState, group: &[ToolbarItem], nested:
     }
 }
 
-fn measured_group(ui: &mut Ui, state: &mut AppState, group: &[ToolbarItem], nested: bool) -> f32 {
-    ui.scope(|ui| group_items(ui, state, group, nested)).response.rect.width()
+fn measured_group(ui: &mut Ui, state: &mut AppState, group: usize, items: &[ToolbarItem]) -> f32 {
+    ui.scope(|ui| if group == SHOW_GROUP { show_menu(ui, state, items) } else { group_items(ui, state, items, false) })
+        .response
+        .rect
+        .width()
+}
+
+fn show_menu(ui: &mut Ui, state: &mut AppState, items: &[ToolbarItem]) {
+    let r = hp_app::widgets::dropdown(ui, "hp_shell_toolbar_show", t!("shell.toolbar.show"), false, |ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for item in items {
+            match *item {
+                ToolbarItem::Action(a) => crate::menu::action_item(ui, state, a),
+                ToolbarItem::Props2d => {
+                    crate::menu::submenu(ui, t!("shell.toolbar.show_props_2d"), |ui| models_2d_items(ui, state));
+                }
+                _ => {}
+            }
+        }
+    });
+    customize_popup(&r.on_hover_text(t!("shell.toolbar.group_show")), state);
 }
 
 fn toolbar_widths_id() -> egui::Id {
@@ -511,14 +528,15 @@ pub fn toolbar(ui: &mut Ui, state: &mut AppState) {
                             ui.separator();
                             memo.separator = Some(ui.cursor().min.x - start);
                         }
-                        memo.groups[g] = Some(measured_group(ui, state, &items[g], false));
+                        memo.groups[g] = Some(measured_group(ui, state, g, &items[g]));
                     }
                     if r + 1 == row_count && !plan.hidden.is_empty() {
                         overflow_button(ui, state, &plan.hidden, &items, &mut memo);
                     }
                     if r == 0 && compile {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            memo.groups[COMPILE_GROUP] = Some(measured_group(ui, state, &items[COMPILE_GROUP], false));
+                            memo.groups[COMPILE_GROUP] =
+                                Some(measured_group(ui, state, COMPILE_GROUP, &items[COMPILE_GROUP]));
                             if !row.is_empty() || !plan.hidden.is_empty() {
                                 ui.separator();
                             }
@@ -551,7 +569,10 @@ fn overflow_button(
             for &i in hidden {
                 ui.horizontal(|ui| {
                     toolbar_spacing(ui);
-                    memo.groups[i] = Some(measured_group(ui, state, &items[i], true));
+                    let width = ui.scope(|ui| group_items(ui, state, &items[i], true)).response.rect.width();
+                    if i != SHOW_GROUP {
+                        memo.groups[i] = Some(width);
+                    }
                 });
             }
             close_on_escape(ui);
@@ -678,20 +699,22 @@ fn props_2d_button(ui: &mut Ui, state: &mut AppState) -> egui::Response {
         state.settings.render.models_in_2d = if on { Models2dSetting::Boxes } else { Models2dSetting::Wireframe };
         state.settings_dirty = true;
     }
-    response.context_menu(|ui| {
-        for (mode, key) in [
-            (Models2dSetting::Boxes, "shell.render.models_boxes"),
-            (Models2dSetting::Wireframe, "shell.render.models_wire"),
-            (Models2dSetting::SelectedOnly, "shell.render.models_selected"),
-        ] {
-            if ui.selectable_label(state.settings.render.models_in_2d == mode, t!(key)).clicked() {
-                state.settings.render.models_in_2d = mode;
-                state.settings_dirty = true;
-                ui.close();
-            }
-        }
-    });
+    response.context_menu(|ui| models_2d_items(ui, state));
     response
+}
+
+fn models_2d_items(ui: &mut Ui, state: &mut AppState) {
+    for (mode, key) in [
+        (Models2dSetting::Boxes, "shell.render.models_boxes"),
+        (Models2dSetting::Wireframe, "shell.render.models_wire"),
+        (Models2dSetting::SelectedOnly, "shell.render.models_selected"),
+    ] {
+        if ui.selectable_label(state.settings.render.models_in_2d == mode, t!(key)).clicked() {
+            state.settings.render.models_in_2d = mode;
+            state.settings_dirty = true;
+            ui.close();
+        }
+    }
 }
 
 pub fn mcp_pill(ui: &mut Ui, state: &mut AppState) -> egui::Response {
@@ -889,19 +912,7 @@ fn props_2d_submenu(ui: &mut Ui, state: &mut AppState) {
         } else {
             ui.visuals().text_color()
         }),
-        |ui| {
-            for (mode, key) in [
-                (Models2dSetting::Boxes, "shell.render.models_boxes"),
-                (Models2dSetting::Wireframe, "shell.render.models_wire"),
-                (Models2dSetting::SelectedOnly, "shell.render.models_selected"),
-            ] {
-                if ui.selectable_label(state.settings.render.models_in_2d == mode, t!(key)).clicked() {
-                    state.settings.render.models_in_2d = mode;
-                    state.settings_dirty = true;
-                    ui.close();
-                }
-            }
-        },
+        |ui| models_2d_items(ui, state),
     )
     .response
     .on_hover_text(t!("shell.toolbar.props_2d_tip"));
@@ -1173,7 +1184,9 @@ pub(crate) const TR: hp_app::i18n::TrTable = &[
     ("shell.toolbar.group_groups", "Carve and groups", "Creuser et groupes"),
     ("shell.toolbar.group_hide", "Hide and show", "Masquer et afficher"),
     ("shell.toolbar.group_cordon", "Cordons", "Cordons"),
-    ("shell.toolbar.group_display", "Displacements and texture lock", "Displacements et verrouillage des textures"),
+    ("shell.toolbar.group_display", "Texture lock", "Verrouillage des textures"),
+    ("shell.toolbar.show", "Show", "Afficher"),
+    ("shell.toolbar.show_props_2d", "Props in the 2D views", "Props dans les vues 2D"),
     ("shell.toolbar.group_show", "Show in the views", "Afficher dans les vues"),
     ("shell.toolbar.group_render", "Render mode and checks", "Mode de rendu et vérifications"),
     ("shell.toolbar.group_compile", "Compile", "Compilation"),
@@ -1405,6 +1418,53 @@ mod tests {
     }
 
     #[test]
+    fn the_view_toggles_open_from_one_menu() {
+        let _lang = hp_app::testing::lang_lock();
+        crate::register_translations();
+        let mut state = hp_app::testing::test_state();
+        let ctx = egui::Context::default();
+        let mut shapes = Vec::new();
+        let mut frame = |state: &mut AppState, click: Option<egui::Pos2>| {
+            for pressed in [Some(true), Some(false), None] {
+                let events = match (click, pressed) {
+                    (Some(pos), Some(pressed)) => vec![
+                        egui::Event::PointerMoved(pos),
+                        egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: egui::Modifiers::NONE,
+                        },
+                    ],
+                    _ => Vec::new(),
+                };
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 900.0));
+                let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+                let mut out = ctx.run_ui(input, |ui| toolbar(ui, state));
+                out.textures_delta.clear();
+                shapes = out.shapes;
+            }
+            shapes.clone()
+        };
+        let show = |shapes: &[egui::epaint::ClippedShape]| {
+            shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text.starts_with(t!("shell.toolbar.show")) => {
+                    Some(t.visual_bounding_rect().center())
+                }
+                _ => None,
+            })
+        };
+        let closed = frame(&mut state, None);
+        let fog = Action::ToggleFogPreview;
+        assert!(find_text(&closed, fog.label()).is_none(), "the toggles wait in the menu");
+        let open = frame(&mut state, show(&closed));
+        let row = find_text(&open, fog.label()).expect("the menu lists the toggles by name");
+        let after = frame(&mut state, Some(row.center()));
+        assert!(state.requested_actions.contains(&fog), "a row runs its action");
+        assert!(find_text(&after, fog.label()).is_some(), "the menu stays open");
+    }
+
+    #[test]
     fn toolbar_reads_in_hammer_order() {
         use Action as A;
         let items: Vec<ToolbarItem> = TOOLBAR.iter().flat_map(|g| g.items.iter().copied()).collect();
@@ -1428,9 +1488,6 @@ mod tests {
             ToolbarItem::Action(A::ToggleCordon),
             ToolbarItem::Action(A::ToolCordon),
             ToolbarItem::Action(A::ToggleRadiusCulling),
-            ToolbarItem::Action(A::ToggleDispWalkable),
-            ToolbarItem::Action(A::ToggleNodraw),
-            ToolbarItem::Action(A::ToggleCollisionOnly),
             ToolbarItem::Action(A::ToggleTextureLock),
             ToolbarItem::Action(A::ToggleTextureScaleLock),
             ToolbarItem::Action(A::ToggleHelpers),
@@ -1536,7 +1593,7 @@ mod tests {
             .filter_map(|n| {
                 let b = n.bounds()?;
                 Some((
-                    n.label().unwrap_or_default().to_owned(),
+                    n.label().unwrap_or_default().trim_end_matches([' ', '\u{23f7}']).to_owned(),
                     egui::Rect::from_min_max(
                         egui::pos2(b.x0 as f32, b.y0 as f32),
                         egui::pos2(b.x1 as f32, b.y1 as f32),
@@ -1574,15 +1631,15 @@ mod tests {
     }
 
     #[test]
-    fn two_rows_keep_every_button_at_1280() {
+    fn two_rows_keep_every_button_in_a_narrow_window() {
         let _lang = hp_app::testing::lang_lock();
         crate::register_translations();
         let mut state = hp_app::testing::test_state();
         state.settings.workflow.toolbar_rows = 2;
-        let (row, buttons) = toolbar_frames(&mut state, egui::vec2(1280.0, 800.0));
+        let (row, buttons) = toolbar_frames(&mut state, egui::vec2(900.0, 800.0));
         assert!(row.height() > BUTTON_SIZE.y * 1.8 && row.height() < BUTTON_SIZE.y * 3.0, "{row:?}");
         assert!(!buttons.iter().any(|b| b.0 == "»"), "no » button: {buttons:?}");
-        for label in [Action::ToggleHelpers.label(), Action::SimulateRopes.label(), Action::ToggleCordon.label()] {
+        for label in [t!("shell.toolbar.show"), Action::CheckProblems.label(), Action::ToggleCordon.label()] {
             assert!(buttons.iter().any(|b| b.0 == label), "{label} in {buttons:?}");
         }
         let (wide, _) = toolbar_frames(&mut state, egui::vec2(2400.0, 800.0));
@@ -1612,7 +1669,7 @@ mod tests {
         let has = |label: &str| buttons.iter().any(|b| b.0 == label);
         assert!(!has(Action::Cut.label()) && has(Action::Copy.label()) && !has(Action::ToolCordon.label()));
         let x = |label: &str| buttons.iter().find(|b| b.0 == label).map(|b| b.1.left()).unwrap();
-        assert!(x(Action::CheckProblems.label()) < x(Action::ToggleHelpers.label()), "the order is followed");
+        assert!(x(Action::CheckProblems.label()) < x(t!("shell.toolbar.show")), "the order is followed");
         set_hidden(&mut state, "compile", true);
         let (_, buttons) = toolbar_frames(&mut state, egui::vec2(1600.0, 800.0));
         assert!(!buttons.iter().any(|b| b.0 == t!("shell.toolbar.compile")));
@@ -1718,7 +1775,8 @@ mod tests {
                 }
                 assert!(row.height() < BUTTON_SIZE.y * 2.0, "{lang:?} {width}: the toolbar wraps ({row:?})");
                 let memo: ToolbarWidths = ctx.data(|d| d.get_temp(toolbar_widths_id())).expect("widths are remembered");
-                let measured = memo.groups.iter().filter(|g| g.is_some()).count();
+                let in_overflow = |g: usize| g == SHOW_GROUP && overflow;
+                let measured = (0..GROUPS).filter(|g| memo.groups[*g].is_some() || in_overflow(*g)).count();
                 let w = memo.widths(&items);
                 let total: f32 = w.iter().sum::<f32>() + memo.separator.unwrap_or(0.0) * (GROUPS - 1) as f32;
                 if total <= width - 20.0 {

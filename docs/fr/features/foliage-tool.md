@@ -56,7 +56,7 @@ Les detail props viennent du `%detailtype` du matériau et des groupes de `detai
 - **Alpha des détails** peint l'alpha des sommets du déplacement. Sur les matériaux de mélange (WorldVertexTransition) l'alpha mélange les deux textures et choisit le groupe de détails par son `alpha`, exactement comme VBSP : peindre la couche d'herbe fait pousser l'herbe là. **Force** est l'alpha ajouté par touche.
 - **Détails par face** donne aux faces leur propre type de détail : un nom de groupe de `detail.vbsp`, `none` pour laisser une face nue même si son matériau a un `%detailtype`, ou Maj + clic pour revenir au matériau. Le type est enregistré dans le VMF comme clé de face `hp_detailtype`. Le compilateur de Hammer Pro et l'aperçu la respectent ; Hammer et Hammer++ ouvrent le fichier mais ignorent la clé.
 
-Activez l'aperçu (**Afficher l'aperçu des détails** dans le panneau, ou le bouton feuille de la barre d'outils) pour voir l'herbe suivre vos traits.
+Activez l'aperçu (**Afficher l'aperçu des détails** dans le panneau, ou le menu **Afficher** de la barre d'outils) pour voir l'herbe suivre vos traits.
 
 ## MCP
 

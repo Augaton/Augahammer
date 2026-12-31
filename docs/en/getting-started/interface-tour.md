@@ -35,13 +35,13 @@ The toolbar row under the menus follows the order of Hammer: the grid first, the
 3. Carve, Group, Ungroup, Ignore groups.
 4. Hide selected, Hide unselected, Unhide all.
 5. Use cordons, Cordon tool, Radius culling.
-6. Displacement mesh in 2D views, Displacement walkability, Show nodraw faces, Show model collisions, Texture lock, Texture scale lock.
-7. Show helpers and sprites, Show models, Show tool textures, Show editor objects, 3D skybox, Show particles, Simulate ropes.
+6. Texture lock, Texture scale lock.
+7. The **Show** menu, with every view toggle: helpers and sprites, models, props in the 2D views, entity labels, tool textures, nodraw faces, editor objects, model collisions, displacement mesh and walkability, grass, 3D skybox, fog, particles and ropes. It stays open while you tick its entries.
 8. The 3D render mode list, Player view, Check for problems.
 9. New map, Open map, Save.
 10. **Compile** (with its hammer icon), alone at the right end of the first row: it opens the Compile and run window (Hammer's Run Map). While a compile runs, the button keeps its size and shows a progress ring with the percentage (click it to open the Compile and run window) and a stop square on its right end that cancels the compile.
 
-By default the toolbar stays on one row. When the window is too narrow for every group (a small screen, a large interface scale, the longer French or Russian labels), the least used groups go into the **»** button at the end of the row, in this order: the view toggles (7), the displacement and texture lock toggles (6), the cordon group (5), the hide and group buttons (4 and 3), the render mode group (8), the file buttons (9), then Undo, Redo, Cut, Copy, Paste (2). The groups that remain keep their order, and the **»** menu shows the hidden ones with the same buttons, tooltips and shortcuts; it stays open while you click its buttons. **Compile** is always the last to go.
+By default the toolbar stays on one row. When the window is too narrow for every group (a small screen, a large interface scale, the longer French or Russian labels), the least used groups go into the **»** button at the end of the row, in this order: the **Show** menu (7), the texture lock toggles (6), the cordon group (5), the hide and group buttons (4 and 3), the render mode group (8), the file buttons (9), then Undo, Redo, Cut, Copy, Paste (2). The groups that remain keep their order, and the **»** menu shows the hidden ones with the same buttons, tooltips and shortcuts; it stays open while you click its buttons. **Compile** is always the last to go.
 
 **Customize the toolbar**: right-click the toolbar (on a button or between them) to open its menu:
 
@@ -70,7 +70,7 @@ The center of the window is a 2x2 grid of views: the 3D view at top left, Top (X
 
 ## Separate panels
 
-Entity properties, the model browser and the options of the tools open in their own movable, resizable window inside the editor, like the Object Properties window of Hammer (`Alt+Enter`). Closing the window hides the panel. **Dock panel** puts it in the tabs of the right dock instead. To take a docked panel out again, right-click its tab and choose **Float panel**, or use the **Float panel** button beside the tabs. Floating choices and window placement survive restarts; visibility still follows **View > Panels**.
+Entity properties, the model browser and the options of the tools open in their own movable, resizable window inside the editor, like the Object Properties window of Hammer (`Alt+Enter`). Closing the window hides the panel. The **Dock panel** button, beside the close button of the window, puts it in the tabs of the right dock instead. To take a docked panel out again, right-click its tab and choose **Float panel**, or use the **Float panel** button beside the tabs. Floating choices and window placement survive restarts; visibility still follows **View > Panels**.
 
 ## Map tabs
 

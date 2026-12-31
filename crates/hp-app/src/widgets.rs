@@ -553,7 +553,7 @@ pub fn dropdown(ui: &mut Ui, id_salt: &str, label: &str, highlight: bool, add: i
 pub fn tab(ui: &mut Ui, selected: bool, label: &str) -> egui::Response {
     let font = egui::TextStyle::Button.resolve(ui.style());
     let galley = ui.painter().layout_no_wrap(label.to_owned(), font, ui.visuals().text_color());
-    let size = egui::vec2(galley.size().x + 14.0, ui.spacing().interact_size.y + 4.0);
+    let size = egui::vec2(galley.size().x + 10.0, ui.spacing().interact_size.y + 4.0);
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, ui.is_enabled(), selected, label));
     if ui.is_rect_visible(rect) {

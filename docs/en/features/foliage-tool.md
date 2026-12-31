@@ -56,7 +56,7 @@ Detail props come from the `%detailtype` of the material and the groups of `deta
 - **Detail alpha** paints the displacement vertex alpha. On blend materials (WorldVertexTransition) the alpha both blends the two textures and chooses the detail group by its `alpha`, exactly like VBSP, so painting the grass layer makes grass grow there. **Strength** is the alpha added per dab.
 - **Detail per face** gives faces their own detail type: a group name of `detail.vbsp`, `none` to keep a face bare even when its material has a `%detailtype`, or Shift + click to go back to the material. The type is stored in the VMF as the side key `hp_detailtype`. The Hammer Pro compiler and the preview honour it; Hammer and Hammer++ open the file but ignore the key.
 
-Turn on the preview (**Show the detail preview** in the panel, or the leaf button of the toolbar) to watch the grass follow your strokes.
+Turn on the preview (**Show the detail preview** in the panel, or the **Show** menu of the toolbar) to watch the grass follow your strokes.
 
 ## MCP
 

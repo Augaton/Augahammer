@@ -997,7 +997,7 @@ impl HammerProApp {
             let tabs_open = !self.state.settings.ui.collapsed_dock.contains(DOCK_TABS);
             if tabs_open {
                 ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
+                    ui.spacing_mut().item_spacing.x = 0.0;
                     for (tab, label) in &tabs {
                         let selected = self.state.ui.right_tab == *tab;
                         let response = hp_app::widgets::tab(ui, selected, label.as_str());
@@ -1012,12 +1012,10 @@ impl HammerProApp {
                             }
                         });
                     }
-                    let float = ui.add(egui::Button::new("\u{29c9}").frame(false)).on_hover_text(format!(
-                        "{}\n{}",
-                        t!("dock.detach"),
-                        t!("dock.detach_tip")
-                    ));
-                    if float.clicked() {
+                    let size = egui::vec2(20.0, ui.spacing().interact_size.y);
+                    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                    let tip = format!("{}\n{}", t!("dock.detach"), t!("dock.detach_tip"));
+                    if hp_app::chrome::place_button(ui, rect, false, &tip).clicked() {
                         self.state.settings.ui.floating_panels.insert(panel_key(self.state.ui.right_tab));
                         self.state.settings_dirty = true;
                     }
@@ -1056,7 +1054,7 @@ impl HammerProApp {
     }
 
     fn floating_panels(&mut self, ctx: &egui::Context, area: egui::Rect, tabs: &[(RightTab, String)]) {
-        let size = egui::vec2(420.0, 560.0);
+        let size = egui::vec2(480.0, 560.0);
         let left_of_dock = area.right() - self.state.settings.ui.dock_width - size.x;
         for (i, (tab, label)) in tabs.iter().enumerate() {
             let step = 24.0 * (i + 1) as f32;
@@ -1069,15 +1067,12 @@ impl HammerProApp {
             hp_app::chrome::Window::new(label)
                 .id(egui::Id::unique(("hp_floating_panel", &key)))
                 .open(&mut open)
+                .dock_button(&mut redock, format!("{}\n{}", t!("dock.redock"), t!("dock.redock_tip")))
                 .default_pos(egui::pos2(left_of_dock - step, area.top() + 32.0 + step))
                 .default_size(size)
                 .min_width(240.0)
                 .resizable(true)
-                .show(ctx, |ui| {
-                    redock = ui.button(t!("dock.redock")).on_hover_text(t!("dock.redock_tip")).clicked();
-                    ui.separator();
-                    ui.push_id(&key, |ui| self.dock_panel_ui(ui, *tab));
-                });
+                .show(ctx, |ui| ui.push_id(&key, |ui| self.dock_panel_ui(ui, *tab)));
             if redock {
                 self.dock_floating_panel(*tab);
             } else if !open {
@@ -1944,7 +1939,7 @@ pub const TR: hp_app::i18n::TrTable = &[
     ("dock.expand", "Expand this section", "Déplier cette section"),
     ("dock.detach_tip", "Show this panel in its own movable, resizable window inside the editor. Other panels remain available. You can also right-click a tab.", "Afficher ce panneau dans sa propre fenêtre déplaçable et redimensionnable dans l'éditeur. Les autres panneaux restent disponibles. Vous pouvez aussi faire un clic droit sur un onglet."),
     ("dock.redock", "Dock panel", "Rattacher le panneau"),
-    ("dock.redock_tip", "Return this panel to the side tabs. Closing the floating window also docks it.", "Remettre ce panneau dans les onglets latéraux. Fermer la fenêtre flottante le rattache également."),
+    ("dock.redock_tip", "Put this panel in the tabs on the right. Closing the window hides the panel.", "Mettre ce panneau dans les onglets de droite. Fermer la fenêtre masque le panneau."),
     ("dock.textures", "Textures", "Textures"),
     ("dock.entity", "Entity", "Entité"),
     ("dock.models", "Models", "Modèles"),

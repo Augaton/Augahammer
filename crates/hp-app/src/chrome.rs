@@ -612,12 +612,13 @@ pub struct Window<'open> {
     inner: egui::Window<'open>,
     title: egui::WidgetText,
     open: Option<&'open mut bool>,
+    dock: Option<(&'open mut bool, String)>,
 }
 
 impl<'open> Window<'open> {
     pub fn new(title: impl Into<egui::WidgetText>) -> Self {
         let title: egui::WidgetText = title.into();
-        Self { inner: egui::Window::new(title.clone()).title_bar(false), title, open: None }
+        Self { inner: egui::Window::new(title.clone()).title_bar(false), title, open: None, dock: None }
     }
 
     pub fn id(mut self, id: Id) -> Self {
@@ -627,6 +628,11 @@ impl<'open> Window<'open> {
 
     pub fn open(mut self, open: &'open mut bool) -> Self {
         self.open = Some(open);
+        self
+    }
+
+    pub fn dock_button(mut self, clicked: &'open mut bool, tip: String) -> Self {
+        self.dock = Some((clicked, tip));
         self
     }
 
@@ -740,7 +746,7 @@ impl<'open> Window<'open> {
         ctx: &egui::Context,
         add_contents: impl FnOnce(&mut Ui) -> R,
     ) -> Option<egui::InnerResponse<Option<R>>> {
-        let Self { inner, title, open } = self;
+        let Self { inner, title, open, dock } = self;
         if open.as_deref() == Some(&false) {
             return None;
         }
@@ -751,8 +757,9 @@ impl<'open> Window<'open> {
             content = Some(ui.unique_id());
             let galley =
                 title.clone().into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body);
-            let close_w = if closable { FLOATING_CLOSE.x + 8.0 } else { 0.0 };
-            let min_width = galley.size().x + close_w + 8.0;
+            let buttons = u8::from(closable) + u8::from(dock.is_some());
+            let buttons_w = if buttons > 0 { f32::from(buttons) * FLOATING_CLOSE.x + 8.0 } else { 0.0 };
+            let min_width = galley.size().x + buttons_w + 8.0;
             let (row, _) = ui.allocate_exact_size(vec2(min_width, FLOATING_TITLE_HEIGHT), Sense::hover());
             ui.add_space(4.0);
             let r = add_contents(ui);
@@ -764,6 +771,12 @@ impl<'open> Window<'open> {
             }
             let row = Rect::from_x_y_ranges(span, row.y_range());
             close = floating_title_row(ui, row, galley, closable);
+            if let Some((clicked, tip)) = dock {
+                let right = row.right() - if closable { FLOATING_CLOSE.x } else { 0.0 };
+                let button =
+                    Rect::from_center_size(pos2(right - FLOATING_CLOSE.x / 2.0, row.center().y), FLOATING_CLOSE);
+                *clicked = place_button(ui, button, true, &tip).clicked();
+            }
             r
         });
         if let (Some(r), Some(content)) = (&response, content) {
@@ -774,6 +787,22 @@ impl<'open> Window<'open> {
         }
         response
     }
+}
+
+/// Small button that takes a panel out of its place (`docked` false) or puts it back (`docked` true).
+pub fn place_button(ui: &mut Ui, rect: Rect, docked: bool, tip: &str) -> egui::Response {
+    let resp = ui.interact(rect, ui.scope_id().with("hp_chrome_place"), Sense::click());
+    let name = tip.lines().next().unwrap_or_default();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+    let painter = ui.ctx().layer_painter(ui.layer_id());
+    let visuals = ui.visuals();
+    let hot = resp.hovered() || resp.is_pointer_button_down_on();
+    if hot {
+        painter.rect_filled(rect, crate::theme::RADIUS, visuals.widgets.hovered.weak_bg_fill);
+    }
+    let ink = if hot { visuals.strong_text_color() } else { visuals.text_color() };
+    paint_button_icon(&painter, rect, ChromeButton::Place, false, docked, ink);
+    resp.on_hover_text(tip)
 }
 
 fn floating_title_row(ui: &mut Ui, row: Rect, galley: std::sync::Arc<egui::Galley>, closable: bool) -> bool {
@@ -1043,6 +1072,40 @@ mod tests {
         });
         assert_eq!(content, Rect::from_min_size(Pos2::ZERO, vec2(900.0, 600.0)));
         assert!(last_geometry(&ctx, egui::ViewportId::ROOT).is_none());
+    }
+
+    #[test]
+    fn the_dock_button_sits_beside_the_close_button() {
+        let ctx = egui::Context::default();
+        let (mut open, mut dock) = (true, false);
+        let mut at = Pos2::ZERO;
+        for pressed in [None, None, Some(true), Some(false)] {
+            let mut input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
+                ..Default::default()
+            };
+            if let Some(pressed) = pressed {
+                input.events.push(egui::Event::PointerMoved(at));
+                input.events.push(egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            let mut out = ctx.run_ui(input, |ui| {
+                let r = Window::new("Entity")
+                    .id(Id::unique("hp_chrome_test_dock"))
+                    .fixed_pos([100.0, 100.0])
+                    .open(&mut open)
+                    .dock_button(&mut dock, "Dock panel".to_owned())
+                    .show(ui.ctx(), |ui| ui.label("content"));
+                let rect = r.expect("window").response.rect;
+                at = pos2(rect.right() - 8.0 - FLOATING_CLOSE.x * 1.5, rect.top() + 8.0 + FLOATING_TITLE_HEIGHT / 2.0);
+            });
+            out.textures_delta.clear();
+        }
+        assert!(dock && open, "docks without closing: dock {dock}, open {open}");
     }
 
     #[test]
