@@ -107,12 +107,17 @@ impl GameLumps {
             return Err(BspError::corrupt("a game lump lies outside of lump 35"));
         };
         let mut lumps = Vec::with_capacity(count);
+        let mut total = 0;
         for (i, e) in dir.iter().enumerate() {
             if e.id == 0 && e.len == 0 {
                 continue;
             }
             let start = (e.ofs - base) as usize;
             let n = stored_len(&dir, i, base, data.len()).unwrap_or(0);
+            total += n;
+            if total > data.len() {
+                return Err(BspError::corrupt("the game lumps overlap"));
+            }
             lumps.push(GameLump {
                 id: e.id,
                 flags: e.flags,
@@ -224,6 +229,21 @@ mod tests {
         let back = GameLumps::parse(&bytes, 2048).unwrap();
         assert_eq!(back, g);
         assert_eq!(back.get(id::STATIC_PROPS).unwrap().data().unwrap().as_ref(), raw.as_slice());
+    }
+
+    #[test]
+    fn lumps_laid_over_each_other_are_refused() {
+        let entries = 100i32;
+        let mut bytes = entries.to_le_bytes().to_vec();
+        for i in 0..entries {
+            bytes.extend_from_slice(&(i as u32 + 1).to_le_bytes());
+            bytes.extend_from_slice(&[0; 4]);
+            bytes.extend_from_slice(&1604i32.to_le_bytes());
+            bytes.extend_from_slice(&4096i32.to_le_bytes());
+        }
+        bytes.resize(1604 + 4096, 7);
+        let e = GameLumps::parse(&bytes, 0).unwrap_err().to_string();
+        assert!(e.contains("overlap"), "{e}");
     }
 
     #[test]

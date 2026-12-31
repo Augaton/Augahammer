@@ -5,7 +5,8 @@ pub fn is_blender_exe(path: &Path) -> bool {
         return false;
     }
     let stem = path.file_stem().map(|s| s.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-    stem.starts_with("blender")
+    let program = !cfg!(windows) || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"));
+    program && stem.starts_with("blender")
 }
 
 pub fn exe_names() -> &'static [&'static str] {

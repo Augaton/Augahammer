@@ -1,6 +1,6 @@
 use anyhow::{Result, bail, ensure};
 
-use super::{Change, Snapshot, digest};
+use super::{Change, MAX_CHANGE_BYTES, Snapshot, digest};
 
 const MARKER: &str = "\u{1}hp-patch\n";
 const MIN_PATCHED: usize = 160;
@@ -93,7 +93,9 @@ pub fn patch_changes(changes: &[Change], base: &Snapshot) -> Vec<Change> {
         .collect()
 }
 
+/// A patch of a few bytes stands for a whole object: the total is checked while it grows, not after.
 pub fn expand_changes(changes: &mut [Change], base: &Snapshot) -> Result<()> {
+    let mut expanded = 0usize;
     for change in changes {
         let Some(after) = change.after.as_mut() else { continue };
         if !is_patch(&after.vmf) {
@@ -102,6 +104,8 @@ pub fn expand_changes(changes: &mut [Change], base: &Snapshot) -> Result<()> {
         let before = base.0.get(&change.key).ok_or_else(|| anyhow::anyhow!("Invalid map patch"))?;
         ensure!(change.before == Some(digest(before)), "An object changed on another participant: {}", change.key);
         after.vmf = apply_patch(&before.vmf, &after.vmf)?;
+        expanded += after.vmf.len();
+        ensure!(expanded <= MAX_CHANGE_BYTES, "Change exceeds the session size limit");
     }
     Ok(())
 }
@@ -138,6 +142,24 @@ mod tests {
         let patch = encode_patch(&before, &unterminated).unwrap();
         assert_eq!(apply_patch(&before, &patch).unwrap(), unterminated);
         assert!(encode_patch(&before, "short").is_none());
+    }
+
+    #[test]
+    fn small_patches_cannot_grow_into_gigabytes() {
+        let unit = crate::document::Unit { owner: 0, hidden: false, vmf: "x\n".repeat(MAX_CHANGE_BYTES / 8) };
+        let before = Some(digest(&unit));
+        let base = Snapshot([("entity:2".to_owned(), unit.clone())].into_iter().collect());
+        let copy = Change {
+            key: "entity:2".into(),
+            before,
+            after: Some(crate::document::Unit { vmf: MARKER.to_owned(), ..unit }),
+        };
+        assert!(expand_changes(&mut vec![copy.clone(); 4], &base).is_ok());
+        let mut many = vec![copy; 1000];
+        let error = expand_changes(&mut many, &base).unwrap_err().to_string();
+        assert!(error.contains("size limit"), "{error}");
+        let held: usize = many.iter().filter_map(|c| c.after.as_ref()).map(|a| a.vmf.len()).sum();
+        assert!(held < MAX_CHANGE_BYTES * 2, "stopped at once: {held}");
     }
 
     fn cube(id: u32, x: f64, material: &str) -> crate::document::Unit {

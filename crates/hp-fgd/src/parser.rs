@@ -154,7 +154,12 @@ fn canonical(path: &Path) -> PathBuf {
 }
 
 fn find_in_dir(dir: &Path, name: &str) -> Option<PathBuf> {
-    let candidate = dir.join(name.trim().replace('\\', "/"));
+    let name = name.trim().replace('\\', "/");
+    // Only files beside this one: a shared FGD must not make Windows contact another computer.
+    if name.starts_with('/') || name.contains(':') {
+        return None;
+    }
+    let candidate = dir.join(name);
     if candidate.is_file() {
         return Some(candidate);
     }
@@ -912,6 +917,19 @@ mod tests {
 
     fn parse(src: &str) -> Fgd {
         Fgd::parse(src, None)
+    }
+
+    #[test]
+    fn includes_stay_beside_the_file() {
+        let dir = std::env::temp_dir().join(format!("hp_fgd_include_{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Base.fgd");
+        fs::write(&file, "").unwrap();
+        assert_eq!(find_in_dir(&dir, "base.fgd"), Some(file.clone()));
+        for name in [file.to_str().unwrap(), "\\\\host\\share\\base.fgd", "//host/base.fgd", "C:\\base.fgd"] {
+            assert_eq!(find_in_dir(&dir, name), None, "{name}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     fn only_class(fgd: &Fgd) -> &EntityClass {

@@ -251,6 +251,21 @@ fn capped(r: &Reader<'_>, value: i32, max: i32, what: &'static str) -> Result<i3
     Ok(value)
 }
 
+/// Tables of a real model lie side by side. Tables laid over each other would let a small file ask for more memory
+/// than there is.
+struct Room(usize);
+
+impl Room {
+    fn new(r: &Reader<'_>) -> Self {
+        Self(r.len())
+    }
+
+    fn take(&mut self, r: &Reader<'_>, count: usize, size: usize, what: &'static str) -> Result<()> {
+        self.0 = self.0.checked_sub(count * size).ok_or_else(|| r.invalid(what, count as i64))?;
+        Ok(())
+    }
+}
+
 fn count(r: &Reader<'_>, offset: usize, what: &'static str) -> Result<u32> {
     let v = r.i32(offset)?;
     u32::try_from(v).map_err(|_| r.invalid(what, i64::from(v)))
@@ -391,11 +406,13 @@ fn parse_hitbox_sets(r: &Reader<'_>) -> Result<Vec<HitboxSet>> {
     let (first, sets) =
         r.rel_table(0, r.i32(H_NUM_HITBOX_SETS + 4)?, r.i32(H_NUM_HITBOX_SETS)?, HITBOX_SET_SIZE, "hitbox set table")?;
     let mut out = Vec::with_capacity(sets);
+    let mut room = Room::new(r);
     for index in 0..sets {
         let set = first + index * HITBOX_SET_SIZE;
         let name_rel = r.i32(set)?;
         let name = if name_rel == 0 { String::new() } else { rel_str(r, set, name_rel, "hitbox set name")? };
         let (start, n) = r.rel_table(set, r.i32(set + 8)?, r.i32(set + 4)?, HITBOX_SIZE, "hitbox table")?;
+        room.take(r, n, HITBOX_SIZE, "hitbox table")?;
         let mut hitboxes = Vec::with_capacity(n);
         for i in 0..n {
             let b = start + i * HITBOX_SIZE;
@@ -486,20 +503,23 @@ fn parse_body_parts(r: &Reader<'_>) -> Result<Vec<RawBodyPart>> {
     let (start, n) =
         r.rel_table(0, r.i32(H_NUM_BODYPARTS + 4)?, r.i32(H_NUM_BODYPARTS)?, BODYPART_SIZE, "body part table")?;
     let mut parts = Vec::with_capacity(n);
+    let mut room = Room::new(r);
     for i in 0..n {
         let bp = start + i * BODYPART_SIZE;
         let (models_start, num_models) = r.rel_table(bp, r.i32(bp + 12)?, r.i32(bp + 4)?, MODEL_SIZE, "model table")?;
+        room.take(r, num_models, MODEL_SIZE, "model table")?;
         let mut models = Vec::with_capacity(num_models);
         for m in 0..num_models {
-            models.push(parse_model(r, models_start + m * MODEL_SIZE)?);
+            models.push(parse_model(r, models_start + m * MODEL_SIZE, &mut room)?);
         }
         parts.push(RawBodyPart { name: rel_str(r, bp, r.i32(bp)?, "body part name")?, base: r.i32(bp + 8)?, models });
     }
     Ok(parts)
 }
 
-fn parse_model(r: &Reader<'_>, m: usize) -> Result<RawModel> {
+fn parse_model(r: &Reader<'_>, m: usize, room: &mut Room) -> Result<RawModel> {
     let (mesh_start, num_meshes) = r.rel_table(m, r.i32(m + 76)?, r.i32(m + 72)?, MESH_SIZE, "mesh table")?;
+    room.take(r, num_meshes, MESH_SIZE, "mesh table")?;
     let mut meshes = Vec::with_capacity(num_meshes);
     for i in 0..num_meshes {
         let me = mesh_start + i * MESH_SIZE;
@@ -580,6 +600,25 @@ pub(crate) mod tests {
             self.at(off, s.as_bytes());
             self.at(off + s.len(), &[0]);
         }
+    }
+
+    #[test]
+    fn tables_laid_over_each_other_are_refused() {
+        let sets = 100;
+        let mut b = Buf::default();
+        let first = HEADER_SIZE;
+        let boxes = first + sets * HITBOX_SET_SIZE;
+        b.at(boxes + 50 * HITBOX_SIZE - 1, &[0]);
+        b.i32(H_NUM_HITBOX_SETS, sets as i32);
+        b.i32(H_NUM_HITBOX_SETS + 4, first as i32);
+        for i in 0..sets {
+            let set = first + i * HITBOX_SET_SIZE;
+            b.i32(set + 4, 50);
+            b.i32(set + 8, (boxes - set) as i32);
+        }
+        assert!(parse_hitbox_sets(&Reader::new(&b.0, FileKind::Mdl)).is_err());
+        b.i32(H_NUM_HITBOX_SETS, 1);
+        assert_eq!(parse_hitbox_sets(&Reader::new(&b.0, FileKind::Mdl)).unwrap()[0].hitboxes.len(), 50);
     }
 
     fn minimal_header() -> Buf {

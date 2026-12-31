@@ -53,7 +53,7 @@ fn object_id(block: &Block) -> Result<u32> {
 const PATH_KEYS: [&str; 8] =
     ["file", "model", "material", "texture", "detailmaterial", "skyname", "vscripts", "vscript_init_code"];
 const SCRIPT_CLASSES: [&str; 4] = ["lua_run", "logic_script", "point_servercommand", "point_clientcommand"];
-const SCRIPT_INPUTS: [&str; 4] = ["command", "runscriptcode", "runscriptfile", "runpassedcode"];
+const SCRIPT_INPUTS: [&str; 5] = ["command", "runcode", "runscriptcode", "runscriptfile", "runpassedcode"];
 
 pub fn reference_problem(value: &str, instance: bool) -> Option<&'static str> {
     if value.contains('\0') {
@@ -110,7 +110,7 @@ fn contains_ignore_case(text: &str, needle: &str) -> bool {
 }
 
 fn scan_scripts(key: &str, unit: &Unit, mut found: impl FnMut(&str, &str, &str)) {
-    if !key.starts_with("entity:")
+    if !(key.starts_with("entity:") || key == "world")
         || !SCRIPT_CLASSES.iter().chain(&SCRIPT_INPUTS).any(|name| contains_ignore_case(&unit.vmf, name))
     {
         return;
@@ -119,6 +119,10 @@ fn scan_scripts(key: &str, unit: &Unit, mut found: impl FnMut(&str, &str, &str))
     for entity in &root.children {
         let classname = entity.get("classname").unwrap_or_default();
         found(classname, "classname", classname);
+        // The compiled map keeps outputs as plain keys: one written there works like one in connections.
+        for (key, value) in entity.props.iter().filter(|(key, _)| !key.eq_ignore_ascii_case("classname")) {
+            found(classname, key, value);
+        }
         for connections in entity.children.iter().filter(|child| child.name.eq_ignore_ascii_case("connections")) {
             for (output, value) in &connections.props {
                 found(classname, output, value);
@@ -544,6 +548,12 @@ mod tests {
         };
         let plain = Unit { owner: 0, hidden: false, vmf: "entity {\"id\" \"4\" \"classname\" \"light\"}".into() };
         assert!(unit_scripts("entity:4", &plain).is_empty());
+        let as_key = Unit {
+            owner: 0,
+            hidden: false,
+            vmf: "entity {\"id\" \"5\" \"classname\" \"logic_auto\" \"OnMapSpawn\" \"x,Command,say hi,0,-1\"}".into(),
+        };
+        assert_eq!(unit_scripts("entity:5", &as_key), vec!["OnMapSpawn > Command (logic_auto, entity:5)".to_owned()]);
         assert!(unit_scripts("solid:3", &lua).is_empty(), "only entity units carry scripts");
         let change = |key: &str, unit: &Unit| Change { key: key.into(), before: None, after: Some(unit.clone()) };
         assert_eq!(script_refusal(&[change("entity:4", &plain)]), None);

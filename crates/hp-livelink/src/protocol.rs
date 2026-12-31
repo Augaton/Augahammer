@@ -17,7 +17,7 @@ pub const SESSION_STALE_SECS: u64 = 10;
 
 pub const BLOCKED_CLASSES: &[&str] =
     &["point_servercommand", "point_clientcommand", "point_broadcastclientcommand", "lua_run"];
-pub const BLOCKED_INPUTS: &[&str] = &["command", "runcode", "runpassedcode"];
+pub const BLOCKED_INPUTS: &[&str] = &["command", "runcode", "runpassedcode", "addoutput"];
 
 pub fn class_allowed(class: &str) -> bool {
     !BLOCKED_CLASSES.iter().any(|c| c.eq_ignore_ascii_case(class.trim()))
@@ -445,6 +445,7 @@ mod tests {
         assert!(input_allowed("Open"));
         assert!(!input_allowed("Command"));
         assert!(!input_allowed("RunPassedCode"));
+        assert!(!input_allowed("AddOutput"), "it could add an output that runs code");
         assert!(!input_allowed("Open; quit"));
         assert!(!input_allowed(""));
     }

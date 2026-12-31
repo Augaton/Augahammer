@@ -170,7 +170,8 @@ pub(crate) fn find_file(dir: &Path, name: &str) -> Option<PathBuf> {
             }
         }
     }
-    let mut candidates = vec![dir.join(&name), PathBuf::from(&name)];
+    // A network share named by a model of the internet would receive the Windows password hash.
+    let mut candidates = if name.starts_with("//") { Vec::new() } else { vec![dir.join(&name), PathBuf::from(&name)] };
     candidates.extend(dirs.iter().map(|d| d.join(&file)));
     for ext in ["png", "jpg", "jpeg", "tga", "bmp"] {
         candidates.extend(dirs.iter().map(|d| d.join(format!("{stem}.{ext}"))));

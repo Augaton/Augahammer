@@ -105,9 +105,12 @@ pub fn submap_dir(manifest_path: &Path) -> PathBuf {
     manifest_path.with_extension("")
 }
 
+/// Always inside the folder of the manifest: saving a manifest writes its submaps, so a shared one must not name
+/// a map somewhere else.
 pub fn submap_path(manifest_path: &Path, relative_vmf: &str) -> PathBuf {
     let mut path = submap_dir(manifest_path);
-    for part in relative_vmf.split(['\\', '/']).filter(|p| !p.is_empty() && *p != ".") {
+    let inside = |p: &&str| !p.is_empty() && !matches!(*p, "." | "..") && !p.contains(':');
+    for part in relative_vmf.split(['\\', '/']).filter(inside) {
         path.push(part);
     }
     path
@@ -330,6 +333,16 @@ mod tests {
     use super::*;
 
     const SAMPLE: &str = "\"Maps\"\n{\n\t\"VMFEntry\"\n\t{\n\t\t\"IsPrimary\" \"1\"\n\t\t\"IsProtected\" \"0\"\n\t\t\"InternalID\" \"1\"\n\t\t\"RelativeVMF\" \"example.vmf\"\n\t}\n\t\"VMFEntry\"\n\t{\n\t\t\"IsPrimary\" \"0\"\n\t\t\"IsProtected\" \"0\"\n\t\t\"InternalID\" \"2\"\n\t\t\"RelativeVMF\" \"rooms\\\\east.vmf\"\n\t}\n\t\"CordonManager\"\n\t{\n\t\t\"active\" \"0\"\n\t}\n}\n";
+
+    #[test]
+    fn submaps_stay_in_the_folder_of_the_manifest() {
+        let folder = Path::new("maps").join("town");
+        let at = |relative| submap_path(Path::new("maps/town.vmm"), relative);
+        assert_eq!(at("rooms\\east.vmf"), folder.join("rooms").join("east.vmf"));
+        assert_eq!(at("..\\..\\other\\map.vmf"), folder.join("other").join("map.vmf"));
+        assert_eq!(at("C:\\other\\map.vmf"), folder.join("other").join("map.vmf"));
+        assert_eq!(at("/etc/map.vmf"), folder.join("etc").join("map.vmf"));
+    }
 
     #[test]
     fn parses_entries_and_primary() {

@@ -32,10 +32,7 @@ pub(super) fn texture_source(doc: &Doc, dir: &Path, info: &Value) -> Option<Text
         if uri.starts_with("data:") {
             out.embedded = load_uri(uri, dir).map(|b| (b, image_ext(mime, uri)));
         } else {
-            let path = dir.join(percent_decode(uri));
-            if path.is_file() {
-                out.path = Some(path);
-            }
+            out.path = beside(dir, uri);
         }
     } else if let Some(view) = num(img, "bufferView") {
         out.embedded = doc.view(view as usize).map(|(b, _)| (b.to_vec(), image_ext(mime, "")));

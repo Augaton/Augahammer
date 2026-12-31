@@ -110,7 +110,7 @@ fn launch_args(state: &AppState, map: Option<&str>) -> Vec<String> {
     let template = game_launch::game_args_with(&state.settings.compile.game_args, GAME_FOLDER, &extra_flags(state));
     match map {
         Some(map) => {
-            let mut args = hp_compile::split_args(&template.replace("{map}", map));
+            let mut args = map_args(&template, map);
             if !template.contains("{map}") {
                 args.push("+map".to_owned());
                 args.push(map.to_owned());
@@ -119,6 +119,11 @@ fn launch_args(state: &AppState, map: Option<&str>) -> Vec<String> {
         }
         None => without_map(hp_compile::split_args(&template)),
     }
+}
+
+/// The name goes in once the line is split: a space in it must not add arguments.
+fn map_args(template: &str, map: &str) -> Vec<String> {
+    hp_compile::split_args(template).into_iter().map(|a| a.replace("{map}", map)).collect()
 }
 
 fn without_map(args: Vec<String>) -> Vec<String> {
@@ -188,7 +193,7 @@ impl HammerProApp {
             return;
         }
         let template = game_launch::game_args_with(&self.state.settings.compile.game_args, &p.game_arg(), &[]);
-        let args = hp_compile::split_args(&template.replace("{map}", map));
+        let args = map_args(&template, map);
         if hp_compile::sandbox::is_sandboxed() {
             self.state.log(Severity::Info, format!("{} {}", exe.display(), args.join(" ")));
             return;
@@ -463,6 +468,12 @@ pub(crate) const TR: TrTable = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_map_name_never_adds_arguments() {
+        let args = map_args("-console +map {map} +skill 1", "gm_x +exec evil");
+        assert_eq!(args, ["-console", "+map", "gm_x +exec evil", "+skill", "1"]);
+    }
 
     #[test]
     fn the_fast_start_defaults_are_added_once() {

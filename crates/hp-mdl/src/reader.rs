@@ -84,6 +84,10 @@ impl<'a> Reader<'a> {
         Ok(out)
     }
 
+    pub(crate) fn len(&self) -> usize {
+        self.data.len()
+    }
+
     pub(crate) fn cstr(&self, offset: usize, what: &'static str) -> Result<String> {
         let tail = self.data.get(offset..).ok_or_else(|| self.oob(what, offset as i64, 1))?;
         let window = &tail[..tail.len().min(MAX_CSTR)];

@@ -6,7 +6,7 @@ local DIR = "hammerpro_livelink"
 local NET = "hammerpro_livelink"
 local INJECT = "RunString(file.Read('hammerpro_livelink/addon.txt','DATA') or '','hammerpro_livelink')"
 local BLOCKED = { point_servercommand = true, point_clientcommand = true, point_broadcastclientcommand = true, lua_run = true }
-local BLOCKED_INPUT = { command = true, runcode = true, runpassedcode = true }
+local BLOCKED_INPUT = { command = true, runcode = true, runpassedcode = true, addoutput = true }
 
 local src = debug.getinfo(1, "S")
 src = src and src.source or ""

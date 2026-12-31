@@ -14,7 +14,8 @@ use super::frame::{
 };
 use super::host::{Joining, Network};
 use super::queue::{Body, Kind, Outgoing, PEER_BACKLOG_BYTES, PeerQueue};
-use super::{DEADLINE, HANDSHAKE_DEADLINE, INITIAL_JOIN_DEADLINE, MAX_FRAME, WRITE_STALL};
+use super::{DEADLINE, HANDSHAKE_DEADLINE, INITIAL_JOIN_DEADLINE, WRITE_STALL};
+use crate::document::MAX_CHANGE_BYTES;
 use crate::moderation::{BanList, Bucket, PasswordLimiter, Window};
 use crate::protocol::{
     self, ConnectionMode, Invitation, Keys, LEGACY_ALPN, LEGACY_REFUSAL, LegacyWire, Refusal, Refused, Transcript, Wire,
@@ -23,7 +24,9 @@ use crate::protocol::{
 pub(crate) const MAX_HANDSHAKES: usize = 16;
 pub(crate) const MAX_HANDSHAKES_PER_ADDRESS: usize = 4;
 pub(crate) const PEER_QUEUE_BYTES: usize = 24 * 1024 * 1024;
-pub(crate) const PEER_FRAME_LIMIT: usize = MAX_FRAME;
+/// The longest message a guest may send: the largest edit a session accepts, and its envelope. Anything longer is
+/// refused before it is read into memory.
+pub(crate) const PEER_FRAME_LIMIT: usize = MAX_CHANGE_BYTES + 64 * 1024;
 pub(crate) const MESSAGE_OVERHEAD: usize = 1024;
 pub(crate) const PEER_MESSAGES_PER_SECOND: f64 = 64.0;
 pub(crate) const PEER_MESSAGE_BURST: f64 = 128.0;
@@ -208,7 +211,6 @@ pub(crate) async fn accept_loop(
     mode: ConnectionMode,
 ) {
     let permits = Arc::new(Semaphore::new(MAX_HANDSHAKES));
-    let large = Arc::new(Semaphore::new(MAX_FRAME));
     while let Some(incoming) = endpoint.accept().await {
         let ip = match incoming.remote_addr() {
             IncomingAddr::Ip(address) => Some(address.ip()),
@@ -223,12 +225,12 @@ pub(crate) async fn accept_loop(
             incoming.refuse();
             continue;
         };
-        let (gate, network, large) = (gate.clone(), network.clone(), large.clone());
+        let (gate, network) = (gate.clone(), network.clone());
         tokio::spawn(async move {
             let held = HandshakeSlot { _permit: permit, _address: slot };
             let Ok(Ok(connection)) = tokio::time::timeout(HANDSHAKE_DEADLINE, incoming).await else { return };
             let retained = connection.clone();
-            if serve_peer(connection, gate, network, mode, held, large).await.is_err() {
+            if serve_peer(connection, gate, network, mode, held).await.is_err() {
                 retained.close(1u32.into(), b"Authentication or protocol error");
             }
         });
@@ -323,7 +325,6 @@ pub(crate) async fn serve_peer(
     network: channel::Sender<Network>,
     mode: ConnectionMode,
     held: HandshakeSlot,
-    large: Arc<Semaphore>,
 ) -> Result<()> {
     if connection.alpn() == LEGACY_ALPN {
         return refuse_legacy(&connection).await;
@@ -387,12 +388,8 @@ pub(crate) async fn serve_peer(
                 network.send(Network::Oversized { id: id.clone(), generation, sequence, size }).await?;
                 continue;
             }
-            let mut permit = Vec::with_capacity(2);
-            if size > PEER_QUEUE_BYTES {
-                permit.push(large.clone().acquire_many_owned(u32::try_from(size).unwrap_or(u32::MAX)).await?);
-            }
-            let reserved = (size + MESSAGE_OVERHEAD).min(PEER_QUEUE_BYTES);
-            permit.push(budget.clone().acquire_many_owned(u32::try_from(reserved).unwrap_or(u32::MAX)).await?);
+            let reserved = u32::try_from(size + MESSAGE_OVERHEAD).unwrap_or(u32::MAX);
+            let permit = vec![budget.clone().acquire_many_owned(reserved).await?];
             let Ok(message) = read_body(&mut recv, &header, DEADLINE).await.and_then(|payload| decode(&payload)) else {
                 return Ok(Some(Refused::new(Refusal::Protocol)));
             };

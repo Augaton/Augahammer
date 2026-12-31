@@ -186,6 +186,8 @@ pub struct ParseIssues {
     pub unterminated_string: bool,
     pub stray_closes: usize,
     pub missing_values: usize,
+    /// Reading stopped at `MAX_DEPTH` nested blocks.
+    pub too_deep: bool,
 }
 
 impl ParseIssues {
@@ -194,12 +196,17 @@ impl ParseIssues {
     }
 
     pub fn is_truncated(&self) -> bool {
-        self.unterminated_string || self.unclosed_blocks > 0
+        self.unterminated_string || self.unclosed_blocks > 0 || self.too_deep
     }
 }
 
+/// Blocks inside blocks are read, copied and freed by functions that call themselves: a file of the internet with a
+/// million of them would exhaust the stack and close the program. Real files stay far below.
+pub const MAX_DEPTH: usize = 256;
+
 pub fn parse(src: &str) -> Result<Block, KvError> {
-    Ok(parse_with_issues(src).0)
+    let (root, issues) = parse_with_issues(src);
+    if issues.too_deep { Err(KvError::Invalid("nesting limit exceeded".into())) } else { Ok(root) }
 }
 
 pub fn parse_bounded(src: &str, max_depth: usize) -> Result<Block, KvError> {
@@ -245,6 +252,10 @@ pub fn parse_with_issues(src: &str) -> (Block, ParseIssues) {
         match tok {
             Tok::Open => {
                 let name = pending_key.take().unwrap_or("");
+                if stack.len() > MAX_DEPTH {
+                    issues.too_deep = true;
+                    break;
+                }
                 stack.push(Block::new(name));
             }
             Tok::Close => {
@@ -321,6 +332,9 @@ pub fn parse_ref(src: &str) -> BlockRef<'_> {
         match tok {
             Tok::Open => {
                 let name = pending_key.take().unwrap_or("");
+                if stack.len() > MAX_DEPTH {
+                    break;
+                }
                 stack.push(BlockRef { name, ..BlockRef::default() });
             }
             Tok::Close => {
@@ -414,6 +428,18 @@ mod tests {
         let quoted = "a {\"value\" \"{{{{}}}}\" // {{{\n}";
         assert_eq!(parse_bounded(quoted, 1).unwrap().child("a").unwrap().get("value"), Some("{{{{}}}}"));
         assert!(parse_bounded("a {\"key\"", 128).is_err());
+    }
+
+    #[test]
+    fn endless_nesting_does_not_exhaust_the_stack() {
+        let deep = "a{".repeat(1_000_000);
+        assert!(parse(&deep).is_err() && parse_bytes(deep.as_bytes()).is_err());
+        let (root, issues) = parse_with_issues(&deep);
+        assert!(issues.too_deep && issues.is_truncated() && !issues.is_clean());
+        assert_eq!(root.clone(), root);
+        assert_eq!(parse_ref(&deep).to_block(), root);
+        let allowed = "a{".repeat(MAX_DEPTH) + &"}".repeat(MAX_DEPTH);
+        assert!(parse(&allowed).is_ok() && parse_with_issues(&allowed).1.is_clean());
     }
 
     #[test]

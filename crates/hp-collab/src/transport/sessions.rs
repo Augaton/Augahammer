@@ -154,10 +154,10 @@ fn a_guest_edit_above_the_session_limits_is_rejected_with_a_reason_and_the_guest
         outcome.is_some()
     });
     if bytes > crate::document::MAX_CHANGE_BYTES {
-        assert!(matches!(outcome, Some(Some(_))), "the document size limit answers with a rejection");
+        assert!(matches!(outcome, Some(Some(_))), "the size limit answers with a rejection");
     }
     if let Some(Some(rejection)) = &outcome {
-        assert_eq!(rejection.code, EditRefusal::Document, "{rejection}");
+        assert_eq!(rejection.code, EditRefusal::TooLarge, "{rejection}");
         assert!(!rejection.detail.is_empty());
     }
     let mut state = map.clone();

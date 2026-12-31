@@ -34,7 +34,15 @@ fn load_uri(uri: &str, dir: &Path) -> Option<Vec<u8>> {
         let (_, data) = rest.split_once(";base64,")?;
         return base64(data);
     }
-    std::fs::read(dir.join(percent_decode(uri))).ok()
+    std::fs::read(beside(dir, uri)?).ok()
+}
+
+/// A file named by the model, relative to it as the format asks. A model of the internet must not make the program
+/// open a network share (which sends the Windows password hash) or a device that never ends.
+fn beside(dir: &Path, uri: &str) -> Option<std::path::PathBuf> {
+    let name = percent_decode(uri).replace('\\', "/");
+    let drive = name.as_bytes().get(1) == Some(&b':');
+    (!name.starts_with('/') && !drive).then(|| dir.join(name)).filter(|p| p.is_file())
 }
 
 fn percent_decode(s: &str) -> String {
@@ -93,6 +101,9 @@ impl Doc<'_> {
         };
         if let Some(sparse) = a.get("sparse") {
             let k = num(sparse, "count")? as usize;
+            if k > count {
+                return None;
+            }
             let idx = sparse.get("indices")?;
             let (idata, _) = self.view(num(idx, "bufferView")? as usize)?;
             let ioff = num(idx, "byteOffset").unwrap_or(0) as usize;
@@ -492,6 +503,36 @@ mod tests {
         let draco = r#"{"asset":{"version":"2.0"},"extensionsRequired":["KHR_draco_mesh_compression"],"meshes":[]}"#;
         let e = read(draco.as_bytes(), Path::new(".")).unwrap_err().to_string();
         assert!(e.contains("Draco"), "{e}");
+    }
+
+    #[test]
+    fn a_model_cannot_ask_for_endless_memory_or_files_elsewhere() {
+        let sparse = |count: u64| {
+            format!(
+                r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+                "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}}}}]}}],
+                "buffers":[{{"byteLength":48,"uri":"data:application/octet-stream;base64,{}"}}],
+                "bufferViews":[{{"buffer":0,"byteLength":48}}],
+                "accessors":[{{"componentType":5126,"count":3,"type":"VEC3","sparse":{{"count":{count},
+                    "indices":{{"bufferView":0,"componentType":5123}},"values":{{"bufferView":0}}}}}}]}}"#,
+                encode64(&[0; 48])
+            )
+        };
+        assert!(read(sparse(3).as_bytes(), Path::new(".")).is_ok());
+        let _ = read(sparse(1_000_000_000_000).as_bytes(), Path::new("."));
+        let dir = std::env::temp_dir().join(format!("hp_meshio_beside_{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("textures")).unwrap();
+        std::fs::write(dir.join("textures").join("a b.png"), b"x").unwrap();
+        assert!(beside(&dir, "textures/a%20b.png").is_some());
+        let whole = dir.join("textures").join("a b.png");
+        for uri in ["/dev/zero", "//host/share/a.png", "\\\\host\\share\\a.png", "C:/a.png", whole.to_str().unwrap()] {
+            assert!(beside(&dir, uri).is_none(), "{uri}");
+        }
+        assert!(
+            crate::find_file(&dir, "\\\\host\\share\\a b.png").is_some_and(|p| p == whole),
+            "found beside the model"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
