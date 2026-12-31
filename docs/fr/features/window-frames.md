@@ -2,11 +2,11 @@
 
 # Cadres de fenêtre et fenêtres séparées
 
-Hammer Pro dessine son propre cadre de fenêtre : une barre de titre qui contient les menus, des coins arrondis, une fine bordure et une ombre douce. Si ce cadre vous pose problème (bureau à distance, certains gestionnaires de fenêtres), vous pouvez revenir aux cadres de votre système. Certains outils peuvent aussi sortir de la fenêtre principale et vivre dans leur propre fenêtre, sur un autre écran par exemple.
+Hammer Pro dessine son propre cadre de fenêtre : une barre de titre, des coins arrondis, une fine bordure et une ombre douce. Si ce cadre vous pose problème (bureau à distance, certains gestionnaires de fenêtres), vous pouvez revenir aux cadres de votre système. Certains outils peuvent aussi sortir de la fenêtre principale et vivre dans leur propre fenêtre, sur un autre écran par exemple.
 
 ## Le cadre Hammer Pro
 
-La fenêtre principale n'a pas de barre de titre système. Sa propre barre de titre affiche les menus, le titre de la fenêtre (`<map> - Hammer Pro`) et trois boutons : **Réduire**, **Agrandir** (ou **Restaurer**) et **Fermer**.
+La fenêtre principale n'a pas de barre de titre système. Sa propre barre de titre affiche le titre de la fenêtre (`Hammer Pro - [<map>]`) et trois boutons : **Réduire**, **Agrandir** (ou **Restaurer**) et **Fermer**.
 
 | Geste | Effet |
 | --- | --- |

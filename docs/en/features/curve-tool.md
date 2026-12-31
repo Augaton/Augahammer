@@ -6,7 +6,7 @@ The curve tool builds curved walls, rails, kerbs, pipes seen from above or ramps
 
 ## Opening it
 
-- **Tools > Active tool > Curve tool**, the tool palette (creation group, next to the polygon tool), or `Shift+U`.
+- **Tools > Active tool > Curve tool**, the tool palette (creation group, first button), or `Shift+U`.
 - The tool draws in the 2D views; the 3D view shows the live preview, its point handles can be dragged onto surfaces and vertices, and **Pick from faces** works there too (see below).
 
 ## Drawing the curve

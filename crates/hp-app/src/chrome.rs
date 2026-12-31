@@ -256,7 +256,7 @@ impl ChromeSpec {
             resizable: true,
             external: false,
             native,
-            logo: false,
+            logo: true,
         }
     }
 
@@ -510,10 +510,6 @@ impl Chrome {
         Some(r)
     }
 
-    pub fn set_title_left(&mut self, x: f32) {
-        self.title_used = x;
-    }
-
     pub fn body<R>(&mut self, ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         if self.spec.native {
             return add(ui);
@@ -554,7 +550,7 @@ impl Chrome {
             return;
         }
         let c = colors(self.focused);
-        let free_left = self.title_used + 16.0;
+        let free_left = self.title_used + 4.0;
         let free_right = caption.right() - 12.0;
         if free_right - free_left < 24.0 {
             return;
@@ -572,13 +568,7 @@ impl Chrome {
         job.wrap.break_anywhere = true;
         let galley = ui.painter().layout_job(job);
         let size = galley.size();
-        let center = self.geom.title.center().x;
-        let x = if center - size.x / 2.0 >= free_left && center + size.x / 2.0 <= free_right {
-            center - size.x / 2.0
-        } else {
-            free_left
-        };
-        let pos = pos2(x, self.geom.title.center().y - size.y / 2.0);
+        let pos = pos2(free_left, self.geom.title.center().y - size.y / 2.0);
         let text_rect = Rect::from_min_size(pos, size);
         ui.painter().galley(pos, galley, c.text_weak);
         if let (Some(caption), Some(tip)) = (self.caption.take(), self.spec.title_tooltip.as_ref())

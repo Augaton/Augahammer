@@ -120,7 +120,7 @@ fn icon_glyphs_exist() {
     for tab in SettingsTab::ALL {
         glyphs.push(tab.icon());
     }
-    glyphs.push(crate::menu::DIRTY_MARKER);
+    glyphs.push(hp_app::chrome::DIRTY_MARKER);
     let font = egui::FontId::proportional(14.0);
     let missing: Vec<&str> = glyphs.into_iter().filter(|g| !ctx.fonts_mut(|f| f.has_glyphs(&font, g))).collect();
     assert!(missing.is_empty(), "missing glyphs: {missing:?}");
@@ -142,7 +142,6 @@ fn panels_render_in_both_languages() {
         state.doc.select_all();
         run_ui(&mut state, |ui, state| {
             shell.menu_bar(ui, state);
-            shell.title_menus(ui, state);
             shell.toolbar(ui, state);
             shell.tool_palette(ui, state);
             shell.status_bar(ui, state, Some("Drag to create a block".into()));

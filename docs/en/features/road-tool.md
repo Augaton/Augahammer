@@ -16,7 +16,7 @@ MCP `create_road` and `edit_road` accept `optimize`; `get_road` reports it. The 
 
 ## Opening it
 
-- **Tools > Active tool > Road tool** or the tool palette (creation group, after the sprinkle tool). It has no default shortcut; you can give it one in **Settings > Keyboard**.
+- **Tools > Active tool > Road tool** or the tool palette (creation group, after the curve tool). It has no default shortcut; you can give it one in **Settings > Keyboard**.
 - **Tools > Curves and roads > Edit road** reopens the road of the selected brush (see below). **Tools > Curves and roads > Edit curve** does the same when the selected brush belongs to a road.
 - The command palette (`Ctrl+P`) has both commands.
 

@@ -9,8 +9,6 @@ use crate::common::{Check, accent_text, action_check, action_enabled, close_on_e
 
 const MENU_MIN_WIDTH: f32 = 230.0;
 
-pub const DIRTY_MARKER: &str = "\u{23FA}";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Builtin {
     Recent,
@@ -525,9 +523,7 @@ pub fn menu_bar(ui: &mut Ui, state: &mut AppState) {
     menu_bar_with(ui, state, &mut []);
 }
 
-fn menus(ui: &mut Ui, state: &mut AppState, extensions: &mut [MenuExtension]) -> f32 {
-    hp_app::widgets::logo(ui, 18.0).on_hover_text(t!("app.name"));
-    ui.add_space(2.0);
+fn menus(ui: &mut Ui, state: &mut AppState, extensions: &mut [MenuExtension]) {
     for cat in Category::ALL {
         if !menu_has_entries(cat, extensions) {
             continue;
@@ -557,32 +553,10 @@ fn menus(ui: &mut Ui, state: &mut AppState, extensions: &mut [MenuExtension]) ->
         close_on_escape(ui);
     });
     mcp_menu(ui, state);
-    ui.cursor().left()
-}
-
-pub fn title_menus_with(ui: &mut Ui, state: &mut AppState, extensions: &mut [MenuExtension]) -> f32 {
-    egui::MenuBar::new().ui(ui, |ui| menus(ui, state, extensions)).inner
 }
 
 pub fn menu_bar_with(ui: &mut Ui, state: &mut AppState, extensions: &mut [MenuExtension]) {
-    egui::MenuBar::new().ui(ui, |ui| {
-        menus(ui, state, extensions);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let dirty = state.doc.is_dirty();
-            let title = state.map_title();
-            let text = if dirty { format!("{DIRTY_MARKER} {title}") } else { title };
-            let mut rich = RichText::new(text).small();
-            rich =
-                if dirty { rich.color(accent_text(ui.visuals())) } else { rich.color(ui.visuals().weak_text_color()) };
-            let r = ui.label(rich);
-            let tip = match state.doc.path() {
-                Some(p) => p.display().to_string(),
-                None => t!("shell.menu.not_saved_yet").to_owned(),
-            };
-            let tip = if dirty { format!("{tip}\n{}", t!("shell.menu.unsaved_changes")) } else { tip };
-            r.on_hover_text(tip);
-        });
-    });
+    egui::MenuBar::new().ui(ui, |ui| menus(ui, state, extensions));
 }
 
 fn mcp_menu(ui: &mut Ui, state: &mut AppState) {

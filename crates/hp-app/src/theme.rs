@@ -30,39 +30,39 @@ const fn c(r: u8, gr: u8, b: u8) -> Color32 {
 }
 
 pub const DARK: Palette = Palette {
-    bg0: c(0x15, 0x17, 0x1A),
-    bg1: c(0x1E, 0x21, 0x25),
-    bg2: c(0x25, 0x28, 0x2D),
-    bg3: c(0x2E, 0x32, 0x38),
-    bg4: c(0x3A, 0x3F, 0x47),
-    border: c(0x34, 0x38, 0x3F),
-    border_strong: c(0x50, 0x57, 0x61),
-    selection: c(0x2C, 0x4A, 0x70),
-    text: c(0xE4, 0xE7, 0xEB),
-    text_weak: c(0x9A, 0xA2, 0xAD),
-    text_faint: c(0x6A, 0x72, 0x7D),
+    bg0: g(0x28),
+    bg1: g(0x37),
+    bg2: g(0x40),
+    bg3: g(0x4A),
+    bg4: g(0x58),
+    border: g(0x1F),
+    border_strong: g(0x6E),
+    selection: c(0x2A, 0x4C, 0x70),
+    text: g(0xEC),
+    text_weak: g(0xB0),
+    text_faint: g(0x80),
     strong: g(0xFF),
-    inverse: c(0x15, 0x17, 0x1A),
+    inverse: g(0x1A),
 };
 
 pub const LIGHT: Palette = Palette {
     bg0: g(0xFF),
-    bg1: c(0xF1, 0xF3, 0xF6),
-    bg2: c(0xFA, 0xFB, 0xFC),
-    bg3: c(0xE3, 0xE7, 0xEC),
-    bg4: c(0xD5, 0xDB, 0xE2),
-    border: c(0xD0, 0xD6, 0xDD),
-    border_strong: c(0xA9, 0xB2, 0xBD),
-    selection: c(0xBF, 0xD8, 0xF6),
-    text: c(0x16, 0x1A, 0x1F),
-    text_weak: c(0x5E, 0x67, 0x72),
-    text_faint: c(0x93, 0x9B, 0xA6),
+    bg1: g(0xF0),
+    bg2: g(0xF9),
+    bg3: g(0xE1),
+    bg4: c(0xCC, 0xE4, 0xF7),
+    border: g(0xC8),
+    border_strong: g(0x7A),
+    selection: c(0x99, 0xD1, 0xFF),
+    text: g(0x00),
+    text_weak: g(0x5A),
+    text_faint: g(0x8A),
     strong: g(0x00),
     inverse: g(0xFF),
 };
 
 pub const DEFAULT_ACCENT: Color32 = c(0x4C, 0x9B, 0xFF);
-pub const DEFAULT_ACCENT_LIGHT: Color32 = c(0x1F, 0x6F, 0xD6);
+pub const DEFAULT_ACCENT_LIGHT: Color32 = c(0x00, 0x78, 0xD7);
 
 pub const MONO_DARK: Palette = Palette {
     bg0: g(0x0A),
@@ -338,9 +338,7 @@ pub const VIEW_WARNING: Color32 = Color32::from_rgb(240, 200, 80);
 pub const VIEW_ERROR: Color32 = Color32::from_rgb(255, 95, 90);
 pub const VIEW_INFO: Color32 = Color32::from_rgb(80, 220, 255);
 
-pub const RADIUS: u8 = 4;
-pub const WINDOW_RADIUS: u8 = 8;
-pub const MENU_RADIUS: u8 = 6;
+pub const RADIUS: u8 = 0;
 
 pub fn visuals(theme: ThemeChoice) -> Visuals {
     visuals_with(theme, accent_for(theme == ThemeChoice::Dark))
@@ -377,16 +375,16 @@ fn gray_visuals(theme: ThemeChoice) -> Visuals {
     v.faint_bg_color = if is_monochrome() {
         if dark { g(0x15) } else { g(0xF0) }
     } else if dark {
-        c(0x1A, 0x1C, 0x20)
+        g(0x32)
     } else {
-        c(0xEA, 0xED, 0xF1)
+        g(0xE8)
     };
     v.extreme_bg_color = p.bg0;
     v.text_edit_bg_color = Some(p.bg0);
     v.code_bg_color = p.bg0;
     v.window_stroke = Stroke::new(1.0, p.border);
-    v.window_corner_radius = CornerRadius::same(WINDOW_RADIUS);
-    v.menu_corner_radius = CornerRadius::same(MENU_RADIUS);
+    v.window_corner_radius = CornerRadius::same(RADIUS);
+    v.menu_corner_radius = CornerRadius::same(RADIUS);
     let shadow_alpha = if dark { 140 } else { 40 };
     v.window_shadow =
         egui::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(shadow_alpha) };

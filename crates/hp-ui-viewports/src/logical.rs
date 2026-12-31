@@ -54,24 +54,21 @@ pub(crate) fn view_ui(
 }
 
 fn header_ui(ui: &mut egui::Ui, state: &mut AppState, index: usize, maximized: bool) {
-    egui::Frame::new().fill(paint::PILL_BG).corner_radius(4).inner_margin(egui::Margin::symmetric(3, 1)).show(
-        ui,
-        |ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            let focused = state.ui.focused_view == Some(index);
-            let label = crate::view_label(ui, t!(QuadrantView::Logical.label_key()), focused)
-                .on_hover_text(t!("viewport.change_view"));
-            if label.double_clicked() {
-                crate::toggle_maximize(state, index);
-                egui::Popup::close_all(ui.ctx());
-            }
-            egui::Popup::menu(&label).show(|ui| {
-                ui.set_min_width(170.0);
-                view_type_menu(ui, state, index, QuadrantView::Logical);
-            });
-            maximize_button(ui, state, index, maximized);
-        },
-    );
+    egui::Frame::new().fill(paint::LABEL_BG).inner_margin(egui::Margin::symmetric(3, 1)).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let focused = state.ui.focused_view == Some(index);
+        let label = crate::view_label(ui, &t!(QuadrantView::Logical.label_key()).to_lowercase(), focused)
+            .on_hover_text(t!("viewport.change_view"));
+        if label.double_clicked() {
+            crate::toggle_maximize(state, index);
+            egui::Popup::close_all(ui.ctx());
+        }
+        egui::Popup::menu(&label).show(|ui| {
+            ui.set_min_width(170.0);
+            view_type_menu(ui, state, index, QuadrantView::Logical);
+        });
+        maximize_button(ui, state, index, maximized);
+    });
 }
 
 pub(crate) fn view_type_menu(ui: &mut egui::Ui, state: &mut AppState, index: usize, current: QuadrantView) {

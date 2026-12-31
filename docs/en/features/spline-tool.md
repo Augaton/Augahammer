@@ -6,7 +6,7 @@ The spline tool draws an editable 3D path and generates objects along it: fences
 
 ## Opening it
 
-- **Tools > Curves and roads > Spline tool**, or its button in the tool palette (creation group, after the pipe tool). It has no default shortcut.
+- **Tools > Curves and roads > Spline tool**, or its button in the tool palette (creation group, after the catwalk tool). It has no default shortcut.
 - **Tools > Curves and roads > Edit spline** opens the tool on the selected spline (select its anchor or any object generated along it). Opening the tool while a spline is selected does the same.
 - **Tools > Curves and roads > Bake spline to plain objects** removes the spline and keeps its objects as ordinary objects.
 

@@ -2,11 +2,11 @@
 
 # Window frames and separate windows
 
-Hammer Pro draws its own window frame: a title bar that holds the menus, rounded corners, a thin border and a soft shadow. If the frame gives you trouble (remote desktop, some window managers), you can switch to the frames of your system. Some tools can also leave the main window and live in windows of their own, on another screen for example.
+Hammer Pro draws its own window frame: a title bar, rounded corners, a thin border and a soft shadow. If the frame gives you trouble (remote desktop, some window managers), you can switch to the frames of your system. Some tools can also leave the main window and live in windows of their own, on another screen for example.
 
 ## The Hammer Pro frame
 
-The main window has no system title bar. Its own title bar shows the menus, the title of the window (`<map> - Hammer Pro`) and three buttons: **Minimize**, **Maximize** (or **Restore**) and **Close**.
+The main window has no system title bar. Its own title bar shows the title of the window (`Hammer Pro - [<map>]`) and three buttons: **Minimize**, **Maximize** (or **Restore**) and **Close**.
 
 | Gesture | What it does |
 | --- | --- |

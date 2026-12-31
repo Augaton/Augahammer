@@ -45,8 +45,8 @@ Surtout sur **Paramètres > Vues** ; les clés `show_*` sont aussi dans le menu 
 | `show_3d_grid` | `false` | Grille dans la vue 3D (page Vues). |
 | `grid_highlight_every` | `8` | Une ligne de grille 2D sur N est mise en valeur. |
 | `show_1024_grid` | `true` | Lignes toutes les 1024 unités dans les vues 2D. |
-| `background_2d` | `[20, 20, 22]` | Couleur de fond des vues 2D (RVB). |
-| `background_3d` | `[36, 38, 44]` | Couleur de fond de la vue 3D (RVB). |
+| `background_2d` | `[0, 0, 0]` | Couleur de fond des vues 2D (RVB). |
+| `background_3d` | `[30, 30, 30]` | Couleur de fond de la vue 3D (RVB). |
 | `selection_color` | `[255, 70, 70]` | Couleur de la sélection (RVB). |
 | `face_fill_3d` | `0.4` | Remplissage rouge des faces sélectionnées avec l'outil Texture dans la vue 3D, de 0 à 1. |
 | `zoom_to_cursor` | `true` | La molette zoome vers le curseur (désactivé : vers le centre de la vue). |
@@ -92,15 +92,15 @@ Surtout sur **Paramètres > Vues** ; les clés `show_*` sont aussi dans le menu 
 | `theme` | `"Dark"` | `Dark` (sombre) ou `Light` (clair). |
 | `ui_scale` | `1.0` | Échelle de l'interface. |
 | `accent_color` | absente | Couleur d'accent (RVB) des mises en valeur, de l'outil actif et de la sélection ; absente pour le style noir et blanc. |
-| `show_texture_browser` | `true` | Onglet Textures du dock de droite. |
-| `show_entity_properties` | `true` | Onglet Entité. |
+| `show_texture_browser` | `false` | Onglet Textures du dock de droite. |
+| `show_entity_properties` | `false` | Onglet Entité. |
 | `show_visgroups` | `true` | Onglet Visgroups. |
 | `show_outliner` | `false` | Onglet Arborescence. |
 | `show_model_browser` | `false` | Onglet Modèles. |
 | `show_console` | `true` | Panneau de la console. |
-| `dock_width` | `380.0` | Largeur du panneau de droite en points (tirez son bord gauche ; au moins 220). |
+| `dock_width` | `260.0` | Largeur du panneau de droite en points (tirez son bord gauche ; au moins 220). |
 | `console_height` | `150.0` | Hauteur de la console en points (tirez son bord supérieur ; au moins 60). |
-| `floating_panels` | `[]` | Panneaux latéraux ouverts dans des fenêtres séparées à l'intérieur de l'éditeur. Utilisez **Détacher le panneau** ou **Rattacher le panneau**. |
+| `floating_panels` | `["entity", "models", "tool"]` | Panneaux latéraux ouverts dans des fenêtres séparées à l'intérieur de l'éditeur. Utilisez **Détacher le panneau** ou **Rattacher le panneau**. |
 | `collapsed_dock` | `[]` | Sections du panneau de droite repliées avec la flèche de leur séparateur (`selection`, `tabs`). |
 | `thumbnail_size` | `96.0` | Taille des vignettes du navigateur de textures. |
 | `split_x`, `split_y` | `0.5`, `0.5` | Position des séparateurs de la grille 2x2 des vues (0 à 1). |

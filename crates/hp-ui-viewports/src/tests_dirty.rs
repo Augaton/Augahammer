@@ -96,16 +96,19 @@ fn header_text_is_formatted_once_per_change() {
     let cfg = RenderConfig::from_state(&state);
     let top = view_info(1, ViewKind::Top, rect(), &state.cameras, &cfg, 1.0);
     let mut slot = None;
+    assert_eq!(
+        header_text(&mut slot, &state, &top),
+        None,
+        "no grid label in global mode, the zoom is in the status bar"
+    );
+    state.settings.grid.mode = hp_app::settings::GridMode::PerView;
     let first = header_text(&mut slot, &state, &top);
-    assert!(first.as_deref().is_some_and(|t| t.contains('%')), "{first:?}");
+    assert_eq!(first, Some(tf!("status.grid", fmt_coord(top.grid))));
     let cached = slot.clone().map(|(k, _)| k);
     assert_eq!(header_text(&mut slot, &state, &top), first);
-    assert_eq!(slot.as_ref().map(|(k, _)| *k), cached, "the same zoom reuses the text");
-    zoom_all_2d(&mut state, 2.0);
-    let zoomed = view_info(1, ViewKind::Top, rect(), &state.cameras, &cfg, 1.0);
-    let second = header_text(&mut slot, &state, &zoomed);
-    assert_ne!(second, first, "a new zoom formats a new label");
-    assert_eq!(second, Some(tf!("viewport.zoom", format_zoom_percent(zoomed.cam2d.zoom))));
+    assert_eq!(slot.as_ref().map(|(k, _)| *k), cached, "the same grid reuses the text");
+    let other = ViewInfo { grid: top.grid * 2.0, ..top };
+    assert_ne!(header_text(&mut slot, &state, &other), first, "a new grid formats a new label");
     let persp = view_info(0, ViewKind::Perspective, rect(), &state.cameras, &cfg, 1.0);
     state.settings.grid.mode = hp_app::settings::GridMode::Global;
     assert_eq!(header_text(&mut slot, &state, &persp), None, "the 3D view shows no grid label in global mode");

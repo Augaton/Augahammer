@@ -2,13 +2,13 @@
 
 # Interface tour
 
-The Hammer Pro window follows the layout of Valve Hammer and Hammer++ (menus in the same order, tools on the left, four views, properties on the right), so a mapper coming from them finds every button where they expect it. The interface is black and white (dark or light theme): color is kept for your map, textures and models.
+The Hammer Pro window follows the layout of Valve Hammer and Hammer++ (menus in the same order, tools on the left, four views, properties on the right), so a mapper coming from them finds every button where they expect it. The interface is made of neutral grays with square corners, like the dark and light themes of Hammer++: color is kept for your map, textures and models.
 
 ## Window frame and title bar
 
-Hammer Pro draws its own window frame: rounded corners, a soft shadow and a title bar that holds the Hammer Pro mark, the menus, the title `<map name> - Hammer Pro` and the minimize, maximize/restore and close buttons. Hovering the title shows the full path of the map ("Not saved yet" for a new map) and "Unsaved changes" when the map is modified.
+Hammer Pro draws its own window frame: rounded corners, a soft shadow and a title bar that holds the Hammer Pro mark, the title `Hammer Pro - [<map name>]` and the minimize, maximize/restore and close buttons. Hovering the title shows the full path of the map ("Not saved yet" for a new map) and "Unsaved changes" when the map is modified. The menus have their own row under it, as in Hammer.
 
-If the frame misbehaves (remote desktop, some window managers), turn on **Settings > General > Native window frames**: the system's title bar comes back and the menus move to a menu bar under it. See [Window frames](../features/window-frames.md).
+If the frame misbehaves (remote desktop, some window managers), turn on **Settings > General > Native window frames**: the system's title bar comes back above the menus. See [Window frames](../features/window-frames.md).
 
 ## Menu bar
 
@@ -28,20 +28,20 @@ Every command, with its default shortcut, is listed in [Actions and shortcuts](.
 
 ## Toolbar
 
-The toolbar row under the menus reads from left to right like most editors: file actions first, then edit actions, then the map tools, with **Compile**, the main action, at the right end:
+The toolbar row under the menus follows the order of Hammer: the grid first, then undo and the clipboard, then the map tools, with **Compile**, the main action, at the right end:
 
-1. New map, Open map, Save.
+1. Show grid, 3D grid on faces, the grid size (smaller, a field where you can type any size from 0.01 to 4096, larger), Snap to grid.
 2. Undo, Redo, Cut, Copy, Paste.
-3. Show grid, 3D grid on faces, the grid size (smaller, a field where you can type any size from 0.01 to 4096, larger), Snap to grid.
-4. Carve, Group, Ungroup, Ignore groups.
-5. Hide selected, Hide unselected, Unhide all.
-6. Use cordons, Cordon tool, Radius culling.
-7. Displacement mesh in 2D views, Displacement walkability, Show nodraw faces, Show model collisions, Texture lock, Texture scale lock.
-8. Show helpers and sprites, Show models, Show tool textures, Show editor objects, 3D skybox, Show particles, Simulate ropes.
-9. The 3D render mode list, Player view, Check for problems.
+3. Carve, Group, Ungroup, Ignore groups.
+4. Hide selected, Hide unselected, Unhide all.
+5. Use cordons, Cordon tool, Radius culling.
+6. Displacement mesh in 2D views, Displacement walkability, Show nodraw faces, Show model collisions, Texture lock, Texture scale lock.
+7. Show helpers and sprites, Show models, Show tool textures, Show editor objects, 3D skybox, Show particles, Simulate ropes.
+8. The 3D render mode list, Player view, Check for problems.
+9. New map, Open map, Save.
 10. **Compile** (with its hammer icon), alone at the right end of the first row: it opens the Compile and run window (Hammer's Run Map). While a compile runs, the button keeps its size and shows a progress ring with the percentage (click it to open the Compile and run window) and a stop square on its right end that cancels the compile.
 
-By default the toolbar stays on one row. When the window is too narrow for every group (a small screen, a large interface scale, the longer French or Russian labels), the least used groups go into the **»** button at the end of the row, in this order: the view toggles (8), the displacement and texture lock toggles (7), the cordon group (6), the hide and group buttons (5 and 4), the render mode group (9), then Undo, Redo, Cut, Copy, Paste (2). The groups that remain keep their order, and the **»** menu shows the hidden ones with the same buttons, tooltips and shortcuts; it stays open while you click its buttons. **Compile** is always the last to go.
+By default the toolbar stays on one row. When the window is too narrow for every group (a small screen, a large interface scale, the longer French or Russian labels), the least used groups go into the **»** button at the end of the row, in this order: the view toggles (7), the displacement and texture lock toggles (6), the cordon group (5), the hide and group buttons (4 and 3), the render mode group (8), the file buttons (9), then Undo, Redo, Cut, Copy, Paste (2). The groups that remain keep their order, and the **»** menu shows the hidden ones with the same buttons, tooltips and shortcuts; it stays open while you click its buttons. **Compile** is always the last to go.
 
 **Customize the toolbar**: right-click the toolbar (on a button or between them) to open its menu:
 
@@ -50,15 +50,15 @@ By default the toolbar stays on one row. When the window is too narrow for every
 - **Reset the toolbar**: back to the default groups, order and one row (also **View > Panels > Reset the toolbar**).
 - **Hide the toolbar** (**View > Panels > Toolbar** brings it back).
 
-The choices are saved in the settings (`workflow.toolbar_rows`, `workflow.toolbar_order`, `workflow.toolbar_hidden`). When the toolbar is hidden, or its grid group or texture lock button is hidden, the status bar shows the grid size, snap and texture lock instead.
+The choices are saved in the settings (`workflow.toolbar_rows`, `workflow.toolbar_order`, `workflow.toolbar_hidden`). When the toolbar is hidden, or its texture lock button is hidden, the status bar shows the texture lock instead.
 
 At the right end of the top bar, the **MCP** pill shows whether the MCP server of this window is on, and its menu installs Hammer Pro in AI apps (see [MCP server](../reference/mcp-server.md)).
 
-Under the toolbar, the **options row** shows the name of the active tool and its options. Tools with large options (Texture application, Displacement...) show them in the **Tool** tab of the right dock instead ("Tool options are in the right panel.").
+Under the toolbar, the **options row** shows the name of the active tool and its options. Tools with large options (Texture application, Displacement...) show them in their own floating window instead ("Tool options are in the panel of the tool."), like the Face Edit Sheet of Hammer: closing it goes back to the Selection tool.
 
 ## Tool palette
 
-The vertical strip along the left edge holds the tools as icons, in groups separated by a line: moving around (Selection, Camera), creating (Entity, Block, Polygon, Curve, Sprinkle, Road, Pipe), editing (Texture application, Apply current texture, Decal, Overlay, Clipping, Slice, Extrude, Bevel, Vertex, Displacement), special tools (Path, Cordon, Physics, then Propper, Unpropper and Send to Blender), and the isolate eye (isolate the selection, or show everything again). The tooltip of each button gives its name and shortcut. When the window is short the buttons get flatter, then the strip scrolls.
+The vertical strip along the left edge holds the tools as icons, in groups separated by a line: first the tools of Hammer in its order (Selection, Camera, Entity, Block, Texture application, Apply current texture, Decal, Overlay, Clipping, Vertex), then those Hammer++ adds (Polygon, Sprinkle, Path, Cordon, Displacement, Physics), then the creation tools of Hammer Pro (Curve, Road, Pipe, Catwalk, Spline, Foliage), its editing tools (Slice, Extrude, Bevel, Measure, Propper, Unpropper and Send to Blender), and the isolate eye (isolate the selection, or show everything again). The tooltip of each button gives its name and shortcut. When the window is short the buttons get flatter, then the strip scrolls.
 
 The icons are drawn by Hammer Pro in one line style, sharp at every interface scale and in both themes, so each one shows what the tool does: a checkerboard for Texture application, a face with an arrow pointing out for Extrude, a cube corner cut off for Bevel, a curve with its handles for Path, a block split by a plane for Clipping, a block cut in slices for Slice, a sticker with a peeled corner for Decal, stacked layers for Overlay, an arch of blocks for Curve, a terrain for Displacement, a ball falling on the ground for Physics, a brush becoming a barrel for Propper (and the reverse for Unpropper). The toolbar's Carve button shows a block with a bite cut out by another block.
 
@@ -66,11 +66,11 @@ The icons are drawn by Hammer Pro in one line style, sharp at every interface sc
 
 ## The four views
 
-The center of the window is a 2x2 grid of views: the 3D view at top left, Top (X/Y) at top right, Front (Y/Z) at bottom left and Side (X/Z) at bottom right. Drag the splitters to resize them (**View > Zoom and draw distance > Reset view splits** puts them back). Each view has a **View** menu in its corner to change what it shows (any quadrant can also show the 2D logical view). `Shift+Z` maximizes the view under the mouse, and `F2` to `F5` change its type. See [Camera and navigation](../features/camera-navigation.md) and [Render modes and display options](../features/render-modes-display.md).
+The center of the window is a 2x2 grid of views: the 3D view at top left, Top (X/Y) at top right, Front (Y/Z) at bottom left and Side (X/Z) at bottom right. Drag the splitters to resize them (**View > Zoom and draw distance > Reset view splits** puts them back). Each view has its name in a black label in its corner (**camera**, **top (x/y)**...): click it to change what the view shows (any quadrant can also show the 2D logical view). `Shift+Z` maximizes the view under the mouse, and `F2` to `F5` change its type. See [Camera and navigation](../features/camera-navigation.md) and [Render modes and display options](../features/render-modes-display.md).
 
 ## Separate panels
 
-Right-click a side-panel tab and choose **Float panel**, or use the **Float panel** button beside the tabs. The panel opens in its own movable, resizable window inside the editor, so properties, textures, models and other panels can remain visible together. Repeat for as many panels as needed. **Dock panel**, or closing its floating window, puts it back in the side tabs. Floating choices and window placement survive restarts; visibility still follows **View > Panels**.
+Entity properties, the model browser and the options of the tools open in their own movable, resizable window inside the editor, like the Object Properties window of Hammer (`Alt+Enter`). Closing the window hides the panel. **Dock panel** puts it in the tabs of the right dock instead. To take a docked panel out again, right-click its tab and choose **Float panel**, or use the **Float panel** button beside the tabs. Floating choices and window placement survive restarts; visibility still follows **View > Panels**.
 
 ## Map tabs
 
@@ -78,13 +78,18 @@ Above the views, one tab per open map. A `*` after the name marks unsaved change
 
 ## Right dock
 
-The panel on the right starts with the **selection bar** (as in Hammer's right bar): the selection mode (**Groups**, **Objects**, **Solids**) and **Move selected:** with **To world** and **To entity**. Below it, tabs:
+The panel on the right is the **object bar**, as in Hammer. From top to bottom:
+
+- **Select:** the selection mode (**Groups**, **Objects**, **Solids**).
+- **Current texture:** the list of recent textures, the thumbnail and size of the current one, **Browse...** (the texture window) and **Replace...**.
+- The docked panels, one tab each. Visgroups are there by default.
+- At the bottom, the class of the next entity, then **Move selected:** with **To world**, **To entity** and **To func_detail**.
 
 Drag the left edge of the dock to make it narrower (down to 220 pixels) or wider (up to the room the views leave). The contents adapt: button rows wrap, the texture browser shows fewer columns and long names are shortened, so the dock stays at the width you chose. Tool options adapt the same way: in a narrow dock their labels move above the fields and their sliders get shorter. The width is saved (`ui.dock_width`) and comes back after a restart; **Window > Layout > Reset layout** restores the default width.
 
 | Tab | Content |
 |---|---|
-| Tool | Options of the active tool, when it uses the side panel. |
+| Tool | Options of the active tool, when it uses a panel (floating by default). |
 | **Textures** | The [texture browser](../features/texture-browser.md). |
 | **Entity** | [Entity properties](../features/entity-properties.md) of the selection. |
 | **Models** | The [model browser](../features/model-browser.md). |
@@ -92,9 +97,9 @@ Drag the left edge of the dock to make it narrower (down to 220 pixels) or wider
 | **Outliner** | The [outliner](../features/outliner.md). |
 | **Prefabs**, **Instance**, **Lighting**, **Map assets**, **History**, **Sounds**, **Particles** | Panels of the feature packages: [prefabs](../features/prefabs.md), [instances](../features/instances.md), [lighting](../features/lighting-preview.md), [map assets](../features/map-assets.md), [undo history](../features/undo-history.md), [sounds](../features/sound-browser.md), [particles](../features/particles.md). |
 
-Which tabs are present depends on **View > Panels**. By default the texture browser, entity properties, visgroups and console are shown; the outliner and model browser are not.
+Which tabs are present depends on **View > Panels** and on the panels you float. By default only the visgroups are docked; the texture browser, entity properties, outliner, model browser and console are hidden until you open them.
 
-The selection bar and the tabs row each end with a thin divider. The small arrow at its right end collapses that section to a thin bar, and a second click expands it again. Each section keeps its own state between sessions, and collapsing one leaves the others as they are.
+The object bar and the tabs row each end with a thin divider. The small arrow at its right end collapses that section to a thin bar, and a second click expands it again. Each section keeps its own state between sessions, and collapsing one leaves the others as they are.
 
 ## Status bar
 
@@ -111,7 +116,7 @@ The bar at the bottom (hide it with **View > Panels > Status bar**) is made of s
 | Game | "Game ready" while Garry's Mod runs and can take a map, "Game starting" while it boots. |
 | Lighting | Bake progress with a Stop button, or the lightmap budget when enabled. Click to open the Lighting tab. |
 | MCP | Shown while the MCP server of this window is on. |
-| Right side | **Grid: 16** at the right end, like Hammer: click it for the grid sizes and the grid menu, turn the mouse wheel over it to change the size (`[` and `]` still work), right click it to hide it (setting **Grid size in the status bar**, Settings > Viewports, `workflow.show_status_grid`, on by default; when it is off and the grid group of the toolbar is hidden, it still shows). Then the frame rate (when **Show frame rate** is on), and the texture lock and snap when the toolbar, or that part of it, is hidden. When the bar is narrow, these stay visible and the hint and the selection give way. |
+| Right side | **Grid: 16** at the right end, like Hammer: click it for the grid sizes and the grid menu, turn the mouse wheel over it to change the size (`[` and `]` still work), right click it to hide it (setting **Grid size in the status bar**, Settings > Viewports, `workflow.show_status_grid`, on by default; when it is off and the grid group of the toolbar is hidden, it still shows). Next to it, **Snap** (click to toggle) and the zoom of the 2D view under the mouse. Then the frame rate (when **Show frame rate** is on), and the texture lock when the toolbar, or that part of it, is hidden. When the bar is narrow, these stay visible and the hint and the selection give way. |
 
 ## Console
 

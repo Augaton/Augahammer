@@ -474,7 +474,7 @@ fn title_bar(ctx: &egui::Context, state: &hp_app::AppState) -> Value {
         "maximized": g.maximized,
         "round_corners": g.radius > 0.0,
         "buttons": buttons,
-        "note": "the menus (File ... MCP) are in the title bar; drag its empty part to move the window",
+        "note": "the menus (File ... MCP) are in the row under the title bar; drag the title bar to move the window",
     })
 }
 

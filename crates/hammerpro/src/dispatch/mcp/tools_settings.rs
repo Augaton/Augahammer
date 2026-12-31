@@ -856,7 +856,7 @@ mod tests {
         set(&mut state, "workflow.toolbar_hidden", json!(["cordon", "cut", "compile", "grid_size"]));
         assert_eq!(state.settings.workflow.toolbar_hidden.len(), 4);
         set(&mut state, "workflow.toolbar_order", json!(["render", "file"]));
-        assert_eq!(hp_ui_shell::toolbar::group_order(&state.settings.workflow)[..2], [8, 0]);
+        assert_eq!(hp_ui_shell::toolbar::group_order(&state.settings.workflow)[..2], [7, 8]);
         for (path, value) in [
             ("workflow.tool_palette_columns", json!(3)),
             ("workflow.toolbar_rows", json!(0)),
@@ -867,7 +867,7 @@ mod tests {
             assert!(!err(&mut state, "set_setting", json!({ "path": path, "value": value })).is_empty(), "{path}");
         }
         let e = err(&mut state, "set_setting", json!({ "path": "workflow.toolbar_hidden", "value": ["nope"] }));
-        assert!(e.contains("file, edit, grid") && e.contains("list_actions"), "{e}");
+        assert!(e.contains("grid, edit, groups") && e.contains("list_actions"), "{e}");
     }
 
     #[test]

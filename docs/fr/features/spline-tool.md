@@ -6,7 +6,7 @@ L'outil spline trace un chemin 3D modifiable et génère des objets le long : cl
 
 ## Ouverture
 
-- **Outils > Courbes et routes > Outil spline**, ou son bouton dans la palette d'outils (groupe création, après l'outil tuyau). Il n'a pas de raccourci par défaut.
+- **Outils > Courbes et routes > Outil spline**, ou son bouton dans la palette d'outils (groupe création, après l'outil passerelle). Il n'a pas de raccourci par défaut.
 - **Outils > Courbes et routes > Modifier la spline** ouvre l'outil sur la spline sélectionnée (sélectionnez son ancre ou un objet généré le long). Ouvrir l'outil pendant qu'une spline est sélectionnée fait de même.
 - **Outils > Courbes et routes > Figer la spline en objets ordinaires** supprime la spline et garde ses objets comme des objets ordinaires.
 

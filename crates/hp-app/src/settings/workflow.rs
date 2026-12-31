@@ -129,7 +129,13 @@ pub struct SavedLayout {
 
 impl Default for SavedLayout {
     fn default() -> Self {
-        Self { quadrants: [0, 1, 2, 3], split_x: 0.5, split_y: 0.5, maximized: None, panels: [true; 6] }
+        Self {
+            quadrants: [0, 1, 2, 3],
+            split_x: 0.5,
+            split_y: 0.5,
+            maximized: None,
+            panels: [false, false, true, false, false, false],
+        }
     }
 }
 

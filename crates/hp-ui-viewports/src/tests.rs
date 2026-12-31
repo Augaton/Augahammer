@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, vec2};
 use hp_app::testing::{run_ui, test_state};
-use hp_app::view::{Camera2d, Camera3d};
+use hp_app::view::Camera3d;
 use hp_app::{ToolFlow, ToolId};
 
 use super::*;
@@ -468,24 +468,6 @@ fn texture_tool_gets_right_clicks_in_3d() {
     assert!(!tool_takes_right_click(ToolId::Select, ViewKind::Perspective, Modifiers::NONE));
     assert!(tool_takes_right_click(ToolId::Texture, ViewKind::Perspective, Modifiers::ALT));
     assert!(!tool_takes_right_click(ToolId::Texture, ViewKind::Top, Modifiers::NONE));
-}
-
-#[test]
-fn zoom_percent_is_readable_at_every_zoom() {
-    assert_eq!(format_zoom_percent(Camera2d::MIN_ZOOM), "0.2");
-    assert_eq!(format_zoom_percent(0.0029), "0.29");
-    assert_eq!(format_zoom_percent(0.045), "4.5");
-    assert_eq!(format_zoom_percent(0.05), "5");
-    assert_eq!(format_zoom_percent(0.0999), "10");
-    assert_eq!(format_zoom_percent(0.25), "25");
-    assert_eq!(format_zoom_percent(Camera2d::MAX_ZOOM), "6400");
-    assert_eq!(format_zoom_percent(f64::NAN), "?");
-    let mut z = Camera2d::MIN_ZOOM;
-    while z <= Camera2d::MAX_ZOOM {
-        let text = format_zoom_percent(z);
-        assert!(text.parse::<f64>().is_ok_and(|v| v > 0.0), "{z}: {text}");
-        z *= 1.2;
-    }
 }
 
 #[test]
@@ -1455,7 +1437,7 @@ fn headers_show_the_grid_only_when_each_view_has_its_own() {
     h.frame(vec![]);
     let all = texts(&h);
     assert!(!all.iter().any(|t| t.starts_with("Grid:")), "{all:?}");
-    assert_eq!(all.iter().filter(|t| t.ends_with('%')).count(), 3, "the zoom of each 2D view: {all:?}");
+    assert!(!all.iter().any(|t| t.ends_with('%')), "the zoom is in the status bar: {all:?}");
     h.state.set_grid_mode(hp_app::settings::GridMode::PerView);
     h.state.settings.grid.per_view.front.size = 12.0;
     h.frame(vec![]);

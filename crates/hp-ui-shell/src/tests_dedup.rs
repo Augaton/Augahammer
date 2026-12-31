@@ -106,6 +106,8 @@ fn grid_snap_and_texture_lock_are_shown_once() {
         let texlock = hp_app::t!("status.texlock_on");
         assert_eq!(bars.count(|t| t == "16"), 1, "{lang:?}: the grid size field: {:?}", bars.texts);
         assert_eq!(bars.count(|t| t == grid_status), 1, "{lang:?}: status bar grid like Hammer");
+        assert_eq!(bars.count(|t| t == snap), 1, "{lang:?}: snap next to the grid like Hammer");
+        assert_eq!(bars.count(|t| t.starts_with("Zoom")), 1, "{lang:?}: {:?}", bars.texts);
         state.settings.workflow.show_status_grid = false;
         bars.frames(&mut state, &mut shell);
         assert_eq!(bars.count(|t| t == grid_status), 0, "{lang:?}: hidden by the setting");

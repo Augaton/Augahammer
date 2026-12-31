@@ -45,8 +45,8 @@ Mostly on **Settings > Viewports**; the `show_*` toggles are also in the **View*
 | `show_3d_grid` | `false` | Grid in the 3D view (Viewports page). |
 | `grid_highlight_every` | `8` | Every Nth 2D grid line is highlighted. |
 | `show_1024_grid` | `true` | Lines every 1024 units in the 2D views. |
-| `background_2d` | `[20, 20, 22]` | Background color of the 2D views (RGB). |
-| `background_3d` | `[36, 38, 44]` | Background color of the 3D view (RGB). |
+| `background_2d` | `[0, 0, 0]` | Background color of the 2D views (RGB). |
+| `background_3d` | `[30, 30, 30]` | Background color of the 3D view (RGB). |
 | `selection_color` | `[255, 70, 70]` | Color of the selection (RGB). |
 | `face_fill_3d` | `0.4` | Red fill of the faces selected with the Texture tool in the 3D view, 0 to 1. |
 | `zoom_to_cursor` | `true` | The mouse wheel zooms toward the cursor (off: toward the view center). |
@@ -92,15 +92,15 @@ Mostly on **Settings > Viewports**; the `show_*` toggles are also in the **View*
 | `theme` | `"Dark"` | `Dark` or `Light`. |
 | `ui_scale` | `1.0` | Interface scale. |
 | `accent_color` | none | Accent color (RGB) of highlights, active tool and selection; absent for the black and white look. |
-| `show_texture_browser` | `true` | Textures tab of the right dock. |
-| `show_entity_properties` | `true` | Entity tab. |
+| `show_texture_browser` | `false` | Textures tab of the right dock. |
+| `show_entity_properties` | `false` | Entity tab. |
 | `show_visgroups` | `true` | Visgroups tab. |
 | `show_outliner` | `false` | Outliner tab. |
 | `show_model_browser` | `false` | Models tab. |
 | `show_console` | `true` | Console panel. |
-| `dock_width` | `380.0` | Width of the right dock in points (drag its left edge; at least 220). |
+| `dock_width` | `260.0` | Width of the right dock in points (drag its left edge; at least 220). |
 | `console_height` | `150.0` | Height of the console in points (drag its top edge; at least 60). |
-| `floating_panels` | `[]` | Side panels shown in separate movable windows inside the editor. Use **Float panel** or **Dock panel** to manage them. |
+| `floating_panels` | `["entity", "models", "tool"]` | Side panels shown in separate movable windows inside the editor. Use **Float panel** or **Dock panel** to manage them. |
 | `collapsed_dock` | `[]` | Right sidebar sections collapsed with their divider arrow (`selection`, `tabs`). |
 | `thumbnail_size` | `96.0` | Size of the texture browser thumbnails. |
 | `split_x`, `split_y` | `0.5`, `0.5` | Position of the splitters of the 2x2 views (0 to 1). |

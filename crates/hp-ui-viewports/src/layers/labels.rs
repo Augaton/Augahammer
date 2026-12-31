@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use egui::{Align2, Color32, FontId, Pos2, vec2};
 use glam::DVec3;
@@ -56,7 +57,7 @@ struct NamesKey {
     label_px: u32,
 }
 
-type NamesCache = [Option<(NamesKey, Vec<egui::Shape>)>; 4];
+type NamesCache = [Option<(NamesKey, Arc<egui::Galley>, Vec<egui::Shape>)>; 4];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct TextsKey {
@@ -69,7 +70,7 @@ struct TextsKey {
     label_px: u32,
 }
 
-type TextsCache = [Option<(TextsKey, Vec<egui::Shape>)>; 4];
+type TextsCache = [Option<(TextsKey, Arc<egui::Galley>, Vec<egui::Shape>)>; 4];
 
 #[derive(Default)]
 struct LabelsLayer {
@@ -92,6 +93,12 @@ fn soften(c: [u8; 3]) -> Color32 {
     let mix = |a: u8, b: u8| ((u16::from(a) * 3 + u16::from(b)) / 4) as u8;
     let w = TEXT_WEAK;
     Color32::from_rgb(mix(c[0], w.r()), mix(c[1], w.g()), mix(c[2], w.b()))
+}
+
+/// egui hands out the same galley until it clears its font atlas (theme change, atlas full).
+/// Kept texts point into that atlas, so they are only valid while this galley stays the same.
+fn atlas_probe(painter: &egui::Painter) -> Arc<egui::Galley> {
+    painter.layout_no_wrap("A".to_owned(), FontId::proportional(12.0), Color32::WHITE)
 }
 
 fn short(s: &str) -> String {
@@ -172,10 +179,12 @@ impl LabelsLayer {
 
     fn paint_names(&self, state: &AppState, view: &ViewInfo, painter: &egui::Painter) {
         let key = self.names_key(state, view);
+        let probe = atlas_probe(painter);
         let mut cache = self.names_cache.borrow_mut();
         let slot = cache.get_mut(view.index);
-        if let (Some(key), Some(Some((cached, shapes)))) = (key, slot.as_deref())
+        if let (Some(key), Some(Some((cached, atlas, shapes)))) = (key, slot.as_deref())
             && *cached == key
+            && Arc::ptr_eq(atlas, &probe)
         {
             painter.extend(shapes.iter().cloned());
             return;
@@ -188,7 +197,7 @@ impl LabelsLayer {
         };
         painter.extend(shapes.iter().cloned());
         if let (Some(key), Some(slot)) = (key, cache.get_mut(view.index)) {
-            *slot = Some((key, shapes));
+            *slot = Some((key, probe, shapes));
         }
     }
 
@@ -271,9 +280,11 @@ impl LabelsLayer {
             return;
         }
         let key = self.texts_key(state, view);
+        let probe = atlas_probe(painter);
         let mut cache = self.texts_cache.borrow_mut();
-        if let (Some(key), Some(Some((cached, shapes)))) = (key, cache.get(view.index))
+        if let (Some(key), Some(Some((cached, atlas, shapes)))) = (key, cache.get(view.index))
             && *cached == key
+            && Arc::ptr_eq(atlas, &probe)
         {
             painter.extend(shapes.iter().cloned());
             return;
@@ -281,7 +292,7 @@ impl LabelsLayer {
         let shapes = self.layout_texts(state, view, painter);
         painter.extend(shapes.iter().cloned());
         if let (Some(key), Some(slot)) = (key, cache.get_mut(view.index)) {
-            *slot = Some((key, shapes));
+            *slot = Some((key, probe, shapes));
         }
     }
 
@@ -409,17 +420,36 @@ mod tests {
         let first = shapes(&state, &layer, &v);
         assert!(first > 0);
         assert!(layer.names_cache.borrow()[0].is_some(), "the laid out names are kept");
-        let key = layer.names_cache.borrow()[0].as_ref().map(|(k, _)| *k);
+        let key = layer.names_cache.borrow()[0].as_ref().map(|(k, ..)| *k);
         assert_eq!(shapes(&state, &layer, &v), first);
-        assert_eq!(layer.names_cache.borrow()[0].as_ref().map(|(k, _)| *k), key);
+        assert_eq!(layer.names_cache.borrow()[0].as_ref().map(|(k, ..)| *k), key);
         let mut moved = v;
         moved.cam2d.center.x += 16.0;
         assert_eq!(shapes(&state, &layer, &moved), first);
-        assert_ne!(layer.names_cache.borrow()[0].as_ref().map(|(k, _)| *k), key, "panning lays them out again");
+        assert_ne!(layer.names_cache.borrow()[0].as_ref().map(|(k, ..)| *k), key, "panning lays them out again");
         let ids: Vec<Id> = state.doc.scene().entities().keys().copied().collect();
         state.doc.set_entity_key(&ids, "targetname", "renamed").expect("rename");
         layer.prepare(&state);
         assert_eq!(shapes(&state, &layer, &moved), first, "an edit refreshes the names");
+    }
+
+    #[test]
+    fn a_theme_change_lays_the_names_out_again() {
+        let state = hp_app::testing::test_state();
+        let mut layer = LabelsLayer::default();
+        layer.prepare(&state);
+        let v = view(ViewKind::Top, 2.0);
+        let ctx = egui::Context::default();
+        let atlas = |theme: egui::Theme| {
+            ctx.set_theme(theme);
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| layer.paint(&state, &v, ui.painter()));
+            out.textures_delta.clear();
+            layer.names_cache.borrow()[0].as_ref().map(|(_, atlas, _)| atlas.clone()).expect("kept names")
+        };
+        let dark = atlas(egui::Theme::Dark);
+        assert!(Arc::ptr_eq(&dark, &atlas(egui::Theme::Dark)), "a still view keeps its names");
+        atlas(egui::Theme::Light);
+        assert!(!Arc::ptr_eq(&dark, &atlas(egui::Theme::Light)), "the old names point into a cleared font atlas");
     }
 
     fn layer_note(state: &AppState) -> Id {

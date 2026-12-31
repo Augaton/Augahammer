@@ -84,7 +84,8 @@ pub mod status_order {
     pub const CURSOR: i32 = 300;
     pub const FPS: i32 = 100;
     pub const TEXTURE_LOCK: i32 = 200;
-    pub const SNAP: i32 = 300;
+    pub const SNAP: i32 = 60;
+    pub const ZOOM: i32 = 70;
     pub const GRID: i32 = 50;
     pub const CONTENT: i32 = 500;
 }

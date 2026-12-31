@@ -12,6 +12,7 @@ pub mod jobs;
 pub mod keys;
 pub mod loading;
 pub mod menu;
+mod object_bar;
 pub mod palette;
 pub mod settings_dialog;
 pub mod status;
@@ -61,10 +62,6 @@ impl Shell {
         menu::menu_bar_with(ui, state, &mut self.menu_extensions);
     }
 
-    pub fn title_menus(&mut self, ui: &mut egui::Ui, state: &mut AppState) -> f32 {
-        menu::title_menus_with(ui, state, &mut self.menu_extensions)
-    }
-
     pub fn toolbar(&mut self, ui: &mut egui::Ui, state: &mut AppState) {
         toolbar::toolbar(ui, state);
     }
@@ -77,8 +74,12 @@ impl Shell {
         tool_strip::tool_palette(ui, state);
     }
 
-    pub fn selection_bar(&mut self, ui: &mut egui::Ui, state: &mut AppState) {
-        toolbar::selection_bar(ui, state);
+    pub fn object_bar(&mut self, ui: &mut egui::Ui, state: &mut AppState) {
+        object_bar::object_bar(ui, state);
+    }
+
+    pub fn move_selected(&mut self, ui: &mut egui::Ui, state: &mut AppState) {
+        object_bar::move_selected(ui, state);
     }
 
     pub fn status_bar(&mut self, ui: &mut egui::Ui, state: &mut AppState, tool_hint: Option<String>) {

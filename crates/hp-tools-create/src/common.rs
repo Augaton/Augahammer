@@ -4,7 +4,7 @@ use egui::{
 };
 use glam::{DVec2, DVec3};
 use hp_app::grid::GridFrame;
-use hp_app::state::{RightTab, ThumbState};
+use hp_app::state::ThumbState;
 use hp_app::{AppState, ViewInfo, ViewInput, ViewKind, t};
 use hp_editor::{Id, ObjRef, PickOptions};
 use hp_geom::{Aabb, Plane, Ray};
@@ -882,7 +882,7 @@ pub(crate) fn material_chip(ui: &mut egui::Ui, state: &mut AppState) {
     }
     let resp = resp.on_hover_text(format!("{}\n{}", name, t!("create.material_tip")));
     if resp.clicked() {
-        state.ui.right_tab = RightTab::Textures;
+        state.show_texture_panel();
     }
 }
 

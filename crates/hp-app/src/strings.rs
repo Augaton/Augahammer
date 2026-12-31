@@ -185,6 +185,7 @@ pub const TR: TrTable = &[
     ("status.ready", "Ready", "Prêt"),
     ("status.selected_count", "{0} selected", "{0} sélectionné(s)"),
     ("status.grid", "Grid: {0}", "Grille : {0}"),
+    ("status.zoom", "Zoom: {0}%", "Zoom : {0} %"),
     ("status.snap_on", "Snap", "Magnétisme"),
     ("status.texlock_on", "Tex lock", "Verrou tex."),
     ("status.fps", "{0} fps", "{0} ips"),

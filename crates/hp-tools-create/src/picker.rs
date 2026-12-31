@@ -64,6 +64,7 @@ struct PickerState {
 #[derive(Debug, Default)]
 pub(crate) struct ClassPicker {
     pub(crate) open: bool,
+    popup: Option<egui::Id>,
     st: PickerState,
 }
 
@@ -88,14 +89,19 @@ impl ClassPicker {
     ) -> Option<String> {
         let button = egui::Button::new(RichText::new(format!("{button_text}  ⏷"))).min_size(Vec2::new(170.0, 0.0));
         let button = ui.add(button).on_hover_text(tooltip);
+        let popup_id = ui.make_persistent_id(id_salt).with("class_popup");
+        let elsewhere = self.popup.is_some_and(|p| p != popup_id);
         if button.clicked() {
-            self.open = !self.open;
+            self.open = !self.open || elsewhere;
+            self.popup = Some(popup_id);
             if self.open {
                 self.st.focus_search = true;
                 self.st.reveal_cursor = true;
             }
         }
-        let popup_id = ui.make_persistent_id(id_salt).with("class_popup");
+        if self.popup.is_some_and(|p| p != popup_id) {
+            return None;
+        }
         let st = &mut self.st;
         let mut picked = None;
         egui::Popup::from_response(&button)

@@ -2,7 +2,8 @@ use egui::{RichText, Ui};
 use hp_app::extend::{StatusContext, StatusFit, StatusSegment, StatusSide, status_order, status_priority};
 use hp_app::i18n::TrTable;
 use hp_app::settings::DisplayUnits;
-use hp_app::widgets::fmt_coord;
+use hp_app::view::ViewKind;
+use hp_app::widgets::{fmt_coord, format_zoom_percent};
 use hp_app::{Action, AppState, Severity, t, tf};
 use hp_editor::describe::{DescKind, Description};
 use hp_geom::Aabb;
@@ -16,6 +17,7 @@ pub(super) fn segments() -> Vec<Box<dyn StatusSegment>> {
         Box::new(Cursor::default()),
         Box::new(Fps),
         Box::new(TextureLock),
+        Box::new(Zoom),
         Box::new(Snap),
         Box::new(Grid),
     ]
@@ -355,6 +357,28 @@ impl StatusSegment for TextureLock {
     }
 }
 
+struct Zoom;
+
+impl StatusSegment for Zoom {
+    fn id(&self) -> &'static str {
+        "shell_zoom"
+    }
+
+    fn side(&self) -> StatusSide {
+        StatusSide::Right
+    }
+
+    fn order(&self) -> i32 {
+        status_order::ZOOM
+    }
+
+    fn ui(&mut self, ui: &mut Ui, state: &mut AppState, _cx: &mut StatusContext) {
+        let view = state.ui.hovered_view.or(state.ui.focused_view).and_then(|i| state.quadrant_kind(i));
+        let zoom = state.cameras.cam2d(view.unwrap_or(ViewKind::Top)).zoom;
+        ui.label(RichText::new(tf!("status.zoom", format_zoom_percent(zoom))).monospace().small());
+    }
+}
+
 struct Snap;
 
 impl StatusSegment for Snap {
@@ -371,7 +395,7 @@ impl StatusSegment for Snap {
     }
 
     fn ui(&mut self, ui: &mut Ui, state: &mut AppState, _cx: &mut StatusContext) {
-        if crate::toolbar::shows_action(state, Action::ToggleSnap) {
+        if !state.settings.workflow.show_status_grid && crate::toolbar::shows_action(state, Action::ToggleSnap) {
             return;
         }
         let snap = state.settings.edit.snap_to_grid;

@@ -372,16 +372,19 @@ impl HammerProApp {
     }
 
     pub(crate) fn show_panel(&mut self, tab: RightTab) {
-        let ui = &mut self.state.settings.ui;
-        match tab {
-            RightTab::Textures => ui.show_texture_browser = true,
-            RightTab::Entity => ui.show_entity_properties = true,
-            RightTab::Models => ui.show_model_browser = true,
-            RightTab::Visgroups => ui.show_visgroups = true,
-            RightTab::Outliner => ui.show_outliner = true,
-            RightTab::Tool | RightTab::Package(_) => {}
+        if let Some(shown) = panel_flag(&mut self.state.settings.ui, tab) {
+            *shown = true;
         }
         self.state.ui.right_tab = tab;
+        self.state.settings_dirty = true;
+    }
+
+    pub(crate) fn close_floating_panel(&mut self, tab: RightTab) {
+        match panel_flag(&mut self.state.settings.ui, tab) {
+            Some(shown) => *shown = false,
+            None if tab == RightTab::Tool => self.state.set_tool(hp_app::ToolId::Select),
+            None => self.dock_floating_panel(tab),
+        }
         self.state.settings_dirty = true;
     }
 
@@ -392,6 +395,17 @@ impl HammerProApp {
     fn set_select_mode(&mut self, mode: SelectModeSetting) {
         self.state.settings.edit.select_mode = mode;
         self.state.settings_dirty = true;
+    }
+}
+
+fn panel_flag(ui: &mut hp_app::settings::UiSettings, tab: RightTab) -> Option<&mut bool> {
+    match tab {
+        RightTab::Textures => Some(&mut ui.show_texture_browser),
+        RightTab::Entity => Some(&mut ui.show_entity_properties),
+        RightTab::Models => Some(&mut ui.show_model_browser),
+        RightTab::Visgroups => Some(&mut ui.show_visgroups),
+        RightTab::Outliner => Some(&mut ui.show_outliner),
+        RightTab::Tool | RightTab::Package(_) => None,
     }
 }
 

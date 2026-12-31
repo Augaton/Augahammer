@@ -274,8 +274,8 @@ impl TitleCache {
         let name = files::map_display_name(state);
         self.map_title = state.map_title();
         self.dirty = dirty;
-        self.chrome = format!("{name} - Hammer Pro");
-        self.os = format!("{name}{} - Hammer Pro", if dirty { "*" } else { "" });
+        self.chrome = format!("Hammer Pro - [{name}]");
+        self.os = format!("Hammer Pro - [{name}{}]", if dirty { "*" } else { "" });
         let file = match path {
             Some(p) => p.display().to_string(),
             None => t!("shell.menu.not_saved_yet").to_owned(),
@@ -773,24 +773,17 @@ impl HammerProApp {
         spec.dirty = self.titles.dirty;
         spec.title_tooltip = Some(self.titles.tooltip.clone());
         let mut chrome = hp_app::chrome::Chrome::begin(ui, spec);
-        let menus_end = chrome.title_bar(ui, |ui| self.shell.title_menus(ui, &mut self.state));
-        if let Some(x) = menus_end {
-            chrome.set_title_left(x);
-        }
-        let in_title = menus_end.is_some();
         chrome.body(ui, |ui| {
             let enabled = self.state.runtime.startup.resources.is_none();
-            ui.add_enabled_ui(enabled, |ui| self.layout(ui, !in_title));
+            ui.add_enabled_ui(enabled, |ui| self.layout(ui));
         });
         chrome.end(ui);
         self.shell.loading_overlay(ui, &mut self.state);
     }
 
-    fn layout(&mut self, ui: &mut egui::Ui, menu_bar: bool) {
+    fn layout(&mut self, ui: &mut egui::Ui) {
         crate::panel_layout::fitted_top(ui, "hp_top", |ui| {
-            if menu_bar {
-                self.shell.menu_bar(ui, &mut self.state);
-            }
+            self.shell.menu_bar(ui, &mut self.state);
             self.shell.toolbar(ui, &mut self.state);
             let i = tool_index(self.state.tool);
             ui.separator();
@@ -978,7 +971,7 @@ impl HammerProApp {
             .filter(|(tab, _)| !self.state.settings.ui.floating_panels.contains(&panel_key(*tab)))
             .cloned()
             .collect();
-        self.floating_panels(ui.ctx(), &available);
+        self.floating_panels(ui.ctx(), ui.available_rect_before_wrap(), &available);
         if tabs.is_empty() {
             return;
         }
@@ -989,10 +982,18 @@ impl HammerProApp {
         let max = pl::dock_max(ui.available_width());
         let wanted = self.state.settings.ui.dock_width;
         let r = pl::sized_panel(ui, pl::Side::Right, "hp_dock", wanted, (pl::DOCK_MIN, max), |ui| {
-            if !self.state.settings.ui.collapsed_dock.contains(DOCK_SELECTION) {
-                self.shell.selection_bar(ui, &mut self.state);
+            let object_bar = !self.state.settings.ui.collapsed_dock.contains(DOCK_SELECTION);
+            if object_bar {
+                self.shell.object_bar(ui, &mut self.state);
             }
             self.dock_divider(ui, DOCK_SELECTION);
+            if object_bar {
+                let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 4));
+                egui::Panel::bottom("hp_object_bar_bottom").resizable(false).frame(frame).show(ui, |ui| {
+                    self.tools[tool_index(ToolId::Entity)].options_ui(ui, &mut self.state);
+                    self.shell.move_selected(ui, &mut self.state);
+                });
+            }
             let tabs_open = !self.state.settings.ui.collapsed_dock.contains(DOCK_TABS);
             if tabs_open {
                 ui.horizontal_wrapped(|ui| {
@@ -1054,8 +1055,11 @@ impl HammerProApp {
         }
     }
 
-    fn floating_panels(&mut self, ctx: &egui::Context, tabs: &[(RightTab, String)]) {
-        for (tab, label) in tabs {
+    fn floating_panels(&mut self, ctx: &egui::Context, area: egui::Rect, tabs: &[(RightTab, String)]) {
+        let size = egui::vec2(420.0, 560.0);
+        let left_of_dock = area.right() - self.state.settings.ui.dock_width - size.x;
+        for (i, (tab, label)) in tabs.iter().enumerate() {
+            let step = 24.0 * (i + 1) as f32;
             let key = panel_key(*tab);
             if !self.state.settings.ui.floating_panels.contains(&key) {
                 continue;
@@ -1065,7 +1069,8 @@ impl HammerProApp {
             hp_app::chrome::Window::new(label)
                 .id(egui::Id::unique(("hp_floating_panel", &key)))
                 .open(&mut open)
-                .default_size(egui::vec2(420.0, 560.0))
+                .default_pos(egui::pos2(left_of_dock - step, area.top() + 32.0 + step))
+                .default_size(size)
                 .min_width(240.0)
                 .resizable(true)
                 .show(ctx, |ui| {
@@ -1073,12 +1078,18 @@ impl HammerProApp {
                     ui.separator();
                     ui.push_id(&key, |ui| self.dock_panel_ui(ui, *tab));
                 });
-            if !open || redock {
-                self.state.settings.ui.floating_panels.remove(&key);
-                self.state.ui.right_tab = *tab;
-                self.state.settings_dirty = true;
+            if redock {
+                self.dock_floating_panel(*tab);
+            } else if !open {
+                self.close_floating_panel(*tab);
             }
         }
+    }
+
+    pub(crate) fn dock_floating_panel(&mut self, tab: RightTab) {
+        self.state.settings.ui.floating_panels.remove(&panel_key(tab));
+        self.state.ui.right_tab = tab;
+        self.state.settings_dirty = true;
     }
 
     fn dialogs(&mut self, ctx: &egui::Context) {
@@ -1953,8 +1964,8 @@ pub const TR: hp_app::i18n::TrTable = &[
     ("app.pointfile_filter", "Leak pointfile", "Pointfile de fuite"),
     (
         "app.options_in_dock",
-        "Tool options are in the right panel.",
-        "Les options de l'outil sont dans le panneau de droite.",
+        "Tool options are in the panel of the tool.",
+        "Les options de l'outil sont dans son panneau.",
     ),
     (
         "app.load_problems_one",

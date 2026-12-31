@@ -45,7 +45,7 @@ pub const TR: TrTable = &[
     ("viewport.walk_band", "{0} to {1} degrees", "{0} à {1} degrés"),
     ("viewport.walk_overhang", "Overhang", "Surplomb"),
     ("viewport.restore", "Restore the four views", "Restaurer les quatre vues"),
-    ("viewport.zoom", "{0}%", "{0} %"),
+    ("viewport.camera", "camera", "caméra"),
     ("viewport.camera_pos", "Camera: {0}", "Caméra : {0}"),
     ("viewport.camera_angles", "Yaw {0}°, pitch {1}°", "Lacet {0}°, tangage {1}°"),
     ("viewport.center_here", "Center views here", "Centrer les vues ici"),

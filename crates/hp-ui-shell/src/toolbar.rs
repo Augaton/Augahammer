@@ -67,9 +67,8 @@ pub const TOOLBAR: [ToolbarGroup; GROUPS] = {
         ToolbarGroup { id, label_key, items }
     }
     [
-        g("file", "shell.toolbar.group_file", &[I(A::NewMap), I(A::OpenMap), I(A::SaveMap)]),
-        g("edit", "shell.toolbar.group_edit", &[I(A::Undo), I(A::Redo), I(A::Cut), I(A::Copy), I(A::Paste)]),
         g("grid", "shell.toolbar.group_grid", &[I(A::ToggleGrid), I(A::ToggleGrid3d), GridSize, I(A::ToggleSnap)]),
+        g("edit", "shell.toolbar.group_edit", &[I(A::Undo), I(A::Redo), I(A::Cut), I(A::Copy), I(A::Paste)]),
         g("groups", "shell.toolbar.group_groups", &[I(A::Carve), I(A::Group), I(A::Ungroup), I(A::ToggleIgnoreGroups)]),
         g("hide", "shell.toolbar.group_hide", &[I(A::HideSelected), I(A::HideUnselected), I(A::UnhideAll)]),
         g("cordon", "shell.toolbar.group_cordon", &[I(A::ToggleCordon), I(A::ToolCordon), I(A::ToggleRadiusCulling)]),
@@ -108,11 +107,12 @@ pub const TOOLBAR: [ToolbarGroup; GROUPS] = {
             "shell.toolbar.group_render",
             &[RenderMode, I(A::TogglePlayerView), I(A::CheckProblems), PrimitiveStats],
         ),
+        g("file", "shell.toolbar.group_file", &[I(A::NewMap), I(A::OpenMap), I(A::SaveMap)]),
         g("compile", "shell.toolbar.group_compile", &[Compile]),
     ]
 };
 
-pub const HIDE_ORDER: [usize; GROUPS] = [7, 6, 5, 4, 3, 8, 1, 2, 0, 9];
+pub const HIDE_ORDER: [usize; GROUPS] = [6, 5, 4, 3, 2, 7, 8, 1, 0, 9];
 
 pub fn group_index(id: &str) -> Option<usize> {
     TOOLBAR.iter().position(|g| g.id == id)
@@ -694,29 +694,6 @@ fn props_2d_button(ui: &mut Ui, state: &mut AppState) -> egui::Response {
     response
 }
 
-pub fn selection_bar(ui: &mut Ui, state: &mut AppState) {
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        select_mode_control(ui, state);
-    });
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 2.0;
-        ui.label(RichText::new(t!("shell.toolbar.move_selected")).color(ui.visuals().weak_text_color()));
-        ui.add_space(2.0);
-        for (action, key) in [
-            (Action::MoveToWorld, "shell.toolbar.to_world"),
-            (Action::TieToEntity, "shell.toolbar.to_entity"),
-            (Action::ConvertToDetail, "shell.toolbar.to_detail"),
-        ] {
-            let enabled = action_enabled(state, action);
-            let r = ui.add_enabled(enabled, egui::Button::new(t!(key)).min_size(egui::vec2(0.0, 24.0)));
-            if with_action_tooltip(r, state, action).clicked() {
-                state.request(action);
-            }
-        }
-    });
-}
-
 pub fn mcp_pill(ui: &mut Ui, state: &mut AppState) -> egui::Response {
     let mcp = &state.runtime.mcp;
     let on = mcp.running;
@@ -843,25 +820,6 @@ fn grid_controls(ui: &mut Ui, state: &mut AppState, nested: bool) {
     );
     if with_action_tooltip(larger, state, Action::GridLarger).clicked() {
         state.request(Action::GridLarger);
-    }
-}
-
-fn select_mode_control(ui: &mut Ui, state: &mut AppState) {
-    ui.label(RichText::new(t!("select_mode.label")).color(ui.visuals().weak_text_color()));
-    ui.add_space(4.0);
-    let current = state.settings.edit.select_mode;
-    for (mode, action) in SELECT_MODES {
-        let on = current == mode;
-        let b = egui::Button::selectable(on, action.label()).min_size(egui::vec2(0.0, 24.0));
-        let tip = match mode {
-            SelectModeSetting::Groups => t!("shell.toolbar.mode_groups_tip"),
-            SelectModeSetting::Objects => t!("shell.toolbar.mode_objects_tip"),
-            SelectModeSetting::Solids => t!("shell.toolbar.mode_solids_tip"),
-        };
-        if ui.add(b).on_hover_text(tip).clicked() && !on {
-            state.settings.edit.select_mode = mode;
-            state.settings_dirty = true;
-        }
     }
 }
 
@@ -1447,22 +1405,19 @@ mod tests {
     }
 
     #[test]
-    fn toolbar_reads_file_then_edit_then_the_rest() {
+    fn toolbar_reads_in_hammer_order() {
         use Action as A;
         let items: Vec<ToolbarItem> = TOOLBAR.iter().flat_map(|g| g.items.iter().copied()).collect();
         let pos = |item: ToolbarItem| items.iter().position(|i| *i == item).unwrap_or_else(|| panic!("{item:?}"));
         let expected = [
-            ToolbarItem::Action(A::NewMap),
-            ToolbarItem::Action(A::OpenMap),
-            ToolbarItem::Action(A::SaveMap),
+            ToolbarItem::Action(A::ToggleGrid),
+            ToolbarItem::Action(A::ToggleGrid3d),
+            ToolbarItem::GridSize,
             ToolbarItem::Action(A::Undo),
             ToolbarItem::Action(A::Redo),
             ToolbarItem::Action(A::Cut),
             ToolbarItem::Action(A::Copy),
             ToolbarItem::Action(A::Paste),
-            ToolbarItem::Action(A::ToggleGrid),
-            ToolbarItem::Action(A::ToggleGrid3d),
-            ToolbarItem::GridSize,
             ToolbarItem::Action(A::Carve),
             ToolbarItem::Action(A::Group),
             ToolbarItem::Action(A::Ungroup),
@@ -1482,6 +1437,9 @@ mod tests {
             ToolbarItem::Action(A::ToggleModels),
             ToolbarItem::Action(A::ToggleToolTextures),
             ToolbarItem::RenderMode,
+            ToolbarItem::Action(A::NewMap),
+            ToolbarItem::Action(A::OpenMap),
+            ToolbarItem::Action(A::SaveMap),
             ToolbarItem::Compile,
         ];
         let positions: Vec<usize> = expected.iter().map(|i| pos(*i)).collect();
@@ -1529,7 +1487,7 @@ mod tests {
         assert_eq!(plan.hidden, vec![HIDE_ORDER[0]], "{plan:?}");
         assert_eq!(plan.rows.len(), 1);
         let plan = plan_rows(&order, &widths, &HIDE_ORDER, 8.0, 10.0, 10.0, 1, 28.0);
-        assert_eq!(plan.rows, vec![vec![0]], "the file group is the last of the row to go: {plan:?}");
+        assert_eq!(plan.rows, vec![vec![0]], "the grid group is the last of the row to go: {plan:?}");
         let mut sorted = HIDE_ORDER;
         sorted.sort_unstable();
         assert_eq!(sorted, std::array::from_fn(|i| i), "every group is in the hide order once");
@@ -1608,7 +1566,7 @@ mod tests {
             let save = find(Action::SaveMap.label()).expect("Save is shown");
             let copy = find(Action::Copy.label()).expect("Copy is shown");
             let carve = find(Action::Carve.label()).expect("Carve is shown");
-            assert!(save.left() < undo.left() && undo.left() < copy.left() && copy.left() < carve.left());
+            assert!(undo.left() < copy.left() && copy.left() < carve.left() && carve.left() < save.left());
             for b in buttons.iter().filter(|b| (b.1.center().y - undo.center().y).abs() < 4.0) {
                 assert!((b.1.center().y - undo.center().y).abs() <= 0.5, "{width}: {b:?} is aligned on the row");
             }
@@ -1647,7 +1605,7 @@ mod tests {
         let order = group_order(&state.settings.workflow);
         assert_eq!(order.len(), GROUPS - 1);
         assert_eq!(order[..2], [0, 1]);
-        assert_eq!(order[GROUPS - 3..], [8, 7], "render moved left of show");
+        assert_eq!(order[GROUPS - 4..], [7, 6, 8], "render moved left of show");
         assert!(!shows_action(&state, Action::Cut) && shows_action(&state, Action::Copy));
         assert!(!shows_action(&state, Action::ToggleCordon));
         let (_, buttons) = toolbar_frames(&mut state, egui::vec2(2400.0, 800.0));
@@ -1662,7 +1620,7 @@ mod tests {
         assert_eq!(group_order(&state.settings.workflow), (0..COMPILE_GROUP).collect::<Vec<_>>());
         state.settings.workflow.toolbar_order = vec!["show".into(), "show".into(), "bogus".into(), "compile".into()];
         let order = group_order(&state.settings.workflow);
-        assert_eq!(order[0], 7);
+        assert_eq!(order[0], 6);
         assert_eq!(order.len(), GROUPS - 1, "duplicates and unknown ids are ignored");
         for g in &TOOLBAR {
             assert!(!g.label().is_empty() && g.items.iter().all(|i| !i.label().is_empty()));
@@ -1772,54 +1730,6 @@ mod tests {
             }
         }
         hp_app::i18n::set_lang(hp_app::i18n::Lang::En);
-    }
-
-    #[test]
-    fn selection_bar_switches_the_mode() {
-        let _lang = hp_app::testing::lang_lock();
-        crate::register_translations();
-        let mut state = hp_app::testing::test_state();
-        let ctx = egui::Context::default();
-        let mut shapes = Vec::new();
-        for _ in 0..2 {
-            let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
-                ..Default::default()
-            };
-            shapes = ctx.run_ui(input, |ui| selection_bar(ui, &mut state)).shapes;
-        }
-        for text in ["Groups", "Objects", "Solids", "To world", "To entity"] {
-            assert!(find_text(&shapes, text).is_some(), "{text}");
-        }
-    }
-
-    #[test]
-    fn selection_bar_lets_a_narrow_dock_shrink() {
-        let _lang = hp_app::testing::lang_lock();
-        crate::register_translations();
-        let mut state = hp_app::testing::test_state();
-        for lang in hp_app::i18n::Lang::ALL {
-            hp_app::i18n::set_lang(lang);
-            let ctx = egui::Context::default();
-            let mut widths = Vec::new();
-            for _ in 0..4 {
-                let input = egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 900.0))),
-                    ..Default::default()
-                };
-                let _ = ctx.run_ui(input, |ui| {
-                    let r = egui::Panel::right("hp_test_dock")
-                        .resizable(true)
-                        .default_size(220.0)
-                        .min_size(220.0)
-                        .show(ui, |ui| selection_bar(ui, &mut state));
-                    widths.push(r.response.rect.width());
-                });
-            }
-            let last = *widths.last().expect("frames");
-            hp_app::i18n::set_lang(hp_app::i18n::Lang::En);
-            assert!(last <= 220.5, "{lang:?}: the dock grew to {widths:?}");
-        }
     }
 
     fn compile_frame(

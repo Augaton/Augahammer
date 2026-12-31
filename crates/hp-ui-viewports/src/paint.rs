@@ -5,6 +5,7 @@ use hp_app::view::ViewInfo;
 
 pub const TEXT: Color32 = Color32::from_gray(228);
 pub const TEXT_WEAK: Color32 = Color32::from_gray(160);
+pub const LABEL_BG: Color32 = Color32::BLACK;
 pub const PILL_BG: Color32 = Color32::from_rgba_premultiplied(10, 10, 10, 190);
 
 pub fn overlay_color(c: [f32; 4]) -> Color32 {

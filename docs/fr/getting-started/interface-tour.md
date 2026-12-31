@@ -2,13 +2,13 @@
 
 # Tour de l'interface
 
-La fenêtre de Hammer Pro reprend la disposition de Hammer et de Hammer++ (menus dans le même ordre, outils à gauche, quatre vues, propriétés à droite) : si vous venez de ces éditeurs, chaque bouton est là où vous l'attendez. L'interface est en noir et blanc (thème sombre ou clair) : la couleur est réservée à votre map, aux textures et aux modèles.
+La fenêtre de Hammer Pro reprend la disposition de Hammer et de Hammer++ (menus dans le même ordre, outils à gauche, quatre vues, propriétés à droite) : si vous venez de ces éditeurs, chaque bouton est là où vous l'attendez. L'interface est faite de gris neutres aux coins carrés, comme les thèmes sombre et clair de Hammer++ : la couleur est réservée à votre map, aux textures et aux modèles.
 
 ## Cadre de la fenêtre et barre de titre
 
-Hammer Pro dessine son propre cadre de fenêtre : coins arrondis, ombre douce et barre de titre qui contient le logo Hammer Pro, les menus, le titre `<nom de la map> - Hammer Pro` et les boutons réduire, agrandir/restaurer et fermer. Le survol du titre affiche le chemin complet de la map (« Pas encore enregistrée » pour une nouvelle map) et « Modifications non enregistrées » quand la map a été modifiée.
+Hammer Pro dessine son propre cadre de fenêtre : coins arrondis, ombre douce et barre de titre qui contient le logo Hammer Pro, le titre `Hammer Pro - [<nom de la map>]` et les boutons réduire, agrandir/restaurer et fermer. Le survol du titre affiche le chemin complet de la map (« Pas encore enregistrée » pour une nouvelle map) et « Modifications non enregistrées » quand la map a été modifiée. Les menus ont leur propre ligne en dessous, comme dans Hammer.
 
-Si ce cadre pose problème (bureau à distance, certains gestionnaires de fenêtres), activez **Paramètres > Général > Cadres de fenêtre natifs** : la barre de titre du système revient et les menus passent dans une barre de menus en dessous. Voir [Cadres de fenêtre](../features/window-frames.md).
+Si ce cadre pose problème (bureau à distance, certains gestionnaires de fenêtres), activez **Paramètres > Général > Cadres de fenêtre natifs** : la barre de titre du système revient au-dessus des menus. Voir [Cadres de fenêtre](../features/window-frames.md).
 
 ## Barre de menus
 
@@ -28,20 +28,20 @@ Toutes les commandes, avec leur raccourci par défaut, sont listées dans [Actio
 
 ## Barre d'outils
 
-La barre d'outils sous les menus se lit de gauche à droite comme dans la plupart des éditeurs : les actions de fichier d'abord, puis les actions d'édition, puis les outils de la map, avec **Compiler**, l'action principale, tout à droite :
+La barre d'outils sous les menus suit l'ordre de Hammer : la grille d'abord, puis l'annulation et le presse-papiers, puis les outils de la map, avec **Compiler**, l'action principale, tout à droite :
 
-1. Nouvelle map, Ouvrir une map, Enregistrer.
+1. Afficher la grille, Grille 3D sur les faces, la taille de la grille (plus fine, un champ où saisir n'importe quelle taille de 0,01 à 4096, plus large), Magnétisme de grille.
 2. Annuler, Rétablir, Couper, Copier, Coller.
-3. Afficher la grille, Grille 3D sur les faces, la taille de la grille (plus fine, un champ où saisir n'importe quelle taille de 0,01 à 4096, plus large), Magnétisme de grille.
-4. Creuser, Grouper, Dégrouper, Ignorer les groupes.
-5. Masquer la sélection, Masquer le reste, Tout afficher.
-6. Utiliser les cordons, Outil cordon, Limite de distance circulaire.
-7. Maillage des displacements en vue 2D, Praticabilité des displacements, Afficher le nodraw, Afficher les collisions des modèles, Verrouillage des textures, Verrouillage de l'échelle des textures.
-8. Afficher les aides et sprites, Afficher les modèles, Afficher les textures outils, Afficher les objets d'éditeur, Skybox 3D, Afficher les particules, Simuler les cordes.
-9. La liste des modes de rendu 3D, Vue joueur, Vérifier les problèmes.
+3. Creuser, Grouper, Dégrouper, Ignorer les groupes.
+4. Masquer la sélection, Masquer le reste, Tout afficher.
+5. Utiliser les cordons, Outil cordon, Limite de distance circulaire.
+6. Maillage des displacements en vue 2D, Praticabilité des displacements, Afficher le nodraw, Afficher les collisions des modèles, Verrouillage des textures, Verrouillage de l'échelle des textures.
+7. Afficher les aides et sprites, Afficher les modèles, Afficher les textures outils, Afficher les objets d'éditeur, Skybox 3D, Afficher les particules, Simuler les cordes.
+8. La liste des modes de rendu 3D, Vue joueur, Vérifier les problèmes.
+9. Nouvelle map, Ouvrir une map, Enregistrer.
 10. **Compiler** (avec son icône de marteau), seul tout à droite de la première ligne : ouvre la fenêtre Compiler et lancer (le Run Map de Hammer). Pendant une compilation, le bouton garde sa taille et affiche un anneau de progression avec le pourcentage (un clic ouvre la fenêtre Compiler et lancer) et un carré d'arrêt à son extrémité droite qui annule la compilation.
 
-Par défaut, la barre d'outils reste sur une seule ligne. Quand la fenêtre est trop étroite pour tous les groupes (petit écran, grande échelle d'interface, libellés plus longs en français ou en russe), les groupes les moins utilisés passent dans le bouton **»** au bout de la ligne, dans cet ordre : les bascules d'affichage (8), les bascules de displacement et de verrou de texture (7), le groupe des cordons (6), les boutons de masquage et de groupe (5 et 4), le groupe du mode de rendu (9), puis Annuler, Rétablir, Couper, Copier, Coller (2). Les groupes restants gardent leur ordre, et le menu **»** montre les groupes cachés avec les mêmes boutons, infobulles et raccourcis ; il reste ouvert pendant que vous cliquez sur ses boutons. **Compiler** est toujours le dernier à partir.
+Par défaut, la barre d'outils reste sur une seule ligne. Quand la fenêtre est trop étroite pour tous les groupes (petit écran, grande échelle d'interface, libellés plus longs en français ou en russe), les groupes les moins utilisés passent dans le bouton **»** au bout de la ligne, dans cet ordre : les bascules d'affichage (7), les bascules de displacement et de verrou de texture (6), le groupe des cordons (5), les boutons de masquage et de groupe (4 et 3), le groupe du mode de rendu (8), les boutons de fichier (9), puis Annuler, Rétablir, Couper, Copier, Coller (2). Les groupes restants gardent leur ordre, et le menu **»** montre les groupes cachés avec les mêmes boutons, infobulles et raccourcis ; il reste ouvert pendant que vous cliquez sur ses boutons. **Compiler** est toujours le dernier à partir.
 
 **Personnaliser la barre d'outils** : clic droit sur la barre d'outils (sur un bouton ou entre les boutons) pour ouvrir son menu :
 
@@ -50,15 +50,15 @@ Par défaut, la barre d'outils reste sur une seule ligne. Quand la fenêtre est 
 - **Réinitialiser la barre d'outils** : retour aux groupes, à l'ordre et à la ligne unique par défaut (aussi **Affichage > Panneaux > Réinitialiser la barre d'outils**).
 - **Masquer la barre d'outils** (**Affichage > Panneaux > Barre d'outils** la fait revenir).
 
-Les choix sont enregistrés dans les réglages (`workflow.toolbar_rows`, `workflow.toolbar_order`, `workflow.toolbar_hidden`). Quand la barre d'outils est masquée, ou que son groupe de grille ou son bouton de verrouillage des textures est masqué, la barre d'état affiche à la place la taille de la grille, le magnétisme et le verrouillage des textures.
+Les choix sont enregistrés dans les réglages (`workflow.toolbar_rows`, `workflow.toolbar_order`, `workflow.toolbar_hidden`). Quand la barre d'outils est masquée, ou que son bouton de verrouillage des textures est masqué, la barre d'état affiche ce verrouillage à la place.
 
 Tout à droite de la barre du haut, la pastille **MCP** indique si le serveur MCP de cette fenêtre est actif, et son menu installe Hammer Pro dans les applications d'IA (voir [Serveur MCP](../reference/mcp-server.md)).
 
-Sous la barre d'outils, la **ligne d'options** affiche le nom de l'outil actif et ses options. Les outils aux options volumineuses (Application de texture, Displacement...) les affichent plutôt dans l'onglet de l'outil du panneau de droite (« Les options de l'outil sont dans le panneau de droite. »).
+Sous la barre d'outils, la **ligne d'options** affiche le nom de l'outil actif et ses options. Les outils aux options volumineuses (Application de texture, Displacement...) les affichent plutôt dans leur propre fenêtre flottante (« Les options de l'outil sont dans son panneau. »), comme la Face Edit Sheet de Hammer : la fermer revient à l'outil Sélection.
 
 ## Palette d'outils
 
-La bande verticale le long du bord gauche regroupe les outils sous forme d'icônes, séparés par un trait : se déplacer (Sélection, Caméra), créer (Entité, Bloc, Polygone, Courbe, Sprinkle, Route, Tuyau), modifier (Application de texture, Appliquer la texture actuelle, Décal, Overlay, Découpe, Tranches, Extruder, Biseau, Vertex, Displacement), outils spéciaux (Chemin, Cordon, Physique, puis Propper, Unpropper et Envoyer vers Blender), et l'œil d'isolement (isoler la sélection, ou tout réafficher). L'infobulle de chaque bouton donne son nom et son raccourci. Quand la fenêtre est basse, les boutons s'aplatissent, puis la bande défile.
+La bande verticale le long du bord gauche regroupe les outils sous forme d'icônes, séparés par un trait : d'abord les outils de Hammer dans son ordre (Sélection, Caméra, Entité, Bloc, Application de texture, Appliquer la texture actuelle, Décal, Overlay, Découpe, Vertex), puis ceux qu'ajoute Hammer++ (Polygone, Sprinkle, Chemin, Cordon, Displacement, Physique), puis les outils de création de Hammer Pro (Courbe, Route, Tuyau, Passerelle, Spline, Feuillage), ses outils de modification (Tranches, Extruder, Biseau, Mesure, Propper, Unpropper et Envoyer vers Blender), et l'œil d'isolement (isoler la sélection, ou tout réafficher). L'infobulle de chaque bouton donne son nom et son raccourci. Quand la fenêtre est basse, les boutons s'aplatissent, puis la bande défile.
 
 Les icônes sont dessinées par Hammer Pro dans un même style au trait, nettes à toutes les échelles d'interface et dans les deux thèmes, pour que chacune montre ce que fait l'outil : un damier pour l'application de texture, une face avec une flèche vers l'extérieur pour Extruder, un coin de cube coupé pour Biseau, une courbe avec ses poignées pour Chemin, un bloc coupé par un plan pour la Découpe, un bloc coupé en tranches pour Tranches, un autocollant au coin décollé pour Décal, des calques empilés pour Overlay, une arche de blocs pour Courbe, un terrain pour Displacement, une balle qui tombe au sol pour Physique, un brush qui devient un tonneau pour Propper (et l'inverse pour Unpropper). Le bouton Creuser de la barre d'outils montre un bloc entamé par un autre bloc.
 
@@ -66,11 +66,11 @@ Les icônes sont dessinées par Hammer Pro dans un même style au trait, nettes 
 
 ## Les quatre vues
 
-Le centre de la fenêtre est une grille de 2x2 vues : la vue 3D en haut à gauche, Dessus (X/Y) en haut à droite, Face (Y/Z) en bas à gauche et Côté (X/Z) en bas à droite. Faites glisser les séparateurs pour les redimensionner (**Affichage > Zoom et distance d'affichage > Réinitialiser le partage des vues** les remet en place). Chaque vue a un menu **Vue** dans son coin pour changer ce qu'elle affiche (n'importe quel quart peut aussi afficher la vue logique 2D). `Maj+Z` agrandit la vue sous la souris, et `F2` à `F5` changent son type. Voir [Caméra et navigation](../features/camera-navigation.md) et [Modes de rendu et affichage](../features/render-modes-display.md).
+Le centre de la fenêtre est une grille de 2x2 vues : la vue 3D en haut à gauche, Dessus (X/Y) en haut à droite, Face (Y/Z) en bas à gauche et Côté (X/Z) en bas à droite. Faites glisser les séparateurs pour les redimensionner (**Affichage > Zoom et distance d'affichage > Réinitialiser le partage des vues** les remet en place). Chaque vue porte son nom sur une étiquette noire dans son coin (**caméra**, **dessus (x/y)**...) : cliquez dessus pour changer ce qu'elle affiche (n'importe quel quart peut aussi afficher la vue logique 2D). `Maj+Z` agrandit la vue sous la souris, et `F2` à `F5` changent son type. Voir [Caméra et navigation](../features/camera-navigation.md) et [Modes de rendu et affichage](../features/render-modes-display.md).
 
 ## Panneaux séparés
 
-Faites un clic droit sur un onglet latéral puis **Détacher le panneau**, ou utilisez le bouton du même nom à côté des onglets. Le panneau s'ouvre dans sa propre fenêtre déplaçable et redimensionnable dans l'éditeur : propriétés, textures, modèles et autres panneaux peuvent rester visibles ensemble. Répétez pour les panneaux souhaités. **Rattacher le panneau**, ou fermer sa fenêtre flottante, le remet dans les onglets. Le choix et la position sont conservés au redémarrage ; la visibilité reste réglée dans **Affichage > Panneaux**.
+Les propriétés d'entité, le navigateur de modèles et les options des outils s'ouvrent dans leur propre fenêtre déplaçable et redimensionnable dans l'éditeur, comme la fenêtre Object Properties de Hammer (`Alt+Entrée`). Fermer la fenêtre masque le panneau. **Rattacher le panneau** le place plutôt dans les onglets du panneau de droite. Pour ressortir un panneau rattaché, faites un clic droit sur son onglet puis **Détacher le panneau**, ou utilisez le bouton du même nom à côté des onglets. Le choix et la position sont conservés au redémarrage ; la visibilité reste réglée dans **Affichage > Panneaux**.
 
 ## Onglets des maps
 
@@ -78,13 +78,18 @@ Au-dessus des vues, un onglet par map ouverte. Un `*` après le nom signale des 
 
 ## Panneau de droite
 
-Le panneau de droite commence par la **barre de sélection** (comme la barre de droite de Hammer) : le mode de sélection (**Groupes**, **Objets**, **Solides**) et **Déplacer la sélection :** avec **Vers le monde** et **Vers une entité**. En dessous, des onglets :
+Le panneau de droite est la **barre d'objets**, comme dans Hammer. De haut en bas :
+
+- **Sélection :** le mode de sélection (**Groupes**, **Objets**, **Solides**).
+- **Texture actuelle :** la liste des textures récentes, la miniature et la taille de la texture actuelle, **Parcourir...** (la fenêtre des textures) et **Remplacer...**.
+- Les panneaux rattachés, un onglet chacun. Les visgroups y sont par défaut.
+- En bas, la classe de la prochaine entité, puis **Déplacer la sélection :** avec **Vers le monde**, **Vers une entité** et **Vers func_detail**.
 
 Tirez le bord gauche du panneau pour le rendre plus étroit (jusqu'à 220 pixels) ou plus large (jusqu'à la place que laissent les vues). Le contenu s'adapte : les rangées de boutons passent à la ligne, l'explorateur de textures affiche moins de colonnes et les noms longs sont raccourcis, si bien que le panneau garde la largeur choisie. Les options d'outil s'adaptent de la même façon : dans un panneau étroit, leurs libellés passent au-dessus des champs et leurs curseurs raccourcissent. La largeur est enregistrée (`ui.dock_width`) et revient après un redémarrage ; **Fenêtre > Disposition > Réinitialiser la disposition** rend la largeur par défaut.
 
 | Onglet | Contenu |
 |---|---|
-| Outil | Options de l'outil actif, quand il utilise le panneau latéral. |
+| Outil | Options de l'outil actif, quand il utilise un panneau (flottant par défaut). |
 | **Textures** | Le [navigateur de textures](../features/texture-browser.md). |
 | **Entité** | Les [propriétés de l'entité](../features/entity-properties.md) sélectionnée. |
 | **Modèles** | Le [navigateur de modèles](../features/model-browser.md). |
@@ -92,9 +97,9 @@ Tirez le bord gauche du panneau pour le rendre plus étroit (jusqu'à 220 pixels
 | **Arborescence** | L'[arborescence](../features/outliner.md). |
 | **Prefabs**, **Instance**, **Éclairage**, **Ressources de la map**, **Historique**, **Sons**, **Particules** | Panneaux des modules : [prefabs](../features/prefabs.md), [instances](../features/instances.md), [éclairage](../features/lighting-preview.md), [ressources de la map](../features/map-assets.md), [historique](../features/undo-history.md), [sons](../features/sound-browser.md), [particules](../features/particles.md). |
 
-Les onglets présents dépendent de **Affichage > Panneaux**. Par défaut, le navigateur de textures, les propriétés de l'entité, les visgroups et la console sont affichés ; l'arborescence et le navigateur de modèles ne le sont pas.
+Les onglets présents dépendent de **Affichage > Panneaux** et des panneaux que vous détachez. Par défaut, seuls les visgroups sont rattachés ; le navigateur de textures, les propriétés de l'entité, l'arborescence, le navigateur de modèles et la console sont masqués tant que vous ne les ouvrez pas.
 
-La barre de sélection et la ligne d'onglets se terminent chacune par un fin séparateur. La petite flèche à son extrémité droite replie cette section en une fine barre, un second clic la déplie. Chaque section garde son état d'une session à l'autre, et replier l'une ne change pas les autres.
+La barre d'objets et la ligne d'onglets se terminent chacune par un fin séparateur. La petite flèche à son extrémité droite replie cette section en une fine barre, un second clic la déplie. Chaque section garde son état d'une session à l'autre, et replier l'une ne change pas les autres.
 
 ## Barre d'état
 
@@ -111,7 +116,7 @@ La barre du bas (masquable avec **Affichage > Panneaux > Barre d'état**) est co
 | Jeu | « Jeu prêt » quand Garry's Mod tourne et peut recevoir une map, « Jeu en démarrage » pendant son lancement. |
 | Éclairage | La progression du précalcul avec un bouton Arrêter, ou le budget de lightmaps quand il est activé. Un clic ouvre l'onglet Éclairage. |
 | MCP | Affiché quand le serveur MCP de cette fenêtre est actif. |
-| Côté droit | **Grille : 16** tout à droite, comme dans Hammer : un clic ouvre les tailles de grille et le menu de grille, la molette au-dessus change la taille (`[` et `]` marchent toujours), un clic droit la masque (réglage **Taille de grille dans la barre d'état**, Réglages > Vues, `workflow.show_status_grid`, activé par défaut ; quand il est désactivé et que le groupe de grille de la barre d'outils est masqué, elle reste affichée). Puis les images par seconde (quand **Afficher les images par seconde** est activé), et le verrou de texture et le magnétisme quand la barre d'outils, ou cette partie de la barre, est masquée. Quand la barre est étroite, ces éléments restent visibles et l'aide et la sélection cèdent la place. |
+| Côté droit | **Grille : 16** tout à droite, comme dans Hammer : un clic ouvre les tailles de grille et le menu de grille, la molette au-dessus change la taille (`[` et `]` marchent toujours), un clic droit la masque (réglage **Taille de grille dans la barre d'état**, Réglages > Vues, `workflow.show_status_grid`, activé par défaut ; quand il est désactivé et que le groupe de grille de la barre d'outils est masqué, elle reste affichée). À côté, **Magnétisme** (un clic l'active ou le désactive) et le zoom de la vue 2D sous la souris. Puis les images par seconde (quand **Afficher les images par seconde** est activé), et le verrou de texture quand la barre d'outils, ou cette partie de la barre, est masquée. Quand la barre est étroite, ces éléments restent visibles et l'aide et la sélection cèdent la place. |
 
 ## Console
 

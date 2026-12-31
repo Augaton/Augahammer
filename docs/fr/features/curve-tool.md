@@ -6,7 +6,7 @@ L'outil courbe construit des murs courbes, des rambardes, des bordures, des tuya
 
 ## L'ouvrir
 
-- **Outils > Outil actif > Outil courbe**, la palette d'outils (groupe création, à côté de l'outil polygone), ou `Maj+U`.
+- **Outils > Outil actif > Outil courbe**, la palette d'outils (groupe création, premier bouton), ou `Maj+U`.
 - L'outil dessine dans les vues 2D ; la vue 3D montre l'aperçu en direct, ses poignées de points se posent sur les surfaces et les sommets, et **Choisir sur les faces** y fonctionne aussi (voir plus bas).
 
 ## Dessiner la courbe

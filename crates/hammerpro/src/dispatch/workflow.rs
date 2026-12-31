@@ -445,6 +445,8 @@ fn reset_layout(state: &mut AppState) {
     let defaults = hp_app::settings::UiSettings::default();
     state.settings.ui.dock_width = defaults.dock_width;
     state.settings.ui.console_height = defaults.console_height;
+    state.settings.ui.floating_panels = defaults.floating_panels;
+    state.settings.ui.collapsed_dock = defaults.collapsed_dock;
 }
 
 fn toolbar_layout_action(state: &mut AppState, action: Action) {
@@ -465,22 +467,6 @@ fn toolbar_layout_action(state: &mut AppState, action: Action) {
         _ => return,
     }
     state.settings_dirty = true;
-}
-
-#[cfg(test)]
-fn default_layout() -> SavedLayout {
-    let d = hp_app::settings::UiSettings::default();
-    SavedLayout {
-        panels: [
-            d.show_texture_browser,
-            d.show_entity_properties,
-            d.show_visgroups,
-            d.show_outliner,
-            d.show_model_browser,
-            d.show_console,
-        ],
-        ..SavedLayout::default()
-    }
 }
 
 fn next_layout_name(layouts: &std::collections::BTreeMap<String, SavedLayout>) -> String {
@@ -836,8 +822,16 @@ mod tests {
         s.settings.ui.dock_width = 231.0;
         s.settings.ui.console_height = 400.0;
         s.settings.ui.split_x = 0.3;
+        s.settings.ui.show_entity_properties = true;
+        s.settings.ui.floating_panels.clear();
         reset_layout(&mut s);
         let defaults = hp_app::settings::UiSettings::default();
+        assert_eq!(s.settings.ui.floating_panels, defaults.floating_panels);
+        let shown = |ui: &hp_app::settings::UiSettings| {
+            let docked = [ui.show_texture_browser, ui.show_entity_properties, ui.show_visgroups];
+            (docked, [ui.show_outliner, ui.show_model_browser, ui.show_console])
+        };
+        assert_eq!(shown(&s.settings.ui), shown(&defaults), "the default layout is the default settings");
         assert_eq!(s.settings.ui.dock_width, defaults.dock_width);
         assert_eq!(s.settings.ui.console_height, defaults.console_height);
         assert_eq!(s.settings.ui.split_x, 0.5);
@@ -861,11 +855,11 @@ mod tests {
         apply_layout(&mut s, &SavedLayout { quadrants: [9, 9, 9, 9], split_x: f32::NAN, maximized: Some(7), ..saved });
         assert_eq!(s.settings.ui.quadrants, [3, 3, 3, 3]);
         let logical = QuadrantView::LOGICAL_INDEX;
-        apply_layout(&mut s, &SavedLayout { quadrants: [0, logical, 2, 3], ..default_layout() });
+        apply_layout(&mut s, &SavedLayout { quadrants: [0, logical, 2, 3], ..SavedLayout::default() });
         assert_eq!(s.settings.ui.quadrants, [0, logical, 2, 3]);
         assert_eq!(s.settings.ui.split_x, 0.5);
         assert_eq!(s.ui.maximized_view, None);
-        apply_layout(&mut s, &default_layout());
+        apply_layout(&mut s, &SavedLayout::default());
         assert_eq!(s.settings.ui.quadrants, [0, 1, 2, 3]);
         for i in 0..MAX_LAYOUTS + 3 {
             let _ = save_layout(&mut s, format!("L{i}"));

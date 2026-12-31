@@ -2095,7 +2095,7 @@ impl Viewports {
     fn header_ui(&mut self, ui: &mut egui::Ui, state: &mut AppState, slot: &Slot, view: &ViewInfo, maximized: bool) {
         let i = slot.index;
         let rect = slot.rect;
-        let header = Rect::from_min_size(rect.min + vec2(4.0, 4.0), vec2((rect.width() - 8.0).max(8.0), HEADER_HEIGHT));
+        let header = Rect::from_min_size(rect.min + vec2(1.0, 1.0), vec2((rect.width() - 2.0).max(8.0), HEADER_HEIGHT));
         let mut child = ui.new_child(
             UiBuilder::new()
                 .max_rect(header)
@@ -2103,15 +2103,15 @@ impl Viewports {
                 .id_salt(("hp_viewport_header", i)),
         );
         child.set_clip_rect(rect.intersect(ui.clip_rect()));
-        let shown = egui::Frame::new()
-            .fill(paint::PILL_BG)
-            .corner_radius(4)
-            .inner_margin(egui::Margin::symmetric(3, 1))
-            .show(&mut child, |ui| {
+        let shown = egui::Frame::new().fill(paint::LABEL_BG).inner_margin(egui::Margin::symmetric(3, 1)).show(
+            &mut child,
+            |ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 let focused = state.ui.focused_view == Some(i);
-                let name = t!(slot.kind.label_key());
-                let label = view_label(ui, name, focused);
+                let label = match slot.kind {
+                    ViewKind::Perspective => view_label(ui, t!("viewport.camera"), focused),
+                    kind => view_label(ui, &t!(kind.label_key()).to_lowercase(), focused),
+                };
                 let label = if slot.kind == ViewKind::Perspective {
                     let cam = view.cam3d;
                     label.on_hover_ui(|ui| {
@@ -2164,7 +2164,8 @@ impl Viewports {
                     ui.label(egui::RichText::new(text).size(11.0).color(paint::TEXT_WEAK));
                 }
                 logical::maximize_button(ui, state, i, maximized);
-            });
+            },
+        );
         self.header_rects[i] = shown.response.rect;
     }
 
@@ -2558,9 +2559,7 @@ impl Viewports {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HeaderKey {
-    pub flat: bool,
     pub per_view: bool,
-    pub zoom: u64,
     pub grid: u64,
     pub lang: hp_app::i18n::Lang,
 }
@@ -2578,9 +2577,7 @@ pub fn info_key(fps: f32, cam: &hp_app::view::Camera3d, stats_at: Option<f64>) -
 
 pub fn header_key(state: &AppState, view: &ViewInfo) -> HeaderKey {
     HeaderKey {
-        flat: view.is_2d(),
         per_view: state.settings.grid.mode == hp_app::settings::GridMode::PerView,
-        zoom: if view.is_2d() { view.cam2d.zoom.to_bits() } else { 0 },
         grid: view.grid.to_bits(),
         lang: hp_app::i18n::lang(),
     }
@@ -2593,12 +2590,7 @@ pub fn header_text(slot: &mut Option<HeaderText>, state: &AppState, view: &ViewI
     {
         return text.clone();
     }
-    let text = if key.flat {
-        let zoom = tf!("viewport.zoom", format_zoom_percent(view.cam2d.zoom));
-        Some(if key.per_view { format!("{}   {zoom}", tf!("status.grid", fmt_coord(view.grid))) } else { zoom })
-    } else {
-        key.per_view.then(|| tf!("status.grid", fmt_coord(view.grid)))
-    };
+    let text = key.per_view.then(|| tf!("status.grid", fmt_coord(view.grid)));
     *slot = Some((key, text.clone()));
     text
 }
@@ -2709,21 +2701,6 @@ pub fn tool_works_while_navigating(tool: ToolId) -> bool {
 
 pub fn tool_aims_in_camera_mode(tool: ToolId) -> bool {
     matches!(tool, ToolId::Foliage | ToolId::Decal)
-}
-
-pub fn format_zoom_percent(zoom: f64) -> String {
-    let pct = zoom * 100.0;
-    if !pct.is_finite() {
-        return "?".to_owned();
-    }
-    let text = if pct >= 9.95 {
-        format!("{pct:.0}")
-    } else if pct >= 0.995 {
-        format!("{pct:.1}")
-    } else {
-        format!("{pct:.2}")
-    };
-    if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_owned() } else { text }
 }
 
 fn toggle_maximize(state: &mut AppState, index: usize) {

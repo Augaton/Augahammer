@@ -867,6 +867,14 @@ impl AppState {
         }
     }
 
+    pub fn show_texture_panel(&mut self) {
+        if !self.settings.ui.show_texture_browser {
+            self.settings.ui.show_texture_browser = true;
+            self.settings_dirty = true;
+        }
+        self.ui.right_tab = RightTab::Textures;
+    }
+
     pub fn use_material(&mut self, name: &str) {
         self.current_material = name.to_ascii_lowercase();
         self.settings.add_recent_material(name);

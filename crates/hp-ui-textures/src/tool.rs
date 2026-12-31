@@ -340,7 +340,7 @@ impl TextureTool {
                     ui.horizontal_wrapped(|ui| {
                         if ui.button(t!("tex.face.browse")).on_hover_text(t!("tex.face.browse_tip")).clicked() {
                             crate::shared::set_browse_for_faces(ui.ctx(), true);
-                            state.ui.right_tab = RightTab::Textures;
+                            state.show_texture_panel();
                             state.ui.focus_texture_search = true;
                         }
                         let editable: Vec<String> = if mixed {

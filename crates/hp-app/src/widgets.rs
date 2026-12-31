@@ -413,6 +413,21 @@ pub fn fmt_coord(v: f64) -> String {
     }
 }
 
+pub fn format_zoom_percent(zoom: f64) -> String {
+    let pct = zoom * 100.0;
+    if !pct.is_finite() {
+        return "?".to_owned();
+    }
+    let text = if pct >= 9.95 {
+        format!("{pct:.0}")
+    } else if pct >= 0.995 {
+        format!("{pct:.1}")
+    } else {
+        format!("{pct:.2}")
+    };
+    if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_owned() } else { text }
+}
+
 pub fn fmt_vec3(v: DVec3) -> String {
     format!("{} {} {}", fmt_coord(v.x), fmt_coord(v.y), fmt_coord(v.z))
 }
@@ -542,25 +557,18 @@ pub fn tab(ui: &mut Ui, selected: bool, label: &str) -> egui::Response {
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, ui.is_enabled(), selected, label));
     if ui.is_rect_visible(rect) {
-        let hover = ui.ctx().animate_bool_with_time(r.id.with("hover"), r.hovered() && !selected, 0.12);
-        let on = ui.ctx().animate_bool_with_time(r.id.with("on"), selected, 0.18);
+        let widgets = &ui.visuals().widgets;
+        let (fill, text) = if selected {
+            (widgets.inactive.weak_bg_fill, ui.visuals().strong_text_color())
+        } else if r.hovered() {
+            (widgets.hovered.weak_bg_fill, ui.visuals().strong_text_color())
+        } else {
+            (ui.visuals().faint_bg_color, ui.visuals().weak_text_color())
+        };
         let painter = ui.painter();
-        if hover > 0.0 {
-            painter.rect_filled(rect.shrink(1.0), 4.0, ui.visuals().widgets.hovered.weak_bg_fill.gamma_multiply(hover));
-        }
-        let weak = ui.visuals().weak_text_color();
-        let strong = ui.visuals().strong_text_color();
-        let color = weak.lerp_to_gamma(strong, on.max(hover * 0.6));
-        let pos = egui::pos2(rect.center().x - galley.size().x * 0.5, rect.center().y - galley.size().y * 0.5 - 1.0);
-        painter.galley_with_override_text_color(pos, galley, color);
-        if on > 0.0 {
-            let w = rect.width() * on;
-            let line = egui::Rect::from_center_size(
-                egui::pos2(rect.center().x, rect.bottom() - 1.5),
-                egui::vec2(w - 6.0, 2.5),
-            );
-            painter.rect_filled(line, 1.25, crate::theme::accent());
-        }
+        painter.rect(rect, 0.0, fill, widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
+        let pos = egui::pos2(rect.center().x - galley.size().x * 0.5, rect.center().y - galley.size().y * 0.5);
+        painter.galley_with_override_text_color(pos, galley, text);
     }
     r
 }
@@ -749,6 +757,24 @@ mod tests {
         assert!(!delays.is_empty(), "the window still wakes up for new progress");
         assert!(delays.iter().all(|d| *d >= PROGRESS_REPAINT), "{:?}", delays.iter().min());
         assert!(delays.len() <= 2, "a burst of log lines schedules one frame, not one per line: {}", delays.len());
+    }
+
+    #[test]
+    fn zoom_percent_is_readable_at_every_zoom() {
+        assert_eq!(format_zoom_percent(crate::view::Camera2d::MIN_ZOOM), "0.2");
+        assert_eq!(format_zoom_percent(0.0029), "0.29");
+        assert_eq!(format_zoom_percent(0.045), "4.5");
+        assert_eq!(format_zoom_percent(0.05), "5");
+        assert_eq!(format_zoom_percent(0.0999), "10");
+        assert_eq!(format_zoom_percent(0.25), "25");
+        assert_eq!(format_zoom_percent(crate::view::Camera2d::MAX_ZOOM), "6400");
+        assert_eq!(format_zoom_percent(f64::NAN), "?");
+        let mut z = crate::view::Camera2d::MIN_ZOOM;
+        while z <= crate::view::Camera2d::MAX_ZOOM {
+            let text = format_zoom_percent(z);
+            assert!(text.parse::<f64>().is_ok_and(|v| v > 0.0), "{z}: {text}");
+            z *= 1.2;
+        }
     }
 
     #[test]

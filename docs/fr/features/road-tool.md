@@ -16,7 +16,7 @@ Les outils MCP `create_road` et `edit_road` acceptent `optimize`, et `get_road` 
 
 ## L'ouvrir
 
-- **Outils > Outil actif > Outil route** ou la palette d'outils (groupe création, après l'outil sprinkle). Il n'a pas de raccourci par défaut ; vous pouvez lui en donner un dans **Paramètres > Clavier**.
+- **Outils > Outil actif > Outil route** ou la palette d'outils (groupe création, après l'outil courbe). Il n'a pas de raccourci par défaut ; vous pouvez lui en donner un dans **Paramètres > Clavier**.
 - **Outils > Courbes et routes > Modifier la route** rouvre la route du brush sélectionné (voir plus bas). **Outils > Courbes et routes > Modifier la courbe** fait la même chose quand le brush sélectionné appartient à une route.
 - La palette de commandes (`Ctrl+P`) propose les deux commandes.
 

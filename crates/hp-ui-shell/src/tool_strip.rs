@@ -11,7 +11,7 @@ const SEPARATOR: f32 = 11.0;
 const ICON_SIZE: f32 = 18.0;
 const MARGIN_X: i8 = 5;
 const MARGIN_Y: i8 = 6;
-const RADIUS: f32 = 5.0;
+const RADIUS: f32 = hp_app::theme::RADIUS as f32;
 
 pub const STRIP_WIDTH: f32 = strip_width(1);
 
@@ -25,46 +25,6 @@ pub fn palette_columns(workflow: &hp_app::settings::WorkflowSettings) -> u8 {
 }
 
 pub const PANEL_ID: &str = "hp_tools";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum PaletteGroup {
-    Navigate,
-    Create,
-    Edit,
-    Special,
-    View,
-}
-
-impl PaletteGroup {
-    pub const ALL: [PaletteGroup; 5] =
-        [PaletteGroup::Navigate, PaletteGroup::Create, PaletteGroup::Edit, PaletteGroup::Special, PaletteGroup::View];
-}
-
-pub fn tool_group(tool: ToolId) -> PaletteGroup {
-    match tool {
-        ToolId::Select | ToolId::Camera => PaletteGroup::Navigate,
-        ToolId::Entity
-        | ToolId::Block
-        | ToolId::Polygon
-        | ToolId::Curve
-        | ToolId::Road
-        | ToolId::Pipe
-        | ToolId::Catwalk
-        | ToolId::Spline
-        | ToolId::Sprinkle
-        | ToolId::Foliage => PaletteGroup::Create,
-        ToolId::Texture
-        | ToolId::Decal
-        | ToolId::Overlay
-        | ToolId::Clip
-        | ToolId::Slice
-        | ToolId::Extrude
-        | ToolId::Bevel
-        | ToolId::Vertex
-        | ToolId::Displacement => PaletteGroup::Edit,
-        ToolId::Path | ToolId::Cordon | ToolId::Measure | ToolId::Physics => PaletteGroup::Special,
-    }
-}
 
 pub fn tool_tint(tool: ToolId) -> Tint {
     match tool {
@@ -103,29 +63,52 @@ pub enum PaletteItem {
     Separator,
 }
 
+const PALETTE: [&[PaletteItem]; 5] = {
+    use PaletteItem::{Action as A, Isolate, Tool as T};
+    [
+        &[
+            T(ToolId::Select),
+            T(ToolId::Camera),
+            T(ToolId::Entity),
+            T(ToolId::Block),
+            T(ToolId::Texture),
+            A(Action::ApplyCurrentTexture),
+            T(ToolId::Decal),
+            T(ToolId::Overlay),
+            T(ToolId::Clip),
+            T(ToolId::Vertex),
+        ],
+        &[
+            T(ToolId::Polygon),
+            T(ToolId::Sprinkle),
+            T(ToolId::Path),
+            T(ToolId::Cordon),
+            T(ToolId::Displacement),
+            T(ToolId::Physics),
+        ],
+        &[
+            T(ToolId::Curve),
+            T(ToolId::Road),
+            T(ToolId::Pipe),
+            T(ToolId::Catwalk),
+            T(ToolId::Spline),
+            T(ToolId::Foliage),
+        ],
+        &[
+            T(ToolId::Slice),
+            T(ToolId::Extrude),
+            T(ToolId::Bevel),
+            T(ToolId::Measure),
+            A(Action::BrushesToProp),
+            A(Action::PropToBrushes),
+            A(Action::SendToBlender),
+        ],
+        &[Isolate],
+    ]
+};
+
 pub fn palette_items() -> Vec<PaletteItem> {
-    let mut out = Vec::new();
-    for group in PaletteGroup::ALL {
-        if !out.is_empty() {
-            out.push(PaletteItem::Separator);
-        }
-        for tool in ToolId::ALL.into_iter().filter(|t| tool_group(*t) == group) {
-            out.push(PaletteItem::Tool(tool));
-            if tool == ToolId::Texture {
-                out.push(PaletteItem::Action(Action::ApplyCurrentTexture));
-            }
-        }
-        match group {
-            PaletteGroup::Special => {
-                out.push(PaletteItem::Action(Action::BrushesToProp));
-                out.push(PaletteItem::Action(Action::PropToBrushes));
-                out.push(PaletteItem::Action(Action::SendToBlender));
-            }
-            PaletteGroup::View => out.push(PaletteItem::Isolate),
-            _ => {}
-        }
-    }
-    out
+    PALETTE.join(&PaletteItem::Separator)
 }
 
 fn shown_items() -> Vec<PaletteItem> {
@@ -330,7 +313,7 @@ fn strip_button(
                     egui::pos2(rect.left(), rect.center().y - rect.height() * 0.3 * on_t),
                     egui::vec2(3.0, rect.height() * 0.6 * on_t),
                 );
-                painter.rect_filled(bar, 1.5, hp_app::theme::tint(tint));
+                painter.rect_filled(bar, RADIUS, hp_app::theme::tint(tint));
             }
             if r.has_focus() {
                 painter.rect_stroke(
@@ -469,46 +452,7 @@ mod tests {
 
     #[test]
     fn strip_groups_keep_hammer_order() {
-        use PaletteItem::{Action as A, Isolate, Separator as S, Tool as T};
-        assert_eq!(
-            palette_items(),
-            vec![
-                T(ToolId::Select),
-                T(ToolId::Camera),
-                S,
-                T(ToolId::Entity),
-                T(ToolId::Block),
-                T(ToolId::Polygon),
-                T(ToolId::Curve),
-                T(ToolId::Sprinkle),
-                T(ToolId::Road),
-                T(ToolId::Pipe),
-                T(ToolId::Catwalk),
-                T(ToolId::Spline),
-                T(ToolId::Foliage),
-                S,
-                T(ToolId::Texture),
-                A(Action::ApplyCurrentTexture),
-                T(ToolId::Decal),
-                T(ToolId::Overlay),
-                T(ToolId::Clip),
-                T(ToolId::Slice),
-                T(ToolId::Extrude),
-                T(ToolId::Bevel),
-                T(ToolId::Vertex),
-                T(ToolId::Displacement),
-                S,
-                T(ToolId::Path),
-                T(ToolId::Cordon),
-                T(ToolId::Measure),
-                T(ToolId::Physics),
-                A(Action::BrushesToProp),
-                A(Action::PropToBrushes),
-                A(Action::SendToBlender),
-                S,
-                Isolate,
-            ]
-        );
+        use PaletteItem::{Action as A, Separator as S, Tool as T};
         for tool in ToolId::ALL {
             assert_eq!(palette_items().iter().filter(|i| **i == T(tool)).count(), 1, "{tool:?}");
         }
@@ -525,8 +469,8 @@ mod tests {
             T(ToolId::Vertex),
         ];
         let items = palette_items();
-        let pos: Vec<usize> = hammer.iter().map(|h| items.iter().position(|i| i == h).unwrap()).collect();
-        assert!(pos.windows(2).all(|w| w[0] < w[1]), "{pos:?}");
+        assert_eq!(items[..hammer.len()], hammer, "the tools of Hammer come first, in its order");
+        assert_eq!(items[hammer.len()], S);
         let shown = shown_items();
         assert_ne!(shown.first(), Some(&S));
         assert_ne!(shown.last(), Some(&S));
