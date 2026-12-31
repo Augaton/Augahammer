@@ -113,6 +113,7 @@ hammerpro --import-models FILE_OR_DIR... --out DIR [options]
 | `WGPU_BACKEND` | Принудительно отображает графику API, например `dx12`, `vulkan` или `gl`. Полезно, когда на вашем GPU не работает стандартный. |
 | `WGPU_DX12_COMPILER` | Компилятор шейдеров DirectX 12: `dxc` (нужен `dxcompiler.dll`) или `fxc`. Заменяет настройку `render.dx12_compiler` (по умолчанию FXC; DXC только если он включен). |
 | `HAMMERPRO_INSTANCE` | Для `--mcp`: идентификатор процесса окна Hammer Pro, который должен использовать мост. |
+| `HAMMERPRO_MCP_TOOLS` | Для `--mcp`: значение `full` показывает все инструменты вместо основных. См. [Сервер MCP](mcp-server.md#short-tool-list-and-grouped-calls). |
 | `HAMMERPRO_MCP_DIR` | Перемещает записи экземпляра MCP (тесты и автоматические проверки). |
 | `HP_UPDATE_API_URL` | Заменяет адрес выпуска GitHub для проверки обновлений (тестов). См. [Обновления](../features/updates.md). |
 | `HP_UPDATE_CURRENT_VERSION` | Делает вид, что установлена другая версия (тесты обновления). |

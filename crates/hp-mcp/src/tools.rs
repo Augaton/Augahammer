@@ -6,6 +6,8 @@ pub enum ToolKind {
     Edit,
     Destructive,
     Editor,
+    /// Acts outside the map: starts a program, publishes, connects, presses keys.
+    Outside,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -27,7 +29,7 @@ impl ToolSpec {
             "annotations": {
                 "title": self.title,
                 "readOnlyHint": self.kind == ToolKind::Read,
-                "destructiveHint": self.kind == ToolKind::Destructive,
+                "destructiveHint": matches!(self.kind, ToolKind::Destructive | ToolKind::Outside),
                 "idempotentHint": self.kind == ToolKind::Read,
                 "openWorldHint": false,
             },

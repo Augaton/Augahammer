@@ -100,6 +100,8 @@ const READ_ONLY: &[&str] = &[
     "compile.launch_via_steam",
     "content.game_session",
     "content.open_folder",
+    "ui.background_image",
+    "sniffer",
 ];
 
 const READ_ONLY_WORDS: &[&str] = &[

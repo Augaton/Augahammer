@@ -17,7 +17,7 @@ use crate::blender::{self, SendOptions, find, pull};
 const MAX_RESULTS: usize = 500;
 
 domain! { "blender";
-    send_to_blender: Editor, "Send to Blender",
+    send_to_blender: Outside, "Send to Blender",
         "Send the selection to Blender and link it for a round trip. Selected displacements (or solids \
         that have displacements) are exported one object per displacement, named \
         HPDISP_<solid>_<side>_p<power>, with their materials and UVs; edit or sculpt them in Blender, \
@@ -37,7 +37,8 @@ domain! { "blender";
         state with blender_status and pull by hand with blender_pull.",
         {
             "format": choice("File format; default the blender.format setting.", &["gltf", "obj", "fbx"]),
-            "launch": boolean("Start Blender (default true). False only writes the files."),
+            "launch": boolean("Start Blender (default true, needs confirm). False only writes the files."),
+            "confirm": boolean("The user asked to start Blender."),
             "live_link": boolean("Watch the file for changes from Blender (default the blender.live_link setting)."),
             "scale": choice("Scale of the exported geometry; default the blender.scale setting.", &["meters", "source_units"]),
         }, [];
@@ -56,7 +57,7 @@ domain! { "blender";
         model (textures, collision, levels of detail) and refreshes the props that use it. One undo \
         step. Fails without a link (send_to_blender first).",
         {}, [];
-    blender_setup: Editor, "Set up the Blender bridge",
+    blender_setup: Outside, "Set up the Blender bridge",
         "Change the Blender bridge settings and maintain it: path (the Blender program, checked: it must be a \
         file named blender*, or a Blender folder), format, live_link, scale, detect (search Blender again and report \
         it), install_addon (write the Hammer Pro Bridge add-on into Blender's add-on folders, or into the \
@@ -67,7 +68,8 @@ domain! { "blender";
             "live_link": boolean("Default for the live link."),
             "scale": choice("Default export scale: meters (0.0254, the default) or source_units (1:1).", &["meters", "source_units"]),
             "detect": boolean("Search for Blender and report what is found."),
-            "install_addon": boolean("Install the Hammer Pro Bridge add-on."),
+            "install_addon": boolean("Install the Hammer Pro Bridge add-on (needs confirm)."),
+            "confirm": boolean("The user asked for this (needed with path and install_addon)."),
             "stop_link": boolean("End the current live link."),
         }, [];
     import_models_batch: Edit, "Import models in batch",
@@ -125,6 +127,9 @@ fn send_to_blender(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
         live: a.opt_bool("live_link")?,
         scale: scale_arg(a)?,
     };
+    if opts.launch {
+        a.confirmed("starts Blender; launch: false only writes the files")?;
+    }
     let r = blender::send(state, &opts)?;
     let found = r.blender.is_some();
     Ok(ToolResult::json(json!({
@@ -185,7 +190,12 @@ fn blender_pull(state: &mut AppState, _a: &Args<'_>) -> R<Outcome> {
 
 fn blender_setup(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     let mut changed: Vec<&str> = Vec::new();
+    a.opt_bool("confirm")?;
+    if a.opt_bool("install_addon")?.unwrap_or(false) {
+        a.confirmed("writes an add-on into Blender's folders")?;
+    }
     if let Some(path) = a.opt_str("path", 1024)? {
+        a.confirmed("chooses the program Hammer Pro starts as Blender")?;
         let path = path.trim();
         if path.is_empty() {
             state.settings.blender.path.clear();
@@ -425,15 +435,20 @@ mod tests {
         let work = std::env::temp_dir().join(format!("hp_blender_mcp_{}", std::process::id()));
         std::fs::create_dir_all(&work).unwrap();
         state.runtime.blender.work_dir = Some(work.join("work"));
-        let bad = call(&mut state, "blender_setup", json!({ "path": work.join("notepad.exe").display().to_string() }));
+        let bad = call(
+            &mut state,
+            "blender_setup",
+            json!({ "path": work.join("notepad.exe").display().to_string(), "confirm": true }),
+        );
         assert!(bad.is_error);
         let exe = work.join(find::exe_names()[0]);
         std::fs::write(&exe, "x").unwrap();
-        let ok = call(
-            &mut state,
-            "blender_setup",
-            json!({ "path": exe.display().to_string(), "format": "fbx", "live_link": false }),
-        );
+        let mut setup = json!({ "path": exe.display().to_string(), "format": "fbx", "live_link": false });
+        let refused = call(&mut state, "blender_setup", setup.clone());
+        assert!(refused.is_error && refused.first_text().contains("confirm"), "{}", refused.first_text());
+        assert_ne!(state.settings.blender.path, exe.display().to_string());
+        setup["confirm"] = json!(true);
+        let ok = call(&mut state, "blender_setup", setup);
         assert!(!ok.is_error, "{}", ok.first_text());
         assert_eq!(state.settings.blender.format, BlenderFormat::Fbx);
         assert!(!state.settings.blender.live_link);
@@ -444,7 +459,7 @@ mod tests {
         assert!(!status.is_error);
         let pull = call(&mut state, "blender_pull", json!({}));
         assert!(pull.is_error, "no link yet");
-        let install = call(&mut state, "blender_setup", json!({ "install_addon": true }));
+        let install = call(&mut state, "blender_setup", json!({ "install_addon": true, "confirm": true }));
         assert!(!install.is_error, "{}", install.first_text());
         let _ = std::fs::remove_dir_all(&work);
     }

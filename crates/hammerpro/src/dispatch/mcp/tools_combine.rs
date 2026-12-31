@@ -35,7 +35,7 @@ domain! { "props";
             "max_pieces": integer("Most convex collision pieces (default lab.combine_max_pieces).", 1, 128),
             "dry_run": boolean("Only plan, write and change nothing (default false)."),
         }, [];
-    set_model_compiler: Editor, "Set the model compiler",
+    set_model_compiler: Outside, "Set the model compiler",
         "Read or change the model compiler used by Propper, combine_props and Compile a QC (Settings > \
         Compile > Model compiler, the settings compile.model_compiler and compile.model_compiler_args). \
         Without arguments it answers the current choice and the program it resolves to. path is the program \

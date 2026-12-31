@@ -1,0 +1,769 @@
+//! The short face of the server: a few common tools, a search over all the others, calls in groups and
+//! answers without waste. An AI pays for every character it reads, and the full tool list alone is 170,000 tokens.
+
+use serde_json::{Map, Value, json};
+
+use crate::protocol::{Content, ToolResult};
+use crate::tools::{ToolKind, ToolSpec};
+
+/// Tools listed with their arguments. The others are reached through `find_tools`.
+pub const DIRECT: &[&str] = &[
+    "get_map_info",
+    "list_entities",
+    "get_entity",
+    "create_entity",
+    "set_entity_keyvalues",
+    "create_brush",
+    "apply_material",
+    "move_objects",
+    "delete_objects",
+    "search_materials",
+    "search_models",
+    "screenshot_view",
+    "undo",
+    "list_instances",
+    "use_instance",
+];
+
+pub const MAX_CALLS: usize = 50;
+pub const DEFAULT_CHARS: usize = 24_000;
+const MIN_CHARS: usize = 1_000;
+const MAX_CHARS: usize = 400_000;
+const FOUND: usize = 8;
+const MAX_FOUND: usize = 40;
+const MAX_NAMES: usize = 10;
+
+pub type Catalog = [(&'static str, ToolSpec)];
+
+const CALL_NOTE: &str = "Each call is {tool, args, fields?}. A string argument \"$1.id\" takes id from the answer of \
+    call 1 (\"$2.ids.0\": first of ids in call 2). fields keeps only these paths of the answer, for example \
+    [\"count\", \"entities.id\"]. A list shown as cols and rows is a list of objects for these paths. Stops at the \
+    first error.";
+
+fn run_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "calls": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": MAX_CALLS,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "tool": { "type": "string" },
+                        "args": { "type": "object" },
+                        "fields": { "type": "array", "items": { "type": "string" } },
+                    },
+                    "required": ["tool"],
+                },
+            },
+            "max_chars": {
+                "type": "integer",
+                "minimum": MIN_CHARS,
+                "maximum": MAX_CHARS,
+                "description": format!("Longest answer (default {DEFAULT_CHARS}); longer lists are cut and say so."),
+            },
+        },
+        "required": ["calls"],
+    })
+}
+
+/// The tool list of the short mode.
+pub fn definitions(catalog: &Catalog) -> Vec<Value> {
+    let mut out = vec![
+        json!({
+            "name": "find_tools",
+            "description": format!(
+                "Search the {} tools of the editor by words (\"displacement noise\", \"lighting preview\"). names gives \
+                 the arguments of the tools you want to call; without arguments: the categories.",
+                catalog.len()
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string" },
+                    "category": { "type": "string" },
+                    "names": { "type": "array", "items": { "type": "string" }, "maxItems": MAX_NAMES },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": MAX_FOUND },
+                },
+            },
+            "annotations": { "readOnlyHint": true, "openWorldHint": false },
+        }),
+        json!({
+            "name": "run_read",
+            "description": format!("Call one or more tools that only read. {CALL_NOTE}"),
+            "inputSchema": run_schema(),
+            "annotations": { "readOnlyHint": true, "openWorldHint": false },
+        }),
+        json!({
+            "name": "run_edit",
+            "description": format!("Call one or more tools of any kind, in order. {CALL_NOTE}"),
+            "inputSchema": run_schema(),
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false },
+        }),
+    ];
+    out.extend(DIRECT.iter().filter_map(|n| find(catalog, n)).map(|(_, t)| {
+        let mut schema = (t.schema)();
+        slim(&mut schema);
+        let mut annotations = json!({ "readOnlyHint": t.kind == ToolKind::Read, "openWorldHint": false });
+        if t.kind != ToolKind::Read {
+            annotations["destructiveHint"] = json!(matches!(t.kind, ToolKind::Destructive | ToolKind::Outside));
+        }
+        json!({ "name": t.name, "description": t.description, "inputSchema": schema, "annotations": annotations })
+    }));
+    out
+}
+
+/// Drops the parts of a schema that tell nothing: the tools check their arguments themselves.
+fn slim(schema: &mut Value) {
+    match schema {
+        Value::Object(m) => {
+            m.retain(|k, v| match k.as_str() {
+                "additionalProperties" => *v != Value::Bool(false),
+                "required" => v.as_array().is_none_or(|a| !a.is_empty()),
+                "maximum" => v.as_f64().is_none_or(|n| n < 1e9),
+                "maxItems" => v.as_u64().is_none_or(|n| n < 1000),
+                _ => true,
+            });
+            m.values_mut().for_each(slim);
+        }
+        Value::Array(a) => a.iter_mut().for_each(slim),
+        _ => {}
+    }
+}
+
+pub fn find<'a>(catalog: &'a Catalog, name: &str) -> Option<&'a (&'static str, ToolSpec)> {
+    catalog.iter().find(|(_, t)| t.name == name)
+}
+
+fn kind(t: &ToolSpec) -> &'static str {
+    match t.kind {
+        ToolKind::Read => "read",
+        ToolKind::Edit => "edit",
+        ToolKind::Destructive => "edit, can remove things",
+        ToolKind::Editor => "changes the editor",
+        ToolKind::Outside => "acts outside the map",
+    }
+}
+
+/// The singular of a word, near enough to compare "brushes" with "brush" and "entities" with "entity".
+fn stem(word: &str) -> String {
+    if let Some(w) = word.strip_suffix("ies").filter(|w| w.len() > 1) {
+        return format!("{w}y");
+    }
+    let plural = ["shes", "ches", "xes", "sses"].iter().any(|e| word.ends_with(e));
+    let cut = if plural { 2 } else { usize::from(word.len() > 3 && word.ends_with('s') && !word.ends_with("ss")) };
+    word[..word.len() - cut].to_owned()
+}
+
+const SMALL_WORDS: &[&str] = &[
+    "the", "an", "on", "in", "of", "to", "with", "and", "or", "at", "for", "by", "from", "into", "it", "is", "my",
+    "all",
+];
+
+fn words(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let text = text.to_lowercase();
+    for w in text.split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() > 1 && !SMALL_WORDS.contains(w)) {
+        let w = stem(w);
+        if !out.contains(&w) {
+            out.push(w);
+        }
+    }
+    out
+}
+
+/// Where a word of the text starts with `word`.
+fn word_at(text: &str, word: &str) -> Option<usize> {
+    let starts = |i: usize| !text[..i].chars().next_back().is_some_and(char::is_alphanumeric);
+    text.match_indices(word).map(|(i, _)| i).find(|i| starts(*i))
+}
+
+fn match_score(word: &str, category: &str, t: &ToolSpec, args: &str) -> f64 {
+    let parts = t.name.split('_').count() as f64;
+    let named = if t.name.split('_').any(|p| stem(p) == word) {
+        10.0 + 4.0 / parts
+    } else if t.name.contains(word) {
+        6.0
+    } else if t.title.to_lowercase().contains(word) || category.contains(word) {
+        5.0
+    } else if word_at(args, word).is_some() {
+        3.0
+    } else {
+        0.0
+    };
+    // The first sentence tells what a tool is for, the rest is details.
+    let described = match word_at(&t.description.to_lowercase(), word) {
+        Some(i) if i < 160 => 3.0,
+        Some(_) => 1.5,
+        None => 0.0,
+    };
+    named + described
+}
+
+/// The tools that fit the words best. A word found in few tools weighs more than a common one.
+pub fn search<'a>(catalog: &'a Catalog, query: &str, limit: usize) -> Vec<&'a (&'static str, ToolSpec)> {
+    let args: Vec<String> = catalog.iter().map(|(_, t)| arg_names(&(t.schema)()).join(" ").replace('_', " ")).collect();
+    let mut total = vec![0.0f64; catalog.len()];
+    for word in words(query) {
+        let scores: Vec<f64> = catalog.iter().zip(&args).map(|((c, t), a)| match_score(&word, c, t, a)).collect();
+        let hits = scores.iter().filter(|s| **s > 0.0).count().max(1);
+        let weight = (1.0 + catalog.len() as f64 / hits as f64).ln();
+        for (t, s) in total.iter_mut().zip(&scores) {
+            *t += s * weight;
+        }
+    }
+    let mut order: Vec<usize> = (0..catalog.len()).filter(|i| total[*i] > 0.0).collect();
+    order.sort_by(|a, b| total[*b].total_cmp(&total[*a]).then(a.cmp(b)));
+    order.into_iter().take(limit).map(|i| &catalog[i]).collect()
+}
+
+fn arg_names(schema: &Value) -> Vec<String> {
+    schema.get("properties").and_then(Value::as_object).map(|p| p.keys().cloned().collect()).unwrap_or_default()
+}
+
+fn is_required(schema: &Value, name: &str) -> bool {
+    schema.get("required").and_then(Value::as_array).is_some_and(|r| r.iter().any(|v| v == name))
+}
+
+fn number(v: &Value) -> String {
+    v.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e15).map_or_else(|| v.to_string(), |f| (f as i64).to_string())
+}
+
+fn type_text(s: &Value, depth: u32) -> String {
+    if let Some(e) = s.get("enum").and_then(Value::as_array) {
+        return e.iter().map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned)).collect::<Vec<_>>().join("|");
+    }
+    for key in ["oneOf", "anyOf"] {
+        if let Some(any) = s.get(key).and_then(Value::as_array) {
+            return any.iter().map(|v| type_text(v, depth)).collect::<Vec<_>>().join(" or ");
+        }
+    }
+    let range = |name: &str| match (s.get("minimum"), s.get("maximum")) {
+        (Some(a), Some(b)) if b.as_f64().is_some_and(|b| b < 1e9) => format!("{name} {}..{}", number(a), number(b)),
+        _ => name.to_owned(),
+    };
+    match s.get("type").and_then(Value::as_str) {
+        Some("integer") => range("int"),
+        Some("number") => range("num"),
+        Some("boolean") => "bool".to_owned(),
+        Some("string") => "str".to_owned(),
+        Some("array") => {
+            let item = s.get("items").map_or_else(|| "any".to_owned(), |i| type_text(i, depth));
+            match (s.get("minItems").and_then(Value::as_u64), s.get("maxItems").and_then(Value::as_u64)) {
+                (Some(a), Some(b)) if a == b => format!("[{item}; {a}]"),
+                _ => format!("[{item}]"),
+            }
+        }
+        Some("object") => match s.get("properties").and_then(Value::as_object) {
+            Some(p) if depth > 0 => {
+                let args: Vec<String> = p.iter().map(|(k, v)| arg_text(s, k, v, depth - 1)).collect();
+                format!("{{{}}}", args.join(", "))
+            }
+            Some(_) => "object".to_owned(),
+            None => match s.get("additionalProperties").filter(|a| a.is_object()) {
+                Some(a) => format!("{{key: {}}}", type_text(a, depth)),
+                None => "object".to_owned(),
+            },
+        },
+        _ => "any".to_owned(),
+    }
+}
+
+fn arg_text(owner: &Value, name: &str, schema: &Value, depth: u32) -> String {
+    format!("{name}{}: {}", if is_required(owner, name) { "*" } else { "" }, type_text(schema, depth))
+}
+
+/// One line: `create_pipe(points*: [[num; 3]], sides: int 5..48)`. A star marks a required argument.
+pub fn signature(t: &ToolSpec) -> String {
+    let schema = (t.schema)();
+    let args: Vec<String> = schema
+        .get("properties")
+        .and_then(Value::as_object)
+        .map(|p| p.iter().map(|(k, v)| arg_text(&schema, k, v, 1)).collect())
+        .unwrap_or_default();
+    format!("{}({})", t.name, args.join(", "))
+}
+
+fn describe_args(out: &mut String, schema: &Value, indent: usize) {
+    let Some(props) = schema.get("properties").and_then(Value::as_object) else { return };
+    for (name, s) in props {
+        let inner = if s.get("type") == Some(&json!("array")) { s.get("items").unwrap_or(s) } else { s };
+        let nested = indent < 3 && inner.get("properties").is_some();
+        let text = arg_text(schema, name, s, u32::from(!nested));
+        let note = s.get("description").and_then(Value::as_str).unwrap_or("");
+        let sep = if note.is_empty() { "" } else { " - " };
+        out.push_str(&format!("{}{text}{sep}{note}\n", "  ".repeat(indent + 1)));
+        if nested {
+            describe_args(out, inner, indent + 1);
+        }
+    }
+}
+
+fn describe(category: &str, t: &ToolSpec) -> String {
+    let mut out = format!("{} [{}; {category}] {}\n", t.name, kind(t), t.description);
+    describe_args(&mut out, &(t.schema)(), 0);
+    out
+}
+
+fn cut_text(text: &str, max: usize) -> String {
+    match text.char_indices().nth(max) {
+        Some((i, _)) => format!("{}...", text[..i].trim_end()),
+        None => text.to_owned(),
+    }
+}
+
+fn summary(category: &str, t: &ToolSpec) -> String {
+    let schema = (t.schema)();
+    let args: Vec<String> =
+        arg_names(&schema).into_iter().map(|a| if is_required(&schema, &a) { format!("{a}*") } else { a }).collect();
+    format!(
+        "{} [{}; {category}] {} Args: {}\n",
+        t.name,
+        kind(t),
+        cut_text(t.description, 160),
+        if args.is_empty() { "none".to_owned() } else { cut_text(&args.join(", "), 160) }
+    )
+}
+
+pub fn find_tools(catalog: &Catalog, args: &Value) -> ToolResult {
+    let text = |key: &str| args.get(key).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+    if let Some(names) = args.get("names").and_then(Value::as_array).filter(|n| !n.is_empty()) {
+        let mut out = String::new();
+        for name in names.iter().filter_map(Value::as_str).take(MAX_NAMES) {
+            match find(catalog, name.trim()) {
+                Some((c, t)) => out.push_str(&describe(c, t)),
+                None => out.push_str(&format!("{}\n", unknown(catalog, name))),
+            }
+        }
+        return ToolResult::text(format!("* = required\n{}", out.trim_end()));
+    }
+    let limit = args.get("limit").and_then(Value::as_u64).map_or(FOUND, |n| (n as usize).clamp(1, MAX_FOUND));
+    let category = text("category").map(str::to_lowercase);
+    if let Some(query) = text("query") {
+        if let Some((c, t)) = find(catalog, query) {
+            return ToolResult::text(format!("* = required\n{}", describe(c, t).trim_end()));
+        }
+        let pool = if category.is_some() { catalog.len() } else { limit };
+        let found: String = search(catalog, query, pool)
+            .into_iter()
+            .filter(|(c, _)| category.as_deref().is_none_or(|w| w == *c))
+            .take(limit)
+            .map(|(c, t)| summary(c, t))
+            .collect();
+        return if found.is_empty() {
+            ToolResult::text(format!("Nothing found for \"{query}\". {}", categories(catalog)))
+        } else {
+            ToolResult::text(format!("* = required. names: [...] gives types and details.\n{}", found.trim_end()))
+        };
+    }
+    if let Some(category) = category {
+        let names: Vec<&str> = catalog.iter().filter(|(c, _)| *c == category).map(|(_, t)| t.name).collect();
+        return if names.is_empty() {
+            ToolResult::error(format!("find_tools: no category \"{category}\". {}", categories(catalog)))
+        } else {
+            ToolResult::text(format!("{category}: {}", names.join(", ")))
+        };
+    }
+    ToolResult::text(categories(catalog))
+}
+
+fn categories(catalog: &Catalog) -> String {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for (c, _) in catalog {
+        match counts.iter_mut().find(|(n, _)| n == c) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((c, 1)),
+        }
+    }
+    let list: Vec<String> = counts.iter().map(|(c, n)| format!("{c} ({n})")).collect();
+    format!("Categories: {}", list.join(", "))
+}
+
+fn unknown(catalog: &Catalog, name: &str) -> String {
+    let close: Vec<&str> = search(catalog, name, 5).into_iter().map(|(_, t)| t.name).collect();
+    let hint =
+        if close.is_empty() { "search with find_tools".to_owned() } else { format!("close: {}", close.join(", ")) };
+    format!("no tool \"{name}\" ({hint})")
+}
+
+/// Runs the calls of `run_read` and `run_edit`. `call` reaches the window.
+pub fn run(
+    catalog: &Catalog,
+    name: &str,
+    arguments: &Value,
+    mut call: impl FnMut(&'static str, Value) -> ToolResult,
+) -> ToolResult {
+    let read_only = name == "run_read";
+    let Some(calls) = arguments.get("calls").and_then(Value::as_array).filter(|c| !c.is_empty()) else {
+        return ToolResult::error(format!("{name}: calls must be a list of {{tool, args}}"));
+    };
+    if calls.len() > MAX_CALLS {
+        return ToolResult::error(format!("{name}: at most {MAX_CALLS} calls at a time (got {})", calls.len()));
+    }
+    let mut plan = Vec::with_capacity(calls.len());
+    for (i, c) in calls.iter().enumerate() {
+        let n = i + 1;
+        let Some(tool) = c.get("tool").and_then(Value::as_str) else {
+            return ToolResult::error(format!("{name}: call {n} has no tool"));
+        };
+        let Some((_, spec)) = find(catalog, tool) else {
+            return ToolResult::error(format!("{name}: call {n}: {}", unknown(catalog, tool)));
+        };
+        if read_only && spec.kind != ToolKind::Read {
+            return ToolResult::error(format!("{name}: call {n}: {tool} does not only read, use run_edit"));
+        }
+        let args = c.get("args").filter(|a| !a.is_null()).cloned().unwrap_or_else(|| json!({}));
+        if !args.is_object() {
+            return ToolResult::error(format!("{name}: call {n}: args must be an object"));
+        }
+        let fields: Vec<String> = match c.get("fields") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+            Some(_) => return ToolResult::error(format!("{name}: call {n}: fields must be a list of paths")),
+        };
+        plan.push((spec, args, fields));
+    }
+    let max = arguments
+        .get("max_chars")
+        .and_then(Value::as_u64)
+        .map_or(DEFAULT_CHARS, |n| (n as usize).clamp(MIN_CHARS, MAX_CHARS));
+    let share = (max / plan.len()).max(MIN_CHARS);
+    let alone = plan.len() == 1;
+    let total = plan.len();
+    let mut answers: Vec<Value> = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
+    let mut images: Vec<Content> = Vec::new();
+    for (i, (spec, mut args, fields)) in plan.into_iter().enumerate() {
+        let label = |state: &str| if alone { String::new() } else { format!("{} {}{state}: ", i + 1, spec.name) };
+        let result = match fill(&mut args, &answers) {
+            Ok(()) => call(spec.name, args),
+            Err(e) => ToolResult::error(format!("{}: {e}", spec.name)),
+        };
+        if result.is_error {
+            let left = total - i - 1;
+            let rest = if left > 0 { format!("\n{left} more calls were not run.") } else { String::new() };
+            let usage = cut_text(&signature(spec), 600);
+            lines.push(format!("{}{}\nUsage: {usage}{rest}", label(" failed"), result.first_text()));
+            let mut out = ToolResult::error(lines.join("\n"));
+            out.content.extend(images);
+            return out;
+        }
+        lines.push(format!("{}{}", label(""), answer_text(&result, &fields, share)));
+        images.extend(result.content.iter().filter(|c| matches!(c, Content::Image { .. })).cloned());
+        answers.push(value_of(&result));
+    }
+    let mut out = ToolResult::text(lines.join("\n"));
+    out.content.extend(images);
+    out
+}
+
+fn value_of(result: &ToolResult) -> Value {
+    result
+        .structured
+        .clone()
+        .or_else(|| serde_json::from_str(result.first_text()).ok())
+        .unwrap_or_else(|| Value::String(result.first_text().to_owned()))
+}
+
+/// The short form of an answer of the window: once, not twice, and within the default length.
+pub fn shorten(result: ToolResult) -> ToolResult {
+    if result.is_error {
+        return ToolResult { structured: None, ..result };
+    }
+    let text = answer_text(&result, &[], DEFAULT_CHARS);
+    let mut content = vec![Content::Text(text)];
+    content.extend(result.content.into_iter().filter(|c| matches!(c, Content::Image { .. })));
+    ToolResult { content, structured: None, is_error: false }
+}
+
+fn answer_text(result: &ToolResult, fields: &[String], max: usize) -> String {
+    let value = value_of(result);
+    let value = if fields.is_empty() || value.is_string() {
+        value
+    } else {
+        let paths: Vec<Vec<&str>> = fields.iter().map(|f| f.split('.').collect()).collect();
+        let slices: Vec<&[&str]> = paths.iter().map(Vec::as_slice).collect();
+        let kept = pick(&value, &slices);
+        let empty = kept.as_object().is_some_and(Map::is_empty);
+        if empty && let Some(o) = value.as_object() {
+            let has: Vec<&str> = o.keys().map(String::as_str).collect();
+            return format!("no such fields, the answer has: {}", has.join(", "));
+        }
+        kept
+    };
+    fit(tidy(value), max)
+}
+
+fn pick(value: &Value, paths: &[&[&str]]) -> Value {
+    if paths.iter().any(|p| p.is_empty()) {
+        return value.clone();
+    }
+    match value {
+        Value::Array(a) => Value::Array(a.iter().map(|v| pick(v, paths)).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .filter_map(|(k, v)| {
+                    let rest: Vec<&[&str]> = paths.iter().filter(|p| p[0] == k).map(|p| &p[1..]).collect();
+                    (!rest.is_empty()).then(|| (k.clone(), pick(v, &rest)))
+                })
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// Replaces every argument that is exactly `$<call>.<path>` by that part of an earlier answer.
+fn fill(value: &mut Value, answers: &[Value]) -> Result<(), String> {
+    match value {
+        Value::Array(a) => a.iter_mut().try_for_each(|v| fill(v, answers)),
+        Value::Object(o) => o.values_mut().try_for_each(|v| fill(v, answers)),
+        Value::String(s) => {
+            let Some((n, path)) = reference(s) else { return Ok(()) };
+            let found =
+                answers.get(n.wrapping_sub(1)).ok_or_else(|| format!("{s}: call {n} is not before this one"))?;
+            let part = path.iter().try_fold(found, |v, key| match v {
+                Value::Array(a) => key.parse::<usize>().ok().and_then(|i| a.get(i)),
+                other => other.get(key),
+            });
+            *value = part.cloned().ok_or_else(|| format!("{s}: the answer of call {n} has no such part"))?;
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn reference(text: &str) -> Option<(usize, Vec<&str>)> {
+    let mut parts = text.strip_prefix('$')?.split('.');
+    let n = parts.next().filter(|p| p.bytes().all(|b| b.is_ascii_digit()))?.parse().ok()?;
+    let path: Vec<&str> = parts.collect();
+    let plain = |p: &&str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    path.iter().all(plain).then_some((n, path))
+}
+
+/// Numbers without rounding noise, and lists of similar objects as one header and rows.
+fn tidy(value: Value) -> Value {
+    match value {
+        Value::Number(n) if n.is_f64() => {
+            let f = n.as_f64().unwrap_or(0.0);
+            let r = (f * 1e6).round() / 1e6;
+            if f.abs() < 1e-9 {
+                json!(0)
+            } else if f.abs() < 1e-3 || f.abs() >= 1e9 {
+                Value::Number(n)
+            } else if r.fract() == 0.0 {
+                json!(r as i64)
+            } else {
+                json!(r)
+            }
+        }
+        Value::Array(a) => table(a.into_iter().map(tidy).collect()),
+        Value::Object(o) => Value::Object(o.into_iter().map(|(k, v)| (k, tidy(v))).collect()),
+        other => other,
+    }
+}
+
+const TABLE_ROWS: usize = 4;
+
+fn table(items: Vec<Value>) -> Value {
+    if items.len() < TABLE_ROWS || !items.iter().all(Value::is_object) {
+        return Value::Array(items);
+    }
+    let mut cols: Vec<String> = Vec::new();
+    for k in items.iter().filter_map(Value::as_object).flat_map(Map::keys) {
+        if !cols.contains(k) {
+            cols.push(k.clone());
+        }
+    }
+    let same = items.iter().filter_map(Value::as_object).map(Map::len).sum::<usize>();
+    if cols.len() * items.len() > same * 2 {
+        return Value::Array(items);
+    }
+    let rows: Vec<Value> = items
+        .into_iter()
+        .map(|v| {
+            let Value::Object(mut o) = v else { return v };
+            Value::Array(cols.iter().map(|c| o.remove(c).unwrap_or(Value::Null)).collect())
+        })
+        .collect();
+    json!({ "cols": cols, "rows": rows })
+}
+
+/// The text of a value in at most about `max` characters: the longest list or text is cut first.
+fn fit(mut value: Value, max: usize) -> String {
+    if let Value::String(s) = &value {
+        let total = s.chars().count();
+        return if total > max {
+            format!("{}\n[cut: {max} of {total} characters; ask for less, or raise max_chars]", cut_text(s, max))
+        } else {
+            s.clone()
+        };
+    }
+    let mut cuts: Vec<(String, usize)> = Vec::new();
+    let mut text = value.to_string();
+    for _ in 0..64 {
+        if text.len() <= max {
+            break;
+        }
+        let ratio = max as f64 / text.len() as f64 * 0.95;
+        let Some((path, before)) = cut_longest(&mut value, ratio) else { break };
+        if !cuts.iter().any(|(p, _)| *p == path) {
+            cuts.push((path, before));
+        }
+        text = value.to_string();
+    }
+    if cuts.is_empty() {
+        return text;
+    }
+    let list: Vec<String> = cuts.iter().map(|(p, n)| format!("{p} had {n}")).collect();
+    format!("{text}\n[cut: {}; use fields, a filter, limit and offset, or max_chars]", list.join(", "))
+}
+
+fn cut_longest(value: &mut Value, ratio: f64) -> Option<(String, usize)> {
+    let keep = |n: usize| ((n as f64 * ratio) as usize).clamp(1, n - 1);
+    match value {
+        Value::Array(a) if a.len() >= TABLE_ROWS => {
+            let n = a.len();
+            a.truncate(keep(n));
+            Some((String::new(), n))
+        }
+        Value::Array(a) => {
+            let (i, v) = a.iter_mut().enumerate().max_by_key(|(_, v)| v.to_string().len())?;
+            cut_longest(v, ratio).map(|(p, n)| (join(&i.to_string(), &p), n))
+        }
+        Value::Object(o) => {
+            let (k, v) = o.iter_mut().max_by_key(|(_, v)| v.to_string().len())?;
+            cut_longest(v, ratio).map(|(p, n)| (join(k, &p), n))
+        }
+        Value::String(s) if s.len() > 200 => {
+            let n = s.chars().count();
+            *s = cut_text(s, keep(n));
+            Some((String::new(), n))
+        }
+        _ => None,
+    }
+}
+
+fn join(head: &str, tail: &str) -> String {
+    if tail.is_empty() { head.to_owned() } else { format!("{head}.{tail}") }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn catalog() -> Vec<(&'static str, ToolSpec)> {
+        let window = crate::tools::EDITOR_TOOLS.iter().map(|t| ("map", *t));
+        window.chain(crate::tools::BRIDGE_TOOLS.iter().map(|t| ("windows", *t))).collect()
+    }
+
+    fn text(r: &ToolResult) -> &str {
+        r.first_text()
+    }
+
+    #[test]
+    fn the_short_list_is_short_and_calls_by_group() {
+        let list = definitions(&catalog());
+        let size = serde_json::to_string(&list).unwrap().len();
+        assert!(size < 16_000, "{size} characters");
+        assert_eq!(list.len(), 3 + DIRECT.len(), "every direct tool exists");
+        let read = list.iter().find(|t| t["name"] == "run_read").unwrap();
+        assert_eq!(read["annotations"]["readOnlyHint"], true);
+        let edit = list.iter().find(|t| t["name"] == "run_edit").unwrap();
+        assert_eq!(edit["annotations"]["destructiveHint"], true);
+    }
+
+    #[test]
+    fn the_search_finds_and_explains() {
+        let c = catalog();
+        assert_eq!(search(&c, "create a brush", 1)[0].1.name, "create_brush");
+        assert_eq!(search(&c, "screenshots", 1)[0].1.name, "screenshot_view");
+        assert_eq!(search(&c, "list the entities", 1)[0].1.name, "list_entities");
+        let doc = find_tools(&c, &json!({ "names": ["create_brush", "creat_brush"] }));
+        assert!(text(&doc).contains("min*: [num; 3]"), "{}", text(&doc));
+        assert!(text(&doc).contains("no tool \"creat_brush\" (close: create_brush"), "{}", text(&doc));
+        assert!(text(&find_tools(&c, &json!({}))).contains("map (27)"));
+        assert!(find_tools(&c, &json!({ "category": "nope" })).is_error);
+    }
+
+    #[test]
+    fn calls_use_earlier_answers() {
+        let c = catalog();
+        let calls = json!({ "calls": [
+            { "tool": "create_entity", "args": { "classname": "light" } },
+            { "tool": "move_objects", "args": { "ids": ["$1.id"], "delta": "$1.list.1" } },
+        ]});
+        let mut seen = Vec::new();
+        let r = run(&c, "run_edit", &calls, |name, args| {
+            seen.push((name, args));
+            ToolResult::json(json!({ "id": 7, "list": [[1, 2, 3], [4, 5, 6]] }))
+        });
+        assert!(!r.is_error, "{}", text(&r));
+        assert_eq!(seen[1], ("move_objects", json!({ "ids": [7], "delta": [4, 5, 6] })));
+        assert!(text(&r).starts_with("1 create_entity: {") && text(&r).contains("\n2 move_objects: {"));
+    }
+
+    #[test]
+    fn an_error_stops_the_group_and_shows_the_usage() {
+        let c = catalog();
+        let calls = json!({ "calls": [
+            { "tool": "get_map_info" }, { "tool": "get_entity", "args": { "id": "$3.id" } }, { "tool": "get_selection" },
+        ]});
+        let mut count = 0;
+        let r = run(&c, "run_read", &calls, |_, _| {
+            count += 1;
+            ToolResult::json(json!({ "ok": true }))
+        });
+        assert!(r.is_error);
+        assert_eq!(count, 1, "nothing runs after the error");
+        let t = text(&r);
+        assert!(t.contains("call 3 is not before this one") && t.contains("Usage: get_entity(id*: int"), "{t}");
+        assert!(t.contains("1 more calls were not run"), "{t}");
+    }
+
+    #[test]
+    fn reading_cannot_edit() {
+        let c = catalog();
+        for tool in ["delete_objects", "undo", "save_map", "set_camera"] {
+            let calls = json!({ "calls": [{ "tool": "get_map_info" }, { "tool": tool }] });
+            let r = run(&c, "run_read", &calls, |_, _| panic!("nothing may run"));
+            assert!(r.is_error && text(&r).contains("use run_edit"), "{tool}: {}", text(&r));
+        }
+        let many: Vec<Value> = (0..=MAX_CALLS).map(|_| json!({ "tool": "get_map_info" })).collect();
+        assert!(run(&c, "run_read", &json!({ "calls": many }), |_, _| panic!("too many")).is_error);
+        for bad in [json!({}), json!({ "calls": [] }), json!({ "calls": [{}] }), json!({ "calls": [{ "tool": "x" }] })]
+        {
+            assert!(run(&c, "run_edit", &bad, |_, _| panic!("nothing may run")).is_error, "{bad}");
+        }
+    }
+
+    #[test]
+    fn answers_lose_their_weight_not_their_meaning() {
+        let entities: Vec<Value> =
+            (0..5).map(|i| json!({ "id": i, "class": "light", "origin": [264.000_000_000_000_06, 0.1 + 0.2, 6e-17, 0.000_12] })).collect();
+        let r = shorten(ToolResult::json(json!({ "count": 5, "entities": entities })));
+        assert!(r.structured.is_none());
+        let v: Value = serde_json::from_str(text(&r)).unwrap();
+        assert_eq!(v["entities"]["cols"], json!(["class", "id", "origin"]));
+        assert_eq!(v["entities"]["rows"][4], json!(["light", 4, [264, 0.3, 0, 0.000_12]]));
+
+        let source = ToolResult::json(json!({ "count": 2, "entities": [{ "id": 1, "x": 0 }, { "id": 2, "x": 0 }] }));
+        assert_eq!(answer_text(&source, &["entities.id".into()], 1000), r#"{"entities":[{"id":1},{"id":2}]}"#);
+        assert!(answer_text(&source, &["nope".into()], 1000).contains("the answer has: count, entities"));
+    }
+
+    #[test]
+    fn long_answers_are_cut_and_say_so() {
+        let rows: Vec<Value> = (0..5000).map(|i| json!({ "id": i, "name": format!("entity number {i}") })).collect();
+        let r = shorten(ToolResult::json(json!({ "total": 5000, "items": rows })));
+        assert!(text(&r).len() <= DEFAULT_CHARS + 200, "{}", text(&r).len());
+        assert!(text(&r).contains("[cut: items.rows had 5000"), "{}", &text(&r)[text(&r).len() - 200..]);
+        let json_part = text(&r).split("\n[cut").next().unwrap();
+        assert_eq!(serde_json::from_str::<Value>(json_part).unwrap()["total"], 5000, "still valid JSON");
+        let long = shorten(ToolResult::text("é".repeat(DEFAULT_CHARS * 2)));
+        assert!(text(&long).contains("[cut: 24000 of 48000 characters"));
+        let image = shorten(ToolResult::png(&[1, 2, 3], "3d view"));
+        assert_eq!(image.content.len(), 2, "an image keeps its caption");
+    }
+}

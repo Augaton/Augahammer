@@ -76,6 +76,7 @@ domain! { "particle editor";
             "file": string("Mounted content path or absolute .pcf path to open/import."),
             "path": string("Absolute output .pcf path for save, or addon folder for export."),
             "confirm": boolean("Discard unsaved document changes when replacing or closing it."),
+            "overwrite": boolean("Let save and export replace an existing file that is not the open document (default false)."),
             "category": choice("Operator category.", CATEGORIES), "function": string("Source operator function name, including custom functions."),
             "index": integer("Operator or child index, zero based.", 0, 1000000), "to": integer("Destination operator index.", 0, 1000000),
             "key": string("DMX parameter name, including spaces."), "type": choice("Parameter storage type.", TYPES),
@@ -153,6 +154,7 @@ fn particle_editor(_state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
 fn validate_editor_arguments(a: &Args<'_>) -> R<()> {
     let op = a.opt_enum("op", OPERATIONS)?.ok_or("op is required")?;
     a.opt_bool("confirm")?;
+    a.opt_bool("overwrite")?;
     for key in ["system", "element", "index", "to", "child"] {
         a.opt_u64(key, 0, 1000000)?;
     }
@@ -282,6 +284,13 @@ fn output_path(a: &Args<'_>, pcf: bool) -> R<PathBuf> {
     Ok(path)
 }
 
+fn may_replace(a: &Args<'_>, path: &Path) -> R<()> {
+    if path.exists() && !a.opt_bool("overwrite")?.unwrap_or(false) {
+        return Err(format!("{} exists already (overwrite: true replaces it)", path.display()));
+    }
+    Ok(())
+}
+
 fn read_pcf(state: &AppState, file: &str) -> R<Vec<u8>> {
     if !Path::new(file).extension().is_some_and(|e| e.eq_ignore_ascii_case("pcf")) {
         return Err("the input must be a .pcf file".into());
@@ -331,12 +340,16 @@ fn apply_editor(state: &mut AppState, s: &mut EditorSession, a: &Args<'_>) -> R<
         }
         "save" => {
             let path = output_path(a, true)?;
+            if s.source.as_deref() != path.to_str() {
+                may_replace(a, &path)?;
+            }
             s.save(&path)?;
             result["path"] = json!(path.display().to_string());
         }
         "export" => {
             let path = output_path(a, false)?;
             let name = a.str("name", 255)?;
+            may_replace(a, &path.join("particles").join(name))?;
             let exported = s.doc.export_addon(&path, name).map_err(|e| e.to_string())?;
             result["pcf"] = json!(exported.pcf.display().to_string());
             result["manifest"] = json!(exported.manifest.display().to_string());

@@ -1,4 +1,4 @@
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -39,14 +39,35 @@ pub fn now_millis() -> u64 {
 }
 
 pub fn write_record(dir: &Path, record: &InstanceRecord) -> io::Result<()> {
-    std::fs::create_dir_all(dir)?;
     let text = serde_json::to_string_pretty(record).map_err(io::Error::other)?;
     let path = record_path(dir, record.pid);
     let tmp = dir.join(format!("{}.json.tmp", record.pid));
-    std::fs::write(&tmp, text)?;
+    private_dir(dir)?;
+    match std::fs::remove_file(&tmp) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+        _ => private_file(&tmp)?.write_all(text.as_bytes())?,
+    }
     std::fs::rename(&tmp, &path).inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
     })
+}
+
+/// The record holds the token that lets a program edit the map: only this user may read it.
+/// On Windows the profile folder is already closed to the other users.
+fn private_file(path: &Path) -> io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
+}
+
+fn private_dir(dir: &Path) -> io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(dir)
 }
 
 pub fn remove_record(dir: &Path, pid: u32) {
@@ -171,6 +192,20 @@ mod tests {
         remove_record(&dir, me);
         assert!(live_instances(&dir).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_this_user_can_read_the_token() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("registry_private").join("new");
+        let me = std::process::id();
+        for _ in 0..2 {
+            write_record(&dir, &record(me, 1)).unwrap();
+            let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+            assert_eq!((mode(&dir), mode(&record_path(&dir, me))), (0o700, 0o600));
+        }
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
     }
 
     #[test]

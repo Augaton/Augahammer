@@ -115,7 +115,7 @@ const SPECS: &[ToolSpec] = &[
             the camera stops turning and the click or drag reaches the tool at its position, like outside mouselook \
             (drag the gizmo or handles of the selection). The setting workflow.crosshair_info (Off, Corner, Crosshair) \
             places the label naming the targeted face.",
-        kind: ToolKind::Editor,
+        kind: ToolKind::Outside,
         schema: || pointer_schema(json!({ "button": one_of("Default left.", BUTTONS) })),
     },
     ToolSpec {
@@ -123,7 +123,7 @@ const SPECS: &[ToolSpec] = &[
         title: "Double click",
         description: "Double click like the user. Position: window x, y, or a view with fx, fy, x, y or a world \
             point.",
-        kind: ToolKind::Editor,
+        kind: ToolKind::Outside,
         schema: || pointer_schema(json!({ "button": one_of("Default left.", BUTTONS) })),
     },
     ToolSpec {
@@ -171,12 +171,13 @@ const SPECS: &[ToolSpec] = &[
         title: "Press a key",
         description: "Press and release a key or shortcut like \"Ctrl+Shift+S\", \"Escape\", \"Enter\", \"F5\", \
             \"Delete\", \"ArrowUp\"; hold_frames keeps it down (camera flying with W A S D).",
-        kind: ToolKind::Editor,
+        kind: ToolKind::Outside,
         schema: || {
             object(
                 json!({
                     "key": { "type": "string", "description": "Key name with optional Ctrl+, Shift+, Alt+ (egui names: A, Num1, F5, Escape, Enter, Tab, Space, Delete, Backspace, ArrowLeft...)." },
                     "hold_frames": integer("Frames to keep the key down (default 0: a tap).", 0, MAX_FRAMES as i64),
+                    "confirm": super::semantic::boolean("The user asked for the action of this shortcut (needed by the ones list_actions marks needs_confirm)."),
                 }),
                 &["key"],
             )
@@ -187,7 +188,7 @@ const SPECS: &[ToolSpec] = &[
         title: "Type text",
         description: "Type text into the focused text field (click the field first; use ui_key for Enter, Tab \
             and shortcuts).",
-        kind: ToolKind::Editor,
+        kind: ToolKind::Outside,
         schema: || {
             object(
                 json!({ "text": { "type": "string", "description": "Text to type (no control characters).", "maxLength": MAX_TYPE_CHARS } }),
@@ -205,7 +206,7 @@ const SPECS: &[ToolSpec] = &[
     },
 ];
 
-fn run(_state: &mut hp_app::AppState, name: &str, v: &Value) -> Option<Outcome> {
+fn run(state: &mut hp_app::AppState, name: &str, v: &Value) -> Option<Outcome> {
     let op = match name {
         "screenshot_window" => screenshot(v),
         "describe_ui" => describe(v),
@@ -216,7 +217,7 @@ fn run(_state: &mut hp_app::AppState, name: &str, v: &Value) -> Option<Outcome> 
         }
         "ui_drag" => drag(v),
         "ui_scroll" => pointer(v, "ui_scroll", scroll_kind),
-        "ui_key" => key(v),
+        "ui_key" => key(state, v),
         "ui_type" => type_text(v),
         "wait_frames" => wait(v),
         _ => return None,
@@ -432,9 +433,18 @@ pub(crate) fn parse_combo(text: &str) -> R<(Key, Modifiers)> {
     key.map(|k| (k, m)).ok_or_else(|| format!("\"{text}\" has no key (only modifiers)"))
 }
 
-fn key(v: &Value) -> R<UiOp> {
-    let a = args(v, &["key", "hold_frames"])?;
+fn key(state: &hp_app::AppState, v: &Value) -> R<UiOp> {
+    let a = args(v, &["key", "hold_frames", "confirm"])?;
     let (key, mods) = parse_combo(a.str("key", 64)?)?;
+    let confirm = a.opt_bool("confirm")?.unwrap_or(false);
+    // A shortcut must not run what run_action would refuse.
+    if let Some(action) = state.keys.action_for(&egui::KeyboardShortcut::new(mods, key))
+        && let Some(why) = super::tools_actions::confirm_reason(state, action)
+        && !confirm
+    {
+        let id = action.id();
+        return Err(format!("this key runs {id}, which {why}: only when the user asked for it (confirm: true)"));
+    }
     let hold = a.opt_u64("hold_frames", 0, MAX_FRAMES)?.unwrap_or(0) as u32;
     Ok(UiOp::Key { key, mods, hold })
 }
@@ -553,6 +563,10 @@ mod tests {
         assert!(parse_combo("A+B").unwrap_err().contains("two keys"));
         assert!(matches!(op("ui_key", json!({ "key": "W", "hold_frames": 30 })).unwrap(), UiOp::Key { hold: 30, .. }));
         assert!(op("ui_key", json!({ "key": "W", "hold_frames": 100000 })).is_err());
+        let compile =
+            hp_app::actions::format_shortcut(&hp_app::actions::Action::CompileNow.default_shortcut().unwrap());
+        assert!(op("ui_key", json!({ "key": compile })).unwrap_err().contains("confirm"), "no way around run_action");
+        assert!(op("ui_key", json!({ "key": compile, "confirm": true })).is_ok());
 
         assert_eq!(op("ui_type", json!({ "text": "Bonjour é" })).unwrap(), UiOp::Type("Bonjour é".to_owned()));
         assert!(op("ui_type", json!({ "text": "a\nb" })).unwrap_err().contains("control"));

@@ -104,6 +104,7 @@ Exit codes: `0` normal end, `2` the script file cannot be read or a line cannot 
 | `WGPU_BACKEND` | Forces the graphics API, for example `dx12`, `vulkan` or `gl`. Useful when the default one fails on your GPU. |
 | `WGPU_DX12_COMPILER` | DirectX 12 shader compiler: `dxc` (needs `dxcompiler.dll`) or `fxc`. Overrides the setting `render.dx12_compiler` (FXC by default; DXC only when turned on). |
 | `HAMMERPRO_INSTANCE` | For `--mcp`: the process id of the Hammer Pro window the bridge must use. |
+| `HAMMERPRO_MCP_TOOLS` | For `--mcp`: `full` lists every tool instead of the common ones. See [MCP server](mcp-server.md#short-tool-list-and-grouped-calls). |
 | `HAMMERPRO_MCP_DIR` | Moves the MCP instance records (tests and automated checks). |
 | `HP_UPDATE_API_URL` | Replaces the GitHub release address of the update check (tests). See [Updates](../features/updates.md). |
 | `HP_UPDATE_CURRENT_VERSION` | Pretends another version is installed (tests of the update). |

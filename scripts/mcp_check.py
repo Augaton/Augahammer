@@ -72,7 +72,7 @@ def text_of(result):
 
 def main():
     exe, out = sys.argv[1], sys.argv[2]
-    env = dict(os.environ)
+    env = dict(os.environ, HAMMERPRO_MCP_TOOLS="full")
     if len(sys.argv) > 3:
         env["HAMMERPRO_MCP_DIR"] = sys.argv[3]
     os.makedirs(out, exist_ok=True)

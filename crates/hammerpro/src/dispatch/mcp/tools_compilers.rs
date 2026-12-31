@@ -42,7 +42,7 @@ domain! { "compile and play";
             "step": choice("Only the options of one step.", &["bsp", "vis", "rad"]),
             "language": choice("Language of the descriptions (default en).", &["en", "fr"]),
         }, [];
-    create_compiler: Editor, "Create a compiler",
+    create_compiler: Outside, "Create a compiler",
         "Create a compiler of the user: a blank one (geometry, visibility and lighting steps with no program yet), \
         a copy of another (from: a detected Valve compiler or another of the user's), or with its steps \
         (programs, options as structured fields, extra and map arguments). Compilers run programs on this \
@@ -56,7 +56,7 @@ domain! { "compile and play";
             "select": boolean("Make it the compiler of the current game."),
             "confirm": boolean("The user asked for this (needed with steps or from)."),
         }, ["name"];
-    set_compiler: Editor, "Change a compiler",
+    set_compiler: Outside, "Change a compiler",
         "Change a compiler of the user (ids user:N) or a detected one (ids detected:..., the changes are kept and \
         restore: true forgets them): its name (the user's only), mode_flags, or its whole list of steps with \
         their options (steps need confirm: true, only when the user asked: they run programs). Hammer Pro's own \

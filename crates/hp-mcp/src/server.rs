@@ -1,4 +1,4 @@
-use std::io::{self, BufReader};
+use std::io::{self, BufRead, BufReader, Read};
 use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -164,6 +164,11 @@ impl McpServer {
         self.requests.try_recv().ok()
     }
 
+    /// The next call, waited for up to `wait`: a client often sends one right after an answer.
+    pub fn recv_timeout(&self, wait: Duration) -> Option<ToolRequest> {
+        self.requests.recv_timeout(wait).ok()
+    }
+
     pub fn record(&self) -> &InstanceRecord {
         &self.record
     }
@@ -264,9 +269,38 @@ fn accept_loop(
     }
 }
 
+/// One time limit for the whole message, not one for each piece: a program that sends a byte now and then must not
+/// hold one of the few places.
+struct Until<'a> {
+    reader: &'a mut BufReader<TcpStream>,
+    end: Instant,
+}
+
+impl Read for Until<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.fill_buf()?;
+        self.reader.read(buf)
+    }
+}
+
+impl BufRead for Until<'_> {
+    fn fill_buf(&mut self) -> io::Result<&[u8]> {
+        let left = self.end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        self.reader.get_ref().set_read_timeout(Some(left))?;
+        self.reader.fill_buf()
+    }
+
+    fn consume(&mut self, amount: usize) {
+        self.reader.consume(amount);
+    }
+}
+
 fn authenticate(stream: &TcpStream, reader: &mut BufReader<TcpStream>, token: &str) -> bool {
-    let _ = stream.set_read_timeout(Some(AUTH_TIMEOUT));
-    let ok = match protocol::read_message(reader, MAX_AUTH_BYTES) {
+    let mut reader = Until { reader, end: Instant::now() + AUTH_TIMEOUT };
+    let ok = match protocol::read_message(&mut reader, MAX_AUTH_BYTES) {
         Ok(Frame::Message(line)) => serde_json::from_str::<Value>(&line)
             .ok()
             .and_then(|v| v.get("token").and_then(Value::as_str).map(|t| same_token(t, token)))
@@ -373,6 +407,25 @@ mod tests {
     use std::net::SocketAddr;
 
     use super::*;
+
+    #[test]
+    fn a_slow_client_does_not_hold_its_place() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (stream, _) = listener.accept().unwrap();
+        let drip = std::thread::spawn(move || {
+            while client.write_all(b"\n").is_ok() {
+                std::thread::sleep(Duration::from_millis(40));
+            }
+        });
+        let started = Instant::now();
+        let mut reader = BufReader::new(stream);
+        let mut until = Until { reader: &mut reader, end: started + Duration::from_millis(300) };
+        assert!(protocol::read_message(&mut until, MAX_AUTH_BYTES).is_err());
+        assert!(started.elapsed() < Duration::from_secs(3));
+        drop(reader);
+        drip.join().unwrap();
+    }
 
     fn config(dir: &std::path::Path) -> ServerConfig {
         let mut c = ServerConfig::new("gm_test.vmf");

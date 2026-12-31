@@ -105,15 +105,42 @@ Toute autre application MCP : un serveur stdio avec la commande `hammerpro.exe` 
 
 - **Inactif par défaut**, fenêtre par fenêtre. Rien n'écoute tant que vous n'activez pas la pastille.
 - **Local uniquement** : le serveur écoute sur `127.0.0.1`, jamais sur le réseau, et refuse toute connexion qui ne vient pas de cet ordinateur.
-- **Jeton secret** : chaque fois qu'un serveur démarre, il génère un jeton aléatoire de 32 octets. Chaque connexion doit l'envoyer en premier, sinon elle est fermée. Le jeton n'est écrit que dans la fiche d'instance de la fenêtre, `%LOCALAPPDATA%\HammerPro\mcp\instances\<pid>.json`, dans votre propre profil. La fiche est supprimée quand le serveur s'arrête ou que Hammer Pro se ferme ; les fiches des fenêtres plantées sont ignorées puis nettoyées.
+- **Jeton secret** : chaque fois qu'un serveur démarre, il génère un jeton aléatoire de 32 octets. Chaque connexion doit l'envoyer en premier, sinon elle est fermée. Le jeton n'est écrit que dans la fiche d'instance de la fenêtre, `%LOCALAPPDATA%\HammerPro\mcp\instances\<pid>.json`, dans votre propre profil (sous Linux, un fichier que vous seul pouvez lire). La fiche est supprimée quand le serveur s'arrête ou que Hammer Pro se ferme ; les fiches des fenêtres plantées sont ignorées puis nettoyées.
 - **Limites** : messages de 8 Mo au maximum, 8 connexions simultanées par fenêtre, un délai maximal sur chaque appel d'outil.
 - **Aucun coût au repos** : le fil du serveur dort jusqu'à l'arrivée d'une connexion (sans interrogation périodique) ; une fenêtre avec MCP actif et aucune IA connectée ne consomme pas de processeur. Un long appel d'outil qui tourne en arrière-plan (import par lot, conversion de texture) réveille la fenêtre quand il se termine au lieu de la faire redessiner pendant ce temps.
 - **Chemins de fichiers** : un outil qui prend un fichier ou un dossier refuse les chemins réseau (UNC, `\\serveur\partage`) et les chemins de périphérique (`\\?\`, `\\.\`, `CON`, `NUL`, `COM1`...), pour qu'un chemin glissé dans une consigne ne puisse pas faire envoyer vos identifiants Windows à un autre ordinateur. Les chemins relatifs restent dans leur dossier (pas de `..`), et les outils qui écrivent à côté de la map (graphes de shader, textures, images, sons, tables de couleurs) n'acceptent que le dossier de la map et les dossiers de textures personnalisés.
 - **Aucun programme sans votre demande, aucun fichier arbitraire** : les outils ne lancent aucune commande d'eux-mêmes. Les maps ne sont ouvertes et enregistrées qu'en `.vmf` ; écraser un autre fichier existant exige un `overwrite` explicite. Le jeu n'est lancé que si l'IA le demande explicitement. Les compilations utilisent le compilateur choisi pour le jeu (celui de Hammer Pro par défaut) ; créer ou changer un compilateur qui lance d'autres programmes (`create_compiler`, `set_compiler` avec des étapes) exige `confirm: true`. Voir [Choisir un compilateur](../compiler/compilers.md).
 - **Confirmation** : `run_action` lance n'importe quelle commande des menus, sauf quelques-unes qui exigent `confirm: true`, que l'IA ne transmet que si vous avez demandé exactement cela : Quitter, désactiver MCP, installer MCP dans d'autres applications, publier, lancer le jeu ou lui parler, compiler avec le jeu, éditer une instance dans une autre fenêtre, ouvrir le navigateur web et les commandes qui affichent une boîte de dialogue de fichier.
 - **Paramètres** : `set_setting` ne change jamais les chemins de fichiers, dossiers, programmes, lignes de commande, dossiers de contenu du jeu ni les paramètres MCP : vous les changez dans la fenêtre Paramètres. Ajouter ou retirer un FGD supplémentaire (`.fgd` uniquement) exige `confirm: true`.
-- Les outils d'automatisation de l'interface (`ui_click`, `ui_key`, `ui_type`...) n'agissent que dans la fenêtre Hammer Pro.
+- **Autres outils qui exigent `confirm: true`** : `sniffer_start` et les réglages du sniffer qui choisissent un programme, un dossier ou l'autorisation, `send_to_blender` quand il lance Blender, `blender_setup` pour le programme et l'extension, `team_mapping_host` et `team_mapping_join`.
+- Les outils d'automatisation de l'interface (`ui_click`, `ui_key`, `ui_type`...) n'agissent que dans la fenêtre Hammer Pro. `ui_key` refuse le raccourci d'une commande qui exige `confirm: true` dans `run_action`. Un clic peut toujours appuyer sur n'importe quel bouton de la fenêtre : gardez la question de votre application d'IA avant `run_edit` si vous ne suivez pas ce qu'elle fait.
 - Les exécutions automatisées (`--script`) ne lancent jamais le jeu, confirmation ou non.
+
+## Liste d'outils courte et appels groupés
+
+Chaque caractère lu par une application d'IA compte dans ses limites, et les définitions de tous les outils font environ 170 000 jetons. Le pont ne présente donc que les outils courants, plus trois autres qui donnent accès à tout le reste :
+
+| Outil | Rôle |
+|---|---|
+| `find_tools` | Cherche les outils par mots (`query`), donne les arguments de ceux à utiliser (`names`), ou liste une catégorie (`category`). Sans argument : les catégories. |
+| `run_read` | Lance jusqu'à 50 appels d'un coup, uniquement d'outils qui lisent. Votre application d'IA peut l'autoriser sans demander à chaque fois : il refuse tout outil qui modifie quelque chose. |
+| `run_edit` | Lance jusqu'à 50 appels de n'importe quel outil d'un coup, dans l'ordre. |
+
+Un appel du groupe peut reprendre la réponse d'un appel précédent (`"$1.id"` est le `id` de la réponse de l'appel 1), et `fields` ne garde que les parties utiles d'une réponse :
+
+```json
+{"calls": [
+  {"tool": "create_entity", "args": {"classname": "light", "origin": [0, 0, 128]}},
+  {"tool": "set_entity_keyvalues", "args": {"id": "$1.id", "set": {"_light": "255 240 200 300"}}},
+  {"tool": "get_map_info", "fields": ["stats.entities"]}
+]}
+```
+
+Un groupe s'arrête à la première erreur et indique combien d'appels n'ont pas été lancés. Chaque modification garde sa propre étape d'annulation.
+
+Les réponses sont courtes elles aussi : envoyées une seule fois, sans indentation, longues décimales arrondies, listes d'objets semblables sous la forme d'une ligne de noms (`cols`) et de lignes de valeurs (`rows`). Une réponse de plus de 24 000 caractères est coupée et indique ce qui l'a été ; `max_chars` change cette limite pour un groupe.
+
+Pour une application qui a besoin de la liste complète et des réponses entières, donnez à la variable d'environnement `HAMMERPRO_MCP_TOOLS` la valeur `full` dans sa configuration.
 
 ## Plusieurs fenêtres
 

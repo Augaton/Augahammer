@@ -116,8 +116,9 @@ pub(crate) fn script_setting(
     tools_settings::script_set(state, ctx, path, value)
 }
 
-pub(crate) fn tool_specs() -> Vec<hp_mcp::tools::ToolSpec> {
-    tools::all_specs().copied().collect()
+/// The tools of a window with their category. The bridge adds its own (`list_instances`, `use_instance`).
+pub(crate) fn tool_specs() -> Vec<(&'static str, hp_mcp::tools::ToolSpec)> {
+    tools_help::catalog().into_iter().filter(|(c, _)| *c != "windows").map(|(c, t)| (c, *t)).collect()
 }
 
 use tools::{AppOp, Outcome};
@@ -134,7 +135,9 @@ pub(crate) fn inject_input(app: &mut HammerProApp, ctx: &egui::Context, raw: &mu
     app.pkg.mcp.ui.inject(ctx, raw);
 }
 
-const CALLS_PER_FRAME: usize = 8;
+/// Reads answered in one frame: a client that asks several things in a row does not wait a frame for each.
+const READS_BUDGET: Duration = Duration::from_millis(10);
+const NEXT_CALL: Duration = Duration::from_millis(2);
 const WORKER_FALLBACK: Duration = Duration::from_millis(250);
 const RECORD_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -275,20 +278,15 @@ impl HammerProApp {
         let rt = &mut self.state.runtime.mcp;
         rt.clients = server.clients();
         rt.calls = server.calls();
-        let mut requests = Vec::new();
-        while requests.len() < CALLS_PER_FRAME {
-            match server.try_recv() {
-                Some(r) => requests.push(r),
-                None => break,
-            }
-        }
-        if requests.len() == CALLS_PER_FRAME {
+        let deadline = Instant::now() + READS_BUDGET;
+        let mut next = server.try_recv();
+        while let Some(request) = next {
             ctx.request_repaint();
-        }
-        for request in requests {
             let name = request.name.clone();
             let answer = self.run_mcp_tool(ctx, &name, &request.arguments);
             self.state.runtime.mcp.last_tool = Some(name.clone());
+            // An edit may need a frame to take effect: what follows it waits for the next one.
+            let more = matches!(answer, Answer::Now(_)) && tools::is_read(&name) && Instant::now() < deadline;
             match answer {
                 Answer::Now(result) => {
                     if result.is_error {
@@ -299,6 +297,7 @@ impl HammerProApp {
                 Answer::Later(op) => self.start_ui_op(ctx, &name, op, request),
                 Answer::Worker(w) => self.pkg.mcp.workers.push((w, request)),
             }
+            next = self.pkg.mcp.server.as_ref().filter(|_| more).and_then(|s| s.recv_timeout(NEXT_CALL));
         }
         self.poll_ui_ops(ctx);
         self.poll_workers(ctx);
@@ -525,7 +524,8 @@ mod tests {
                 pinned: None,
                 call_timeout: Duration::from_secs(30),
                 connect_timeout: Duration::from_secs(3),
-                tools: tools::all_specs().copied().collect(),
+                tools: super::tool_specs(),
+                full: true,
             };
             let mut out = Vec::new();
             hp_mcp::bridge::run(std::io::Cursor::new(input), &mut out, options).unwrap();

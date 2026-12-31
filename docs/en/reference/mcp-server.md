@@ -105,15 +105,42 @@ Any other MCP app: a stdio server with the command `hammerpro.exe` and the argum
 
 - **Off by default**, per window. Nothing listens until you switch the pill on.
 - **Local only**: the server listens on `127.0.0.1`, never on the network, and refuses any connection that is not from this computer.
-- **Secret token**: each time a server starts it makes a random 32 byte token. Every connection must send it first or is closed. The token is only written in the window's instance record, `%LOCALAPPDATA%\HammerPro\mcp\instances\<pid>.json`, in your own profile. The record is removed when the server stops or Hammer Pro closes; records of crashed windows are ignored and cleaned up.
+- **Secret token**: each time a server starts it makes a random 32 byte token. Every connection must send it first or is closed. The token is only written in the window's instance record, `%LOCALAPPDATA%\HammerPro\mcp\instances\<pid>.json`, in your own profile (on Linux, a file only you can read). The record is removed when the server stops or Hammer Pro closes; records of crashed windows are ignored and cleaned up.
 - **Limits**: messages up to 8 MB, 8 connections at a time per window, a timeout on every tool call.
 - **No idle cost**: the server thread sleeps until a connection arrives (no polling), so a window with MCP on and no AI connected costs no CPU. A long tool call that runs in the background (a batch import, a texture conversion) wakes the window when it ends instead of keeping it redrawing meanwhile.
 - **File paths**: a tool that takes a file or folder refuses network (UNC, `\\server\share`) and device paths (`\\?\`, `\\.\`, `CON`, `NUL`, `COM1`...), so a path in a prompt cannot make Windows send your credentials to another computer. Relative paths stay inside their folder (no `..`), and the tools that write next to the map (shader graphs, textures, images, sounds, color tables) only accept the map folder and the custom texture folders.
 - **No programs unless you ask, no arbitrary files**: the tools run no command of their own. Maps are opened and saved as `.vmf` only; saving over another existing file needs an explicit `overwrite`. The game is started only when the AI explicitly asks for it. Compiles use the compiler chosen for the game (Hammer Pro's own by default); creating or changing a compiler that runs other programs (`create_compiler`, `set_compiler` with steps) needs `confirm: true`. See [Choosing a compiler](../compiler/compilers.md).
 - **Confirmation**: `run_action` runs any menu command except a few that need `confirm: true`, which the AI passes only when you asked for exactly that: Exit, switching MCP off, installing MCP in other apps, publishing, starting or talking to the game, compiling with the game, editing an instance in another window, opening the web browser and the commands that show a file dialog.
 - **Settings**: `set_setting` never changes file paths, folders, programs, command lines, the game content folders or the MCP settings: you change those in the Settings window. Adding or removing an extra FGD file (`.fgd` only) needs `confirm: true`.
-- The UI automation tools (`ui_click`, `ui_key`, `ui_type`...) act inside the Hammer Pro window only.
+- **Other tools that need `confirm: true`**: `sniffer_start` and the sniffer settings that choose a program, a folder or the authorization, `send_to_blender` when it starts Blender, `blender_setup` for the program and the add-on, `team_mapping_host` and `team_mapping_join`.
+- The UI automation tools (`ui_click`, `ui_key`, `ui_type`...) act inside the Hammer Pro window only. `ui_key` refuses the shortcut of a command that needs `confirm: true` in `run_action`. A click can still press any button of the window: keep your AI app's question before `run_edit` if you do not follow what it does.
 - Automated runs (`--script`) never start the game, confirmed or not.
+
+## Short tool list and grouped calls
+
+Every character an AI app reads counts against its limits, and the definitions of all the tools are about 170,000 tokens. So the bridge lists only the common tools and three more that reach all the others:
+
+| Tool | What it does |
+|---|---|
+| `find_tools` | Searches the tools by words (`query`), gives the arguments of the ones to use (`names`), or lists a `category`. Without arguments: the categories. |
+| `run_read` | Runs up to 50 calls in one go, only of tools that read. Your AI app can allow it without asking each time: it refuses every tool that changes something. |
+| `run_edit` | Runs up to 50 calls of any tool in one go, in order. |
+
+A call in a group can use the answer of an earlier one (`"$1.id"` is the `id` in the answer of call 1), and `fields` keeps only the parts of an answer that matter:
+
+```json
+{"calls": [
+  {"tool": "create_entity", "args": {"classname": "light", "origin": [0, 0, 128]}},
+  {"tool": "set_entity_keyvalues", "args": {"id": "$1.id", "set": {"_light": "255 240 200 300"}}},
+  {"tool": "get_map_info", "fields": ["stats.entities"]}
+]}
+```
+
+A group stops at the first error and says how many calls were not run. Each edit keeps its own undo step.
+
+Answers are short too: sent once, without indentation, long decimals rounded, lists of similar objects as one line of names (`cols`) and rows of values (`rows`). An answer longer than 24,000 characters is cut and says what was cut; `max_chars` of a group changes this limit.
+
+For an app that needs the complete list and the full answers, set the environment variable `HAMMERPRO_MCP_TOOLS` to `full` in its configuration.
 
 ## Several windows
 

@@ -241,6 +241,7 @@ fn kind_name(k: ToolKind) -> &'static str {
         ToolKind::Edit => "edits the map",
         ToolKind::Destructive => "edits the map (can remove things)",
         ToolKind::Editor => "changes the editor",
+        ToolKind::Outside => "acts outside the map",
     }
 }
 
@@ -470,6 +471,28 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_search_finds_the_tool_for_usual_requests() {
+        let catalog = super::super::tool_specs();
+        for (query, wanted) in [
+            ("place props on the ground", "place_object"),
+            ("drop the prop to the floor", "drop_to_surface"),
+            ("displacement noise", "displacement_noise"),
+            ("carve a hole in a wall", "carve"),
+            ("create stairs", "create_primitive"),
+            ("compile the map", "compile_map"),
+            ("take a screenshot", "screenshot_view"),
+            ("floating objects", "find_floating_objects"),
+            ("paint grass", "paint_foliage"),
+        ] {
+            let found: Vec<&str> =
+                hp_mcp::compact::search(&catalog, query, 5).into_iter().map(|(_, t)| t.name).collect();
+            assert!(found.contains(&wanted), "{query}: {found:?}");
+        }
+        let list = serde_json::to_string(&hp_mcp::compact::definitions(&catalog)).unwrap();
+        assert!(list.len() < 16_000, "the short list stays short: {}", list.len());
     }
 
     #[test]

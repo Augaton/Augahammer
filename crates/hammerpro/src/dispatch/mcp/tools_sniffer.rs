@@ -7,9 +7,9 @@ use super::semantic::*;
 use super::tools::{Args, R};
 
 domain! { "bsp sniffer";
-    sniffer_start: Editor, "Start the BSP Sniffer",
+    sniffer_start: Outside, "Start the BSP Sniffer",
         "Start a BSP Sniffer run (Garry's Mod only): launches Garry's Mod through Steam, joins the server, waits for the map to load and the engine to finish building it, and rebuilds the whole map from the game memory alone (entities, brushes, materials, planes, nodes, leaves, faces, texture axes and data, visibility, lightmaps, ambient lighting, world lights, physics collision, displacements and their lightmap samples, vertex normals, primitives, area portals, cubemaps and their sizes, static props with their fade distances and flags (five of the eight flag bits come from the memory; ignore normals, no shadow and no self shadowing exist only for the compiler and need the map file), overlays with their render order, occluders, displacement vertex alphas (blend painting) and allowed vertices, and the other structures the engine keeps; the engine world structure is found from its planes by signature and every lump of the result is listed with its fidelity), writes the BSP, decompiles it to a VMF and saves the content. No map file is read by default: the setting use_map_file (default off) lets a map file of the client (the game cache, maps, download, addons, workshop archives, read through its lump directory, so a protected, shuffled or padded file works) cross check the memory and complete what the memory does not keep, field by field after a consistency check. The game loads one lighting set only: read_ldr_lighting (default on) switches the game to LDR a second time to read the other one. The result lists the source of each category (memory, map file, game content, absent). The content step rebuilds, for the models the game loaded and that are not on this computer, the .mdl, the .vvd (found in the model cache), the .dx90.vtx (rebuilt from the hardware mesh groups of the model cache) and the .phy (rebuilt from the collision data and packed key values of the model cache), and the .vmt text of the loaded materials not on this computer (key values when the engine kept them, else the material variables and the decoded proxies; Lua proxies read from the Lua state); textures exist in video memory only, they are listed in textures_in_video_memory.txt with the measured residency in texture_residency.txt; the pakfile directory the game holds (names, sizes, CRC32) is listed in pakfile_listing.txt and every recovered file is checked against it. Runs in the background: poll sniffer_status and read sniffer_log. Needs the setting authorized = true (the user confirms they may test the server; set it with sniffer_set_settings only when the user said so). Takes the game lock rule of the machine: only one run at a time. Protected maps (Protect your BSP: logic removed, material names scrambled, original faces emptied, watermark, server lock, lumps shuffled) are recovered the same way, because the engine loads the lumps it needs whatever their order or padding: the scrambled material names are restored from the loaded materials; the report says how many of each. Entities: the entity lump the client holds is merged with the networked entities of the client (class name, origin, angles, model, spawn flags, render fields, skin, body, scale and parent names), so entities that a protector removed from the shipped file but that the server still sends to the client (weapons, items, npcs, props, brush entities) come back, and brush models that no entity uses become brush entities; what the server never sends (logic, nodes, paths, the inputs and outputs and hammer ids of removed entities) cannot be recovered, and sniffer_result gives the lower bound of how many entities are missing. The address can also be map:<name> to start a map of this computer in a local Garry's Mod (listen server), or map: alone with attach_running to read the map the running game has loaded.",
-        { "address": string("Server as ip:port, or map:<name> to start a map of this computer in a local Garry's Mod (a listen server, the client memory is the same as a real join), or map: alone together with attach_running to read the map the running game has loaded; saved in the settings. Default: the saved address.") }, [];
+        { "address": string("Server as ip:port, or map:<name> to start a map of this computer in a local Garry's Mod (a listen server, the client memory is the same as a real join), or map: alone together with attach_running to read the map the running game has loaded; saved in the settings. Default: the saved address."), "confirm": boolean("The user asked to start the game and join this server.") }, ["confirm"];
     sniffer_cancel: Editor, "Cancel the BSP Sniffer",
         "Stop the running BSP Sniffer; the game it started is closed when kill_game is on.",
         {}, [];
@@ -37,7 +37,7 @@ domain! { "bsp sniffer";
     sniffer_get_settings: Read, "BSP Sniffer settings",
         "Every BSP Sniffer setting with its value and the list of accepted keys.",
         {}, [];
-    sniffer_set_settings: Editor, "Change BSP Sniffer settings",
+    sniffer_set_settings: Outside, "Change BSP Sniffer settings",
         "Change BSP Sniffer settings (saved). Keys: address, authorized, output_dir, file_name_template ({map} {ip} \
         {port} {date} {time} {datetime}), gmod_dir (empty: automatic), launch_options, insecure (auto, always, \
         never), game_bits (auto, 64, 32), use_map_file (false: no map file is read), read_ldr_lighting, attach_running, process_timeout_secs, load_timeout_secs, settle_secs, poll_secs, save_models, \
@@ -46,7 +46,10 @@ domain! { "bsp sniffer";
         decompile.brush_entities, decompile.static_props, decompile.overlays, decompile.cubemaps, \
         decompile.areaportals, decompile.occluders, decompile.group_details. The panel is the action bsp_sniffer \
         (run_action).",
-        { "settings": json!({ "type": "object", "additionalProperties": true, "description": "Keys and values." }) },
+        {
+            "settings": json!({ "type": "object", "additionalProperties": true, "description": "Keys and values." }),
+            "confirm": boolean("The user asked for this (needed for authorized, gmod_dir, launch_options and output_dir)."),
+        },
         ["settings"];
 }
 
@@ -230,6 +233,10 @@ fn outcome_json(o: &hp_sniffer::session::Outcome) -> Value {
 }
 
 fn sniffer_start(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
+    a.confirmed("starts the game and joins a server")?;
+    if hp_compile::sandbox::is_sandboxed() {
+        return Err(hp_compile::sandbox::REFUSED.to_owned());
+    }
     if let Some(addr) = a.opt_str("address", 300)? {
         state.settings.sniffer.set("address", &SettingValue::Text(addr.to_owned())).map_err(|e| e.to_string())?;
         state.settings_dirty = true;
@@ -327,6 +334,10 @@ fn sniffer_set_settings(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     if hp_ui_lab::sniffer::is_running(state) {
         return Err("a sniff is running: cancel it or wait before changing the settings".to_owned());
     }
+    const CONFIRM: &[&str] = &["authorized", "gmod_dir", "launch_options", "output_dir"];
+    if let Some(key) = map.keys().find(|k| CONFIRM.contains(&k.as_str())) {
+        a.confirmed(&format!("changes {key}, which decides what the sniffer starts, joins or writes"))?;
+    }
     let mut next = state.settings.sniffer.clone();
     for (k, v) in map {
         let value = to_setting(v).ok_or_else(|| format!("{k}: give a boolean, a number or a text"))?;
@@ -378,7 +389,14 @@ mod tests {
     #[test]
     fn starting_needs_the_authorization() {
         let mut s = hp_app::testing::test_state();
-        let e = err(&mut s, "sniffer_start", json!({ "address": "1.2.3.4:27015" }));
+        assert!(err(&mut s, "sniffer_start", json!({ "address": "1.2.3.4:27015" })).contains("confirm"));
+        for (key, value) in [("authorized", json!(true)), ("gmod_dir", json!("/tmp/x")), ("launch_options", json!("x"))]
+        {
+            let e = err(&mut s, "sniffer_set_settings", json!({ "settings": { key: value } }));
+            assert!(e.contains("confirm"), "{e}");
+        }
+        assert!(!s.settings.sniffer.authorized);
+        let e = err(&mut s, "sniffer_start", json!({ "address": "1.2.3.4:27015", "confirm": true }));
         assert!(e.contains("authorized"), "{e}");
         assert_eq!(s.settings.sniffer.address, "1.2.3.4:27015", "the address is saved anyway");
         assert_eq!(ok(&mut s, "sniffer_status", json!({}))["phase"], json!("idle"));

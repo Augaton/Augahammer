@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::compact;
 use crate::protocol::{self, Frame, ServerInfo, Session, ToolHost, ToolResult};
 use crate::registry::{self, InstanceRecord};
 use crate::tools::ToolSpec;
@@ -17,7 +18,10 @@ pub struct BridgeOptions {
     pub pinned: Option<u32>,
     pub call_timeout: Duration,
     pub connect_timeout: Duration,
-    pub tools: Vec<ToolSpec>,
+    /// The tools of the window, each with its category.
+    pub tools: Vec<(&'static str, ToolSpec)>,
+    /// Lists every tool and leaves the answers as they are.
+    pub full: bool,
 }
 
 impl BridgeOptions {
@@ -27,7 +31,8 @@ impl BridgeOptions {
             pinned: std::env::var(crate::INSTANCE_ENV).ok().and_then(|v| v.trim().parse().ok()),
             call_timeout: Duration::from_secs(150),
             connect_timeout: Duration::from_secs(3),
-            tools: crate::tools::EDITOR_TOOLS.to_vec(),
+            tools: crate::tools::EDITOR_TOOLS.iter().map(|t| ("map", *t)).collect(),
+            full: std::env::var(crate::TOOLS_ENV).is_ok_and(|v| v.trim().eq_ignore_ascii_case("full")),
         }
     }
 }
@@ -49,7 +54,11 @@ pub fn run_stdio_with(options: BridgeOptions) -> i32 {
 }
 
 pub fn run<R: BufRead, W: Write>(mut input: R, mut output: W, options: BridgeOptions) -> io::Result<()> {
-    let mut session = Session::new(ServerInfo::hammer_pro());
+    let mut info = ServerInfo::hammer_pro();
+    if !options.full {
+        info.instructions = Some(format!("{}{}", crate::SHORT_INSTRUCTIONS, crate::INSTRUCTIONS));
+    }
+    let mut session = Session::new(info);
     let mut host = BridgeHost::new(options);
     loop {
         let frame = protocol::read_message(&mut input, crate::MAX_MESSAGE_BYTES)?;
@@ -130,12 +139,15 @@ impl Link {
 
 struct BridgeHost {
     options: BridgeOptions,
+    catalog: Vec<(&'static str, ToolSpec)>,
     link: Option<Link>,
 }
 
 impl BridgeHost {
     fn new(options: BridgeOptions) -> Self {
-        Self { options, link: None }
+        let own = crate::tools::BRIDGE_TOOLS.iter().map(|t| ("windows", *t));
+        let catalog = options.tools.iter().copied().chain(own).collect();
+        Self { options, catalog, link: None }
     }
 
     fn choose(&self) -> Result<InstanceRecord, String> {
@@ -256,20 +268,41 @@ impl BridgeHost {
 
 impl ToolHost for BridgeHost {
     fn list_tools(&mut self) -> Vec<Value> {
-        self.options.tools.iter().chain(crate::tools::BRIDGE_TOOLS).map(ToolSpec::definition).collect()
+        if self.options.full {
+            return self.catalog.iter().map(|(_, t)| t.definition()).collect();
+        }
+        compact::definitions(&self.catalog)
     }
 
     fn call_tool(&mut self, name: &str, arguments: Value, version: &'static str) -> Option<ToolResult> {
         match name {
-            "list_instances" => Some(match arguments.as_object().and_then(|o| o.keys().next()) {
+            "find_tools" => Some(compact::find_tools(&self.catalog, &arguments)),
+            "run_read" | "run_edit" => {
+                let catalog = std::mem::take(&mut self.catalog);
+                let result = compact::run(&catalog, name, &arguments, |tool, args| self.call_one(tool, args, version));
+                self.catalog = catalog;
+                Some(result)
+            }
+            _ => {
+                compact::find(&self.catalog, name)?;
+                let result = self.call_one(name, arguments, version);
+                Some(if self.options.full { result } else { compact::shorten(result) })
+            }
+        }
+    }
+}
+
+impl BridgeHost {
+    fn call_one(&mut self, name: &str, arguments: Value, version: &'static str) -> ToolResult {
+        match name {
+            "list_instances" => match arguments.as_object().and_then(|o| o.keys().next()) {
                 Some(extra) => {
                     ToolResult::error(format!("list_instances: this tool takes no arguments (got \"{extra}\")"))
                 }
                 None => self.list_instances(),
-            }),
-            "use_instance" => Some(self.use_instance(&arguments, version)),
-            _ if self.options.tools.iter().any(|t| t.name == name) => Some(self.forward(name, arguments, version)),
-            _ => None,
+            },
+            "use_instance" => self.use_instance(&arguments, version),
+            _ => self.forward(name, arguments, version),
         }
     }
 }
@@ -287,7 +320,8 @@ mod tests {
             pinned: None,
             call_timeout: Duration::from_secs(20),
             connect_timeout: Duration::from_secs(3),
-            tools: crate::tools::EDITOR_TOOLS.to_vec(),
+            tools: crate::tools::EDITOR_TOOLS.iter().map(|t| ("map", *t)).collect(),
+            full: false,
         }
     }
 
@@ -328,7 +362,7 @@ mod tests {
             call(5, "no_such_tool", json!({})),
         ]);
         let mut out = Vec::new();
-        run(input, &mut out, options(&dir)).unwrap();
+        run(input, &mut out, BridgeOptions { full: true, ..options(&dir) }).unwrap();
         let a = answers(&out);
         assert_eq!(a.len(), 6, "{a:?}");
         assert_eq!(a[0]["result"]["protocolVersion"], "2025-06-18");
@@ -383,25 +417,51 @@ mod tests {
             call(5, "use_instance", json!({"pid": std::process::id()})),
             call(6, "undo", json!({})),
             json!({"jsonrpc":"2.0","id":7,"method":"ping"}),
+            json!({"jsonrpc":"2.0","id":8,"method":"tools/list"}),
+            call(
+                9,
+                "run_edit",
+                json!({"calls": [
+                    {"tool": "get_map_info", "fields": ["solids"]},
+                    {"tool": "undo"},
+                    {"tool": "screenshot_view"},
+                ]}),
+            ),
+            call(10, "run_read", json!({"calls": [{"tool": "undo"}]})),
         ]);
         let mut out = Vec::new();
         run(input, &mut out, options(&dir)).unwrap();
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
         ui.join().unwrap();
         let a = answers(&out);
-        assert_eq!(a.len(), 8);
-        let inst = &a[1]["result"]["structuredContent"];
+        assert_eq!(a.len(), 11);
+        assert!(a[0]["result"]["instructions"].as_str().unwrap().contains("find_tools"));
+        let json_of = |i: usize| -> Value {
+            assert!(a[i]["result"].get("structuredContent").is_none(), "an answer is sent once");
+            serde_json::from_str(a[i]["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
+        };
+        let inst = &json_of(1);
         assert_eq!(inst["default"], std::process::id());
         assert_eq!(inst["instances"][0]["map"], "gm_bridge.vmf");
         assert!(inst["instances"][0].get("port").is_none());
         assert!(!serde_json::to_string(&a[1]).unwrap().contains("token"), "the token never reaches the client");
-        assert_eq!(a[2]["result"]["structuredContent"]["solids"], 3);
+        assert_eq!(json_of(2)["solids"], 3);
         assert_eq!(a[3]["result"]["content"][0]["text"], "undone 1");
-        assert_eq!(a[4]["result"]["content"][0]["type"], "image");
-        assert_eq!(a[4]["result"]["content"][0]["data"], crate::b64::encode(&[0x89, b'P', b'N', b'G']));
-        assert_eq!(a[5]["result"]["structuredContent"]["pid"], std::process::id());
+        assert_eq!(a[4]["result"]["content"][1]["type"], "image");
+        assert_eq!(a[4]["result"]["content"][1]["data"], crate::b64::encode(&[0x89, b'P', b'N', b'G']));
+        assert_eq!(json_of(5)["pid"], std::process::id());
         assert_eq!(a[6]["result"]["content"][0]["text"], "undone 2");
         assert_eq!(a[7]["result"], json!({}));
+        let names: Vec<&str> =
+            a[8]["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+        assert!(
+            ["find_tools", "run_read", "run_edit", "create_brush", "use_instance"].iter().all(|n| names.contains(n))
+        );
+        assert!(!names.contains(&"redo"), "the other tools are found, not listed");
+        let group = a[9]["result"]["content"].as_array().unwrap();
+        assert_eq!(group[0]["text"], "1 get_map_info: {\"solids\":3}\n2 undo: undone 3\n3 screenshot_view: 3d view");
+        assert_eq!(group[1]["type"], "image");
+        assert_eq!(a[10]["result"]["isError"], true, "a group that reads cannot edit");
         let input = lines(&[init(), call(1, "get_map_info", json!({}))]);
         let mut out = Vec::new();
         run(input, &mut out, options(&dir)).unwrap();

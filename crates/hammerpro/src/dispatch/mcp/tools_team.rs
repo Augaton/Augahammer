@@ -25,7 +25,7 @@ domain! { "team";
         another participant added or changed (script_notices). The live edit option is the setting \
         workflow.team_live_edits (set_setting).",
         {}, [];
-    team_mapping_host: Editor, "Host a Team Mapping session",
+    team_mapping_host: Outside, "Host a Team Mapping session",
         "Share the map of the active tab in a new Team Mapping session (Team Mapping > Host selected map). The \
         relay mode keeps IP addresses private; direct mode listens on a UDP port and guests need the host IP. \
         Answers at once: read get_team_mapping_status until connected is true, then give the invitation, the \
@@ -36,10 +36,11 @@ domain! { "team";
             "nickname": string("Host nickname: 1 to 12 ASCII letters, digits, _ or -."),
             "password": string("Session password, 8 to 256 characters."),
             "direct": boolean("Direct connection instead of the relay (default false)."),
-            "port": integer("UDP listen port in direct mode (default 41840).", 1024, 65535)
+            "port": integer("UDP listen port in direct mode (default 41840).", 1024, 65535),
+            "confirm": boolean("The user asked to share the map.")
         },
-        ["session", "nickname", "password"];
-    team_mapping_join: Editor, "Join a Team Mapping session",
+        ["session", "nickname", "password", "confirm"];
+    team_mapping_join: Outside, "Join a Team Mapping session",
         "Join a Team Mapping session in a new local tab (Team Mapping > Join). Needs the invitation code, the \
         exact session name and the password given by the host, and for a direct session the host IP:port. \
         Answers at once: read get_team_mapping_status, the map transfer progress is reported until connected \
@@ -49,14 +50,18 @@ domain! { "team";
             "session": string("Exact session name."),
             "nickname": string("Your nickname: 1 to 12 ASCII letters, digits, _ or -."),
             "password": string("Session password."),
-            "address": string("Host IP:port for a direct session; leave out for a relay session.")
+            "address": string("Host IP:port for a direct session; leave out for a relay session."),
+            "confirm": boolean("The user asked to join.")
         },
-        ["invitation", "session", "nickname", "password"];
+        ["invitation", "session", "nickname", "password", "confirm"];
     team_mapping_save_recovery: Editor, "Save the Team Mapping recovery copy",
         "Write the local recovery copy (Team Mapping > Recover local copy) to a VMF file: the shared map with your \
         versions of the objects that lost a conflict or that the host refused (recovery_objects in \
         get_team_mapping_status). Written in the background; the count drops to 0 when it is saved.",
-        { "path": string("Absolute path of the .vmf file to write.") },
+        {
+            "path": string("Absolute path of the .vmf file to write."),
+            "overwrite": boolean("Replace an existing file (default false).")
+        },
         ["path"];
     team_mapping_chat: Editor, "Send a Team Mapping chat message",
         "Send a short message to every participant of the session (Team Mapping > Chat). It appears in their chat \
@@ -245,6 +250,7 @@ fn team_mapping_host(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     if !state.runtime.collaboration.stats.session.is_empty() {
         return Err("a Team Mapping session is already active: call team_mapping_leave first".to_owned());
     }
+    a.confirmed("shares the map over the network")?;
     let request = CollaborationRequest::Host {
         session: a.str("session", 48)?.to_owned(),
         nickname: a.str("nickname", 12)?.to_owned(),
@@ -260,6 +266,7 @@ fn team_mapping_join(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     if !state.runtime.collaboration.stats.session.is_empty() {
         return Err("a Team Mapping session is already active: call team_mapping_leave first".to_owned());
     }
+    a.confirmed("connects to another computer")?;
     let request = CollaborationRequest::Join {
         invitation: a.str("invitation", 2048)?.to_owned(),
         session: a.str("session", 48)?.to_owned(),
@@ -272,9 +279,12 @@ fn team_mapping_join(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
 }
 
 fn team_mapping_save_recovery(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
-    let path = std::path::PathBuf::from(a.str("path", 1024)?);
+    let path = local_path(a.str("path", 1024)?)?;
     if !path.is_absolute() || !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("vmf")) {
         return Err("path must be an absolute path to a .vmf file".to_owned());
+    }
+    if path.exists() && !a.opt_bool("overwrite")?.unwrap_or(false) {
+        return Err(format!("{} exists already (overwrite: true replaces it)", path.display()));
     }
     if state.runtime.collaboration.stats.conflicts == 0 {
         return Err("there is no local copy to recover (recovery_objects is 0)".to_owned());
@@ -303,7 +313,11 @@ mod tests {
         let v = ok(&mut s, "get_team_mapping_status", json!({}));
         assert_eq!(v["active"], false);
         assert_eq!(v["live_edits"], true);
-        ok(&mut s, "team_mapping_host", json!({ "session": "QA", "nickname": "Host", "password": "long-password" }));
+        let mut host = json!({ "session": "QA", "nickname": "Host", "password": "long-password" });
+        assert!(err(&mut s, "team_mapping_host", host.clone()).contains("confirm"));
+        assert!(s.runtime.collaboration.requests.is_empty());
+        host["confirm"] = json!(true);
+        ok(&mut s, "team_mapping_host", host);
         assert!(matches!(
             &s.runtime.collaboration.requests[0],
             CollaborationRequest::Host { direct: false, port: 41840, .. }

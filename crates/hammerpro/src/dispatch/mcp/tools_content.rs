@@ -99,7 +99,7 @@ domain! { "content and release";
     inspect_archive: Editor, "Inspect an archive",
         "Open a GMA, VPK or BSP of the map folder in the pack inspector window (files, sizes, contents).",
         { "file": string("Archive in the map folder (relative).") }, ["file"];
-    publish_workshop: Editor, "Publish on the Workshop",
+    publish_workshop: Outside, "Publish on the Workshop",
         "Open the Publish tab of the release window, where the user reviews and confirms the upload. Only when the \
         user asked for it: set confirm to true. Refused in sandboxed (automated) runs.",
         { "confirm": boolean("The user asked to publish.") }, ["confirm"];

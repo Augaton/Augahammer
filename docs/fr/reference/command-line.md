@@ -104,6 +104,7 @@ Codes de sortie : `0` fin normale, `2` le fichier script est illisible ou une li
 | `WGPU_BACKEND` | Force l'API graphique, par exemple `dx12`, `vulkan` ou `gl`. Pratique quand celle par défaut pose problème avec votre carte graphique. |
 | `WGPU_DX12_COMPILER` | Compilateur de shaders DirectX 12 : `dxc` (demande `dxcompiler.dll`) ou `fxc`. Remplace le réglage `render.dx12_compiler` (FXC par défaut ; DXC seulement s'il est activé). |
 | `HAMMERPRO_INSTANCE` | Pour `--mcp` : l'identifiant de processus de la fenêtre Hammer Pro que le pont doit utiliser. |
+| `HAMMERPRO_MCP_TOOLS` | Pour `--mcp` : `full` présente tous les outils au lieu des outils courants. Voir [Serveur MCP](mcp-server.md#liste-doutils-courte-et-appels-groupés). |
 | `HP_UPDATE_API_URL` | Remplace l'adresse GitHub des versions pour la recherche de mise à jour (tests). Voir [Mises à jour](../features/updates.md). |
 | `HP_UPDATE_CURRENT_VERSION` | Fait comme si une autre version était installée (tests de la mise à jour). |
 | `HAMMERPRO_MCP_DIR` | Déplace les fiches d'instance MCP (tests et vérifications automatisées). |

@@ -169,7 +169,7 @@ impl ToolResult {
     }
 
     pub fn json(value: Value) -> Self {
-        let text = serde_json::to_string_pretty(&value).unwrap_or_default();
+        let text = serde_json::to_string(&value).unwrap_or_default();
         let structured = value.is_object().then_some(value);
         Self { content: vec![Content::Text(text)], structured, is_error: false }
     }
@@ -472,7 +472,7 @@ mod tests {
         );
         assert_eq!(r["result"]["isError"], false);
         assert_eq!(r["result"]["structuredContent"]["a"], 1);
-        assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("\"a\": 1"));
+        assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("\"a\":1"));
         let r = ask(&mut s, r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"fail"}}"#);
         assert_eq!(r["result"]["isError"], true);
         assert_eq!(r["result"]["content"][0]["text"], "it failed");

@@ -189,6 +189,10 @@ pub(crate) fn all_specs() -> impl Iterator<Item = &'static hp_mcp::tools::ToolSp
     hp_mcp::tools::EDITOR_TOOLS.iter().chain(DOMAINS.iter().flat_map(|d| d.specs.iter()))
 }
 
+pub(crate) fn is_read(name: &str) -> bool {
+    all_specs().any(|t| t.name == name && t.kind == hp_mcp::tools::ToolKind::Read)
+}
+
 pub(crate) fn all_definitions() -> Vec<Value> {
     all_specs().map(hp_mcp::tools::ToolSpec::definition).collect()
 }
@@ -315,6 +319,14 @@ impl Args<'_> {
             Some(Value::Bool(b)) => Ok(Some(*b)),
             Some(_) => Err(format!("{key} must be true or false")),
         }
+    }
+
+    /// Refuses the call unless `confirm: true` was given. `what` tells what it would do.
+    pub(super) fn confirmed(&self, what: &str) -> R<()> {
+        if self.opt_bool("confirm")? == Some(true) {
+            return Ok(());
+        }
+        Err(format!("this {what}: only when the user asked for it (confirm: true)"))
     }
 
     pub(super) fn opt_str(&self, key: &str, max: usize) -> R<Option<&str>> {

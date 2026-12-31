@@ -207,6 +207,7 @@ fn every_tool_through_the_protocol() {
             call_timeout: Duration::from_secs(60),
             connect_timeout: Duration::from_secs(5),
             tools: super::tool_specs(),
+            full: true,
         };
         let mut out = Vec::new();
         hp_mcp::bridge::run(std::io::Cursor::new(input), &mut out, options).unwrap();

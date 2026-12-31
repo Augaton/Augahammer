@@ -402,7 +402,7 @@ domain! { "compile and play";
         -StaticPropPolys for mesh), and the sun (direction it shines along, color, _ambient sky color, \
         SunSpreadAngle, its light_environment) and indirect (the background bake that gives the Lit mode its sky light and bounced light: the setting render.lit_indirect, state off, no_lights, waiting, baking, ready, stale or failed, the probe cells, their spacing, the GPU bytes and the bake time).",
         { "costs": boolean("Measure the cost of every light (faces and luxels it reaches) in the lighting process.") }, [];
-    launch_game: Editor, "Start the game",
+    launch_game: Outside, "Start the game",
         "Start Garry's Mod on the compiled map, or reload it in the running game (reload: true). Only when the user \
         asked for it: set confirm to true. Refused in sandboxed (automated) runs.",
         { "confirm": boolean("The user asked to start the game."), "reload": boolean("Reload the map in the running game.") }, ["confirm"];

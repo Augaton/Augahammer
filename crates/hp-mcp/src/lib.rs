@@ -38,6 +38,7 @@ macro_rules! eprint {
 
 pub mod b64;
 pub mod bridge;
+pub mod compact;
 pub mod install;
 pub mod protocol;
 pub mod registry;
@@ -52,11 +53,18 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const BRIDGE_ARG: &str = "--mcp";
 pub const INSTANCE_ENV: &str = "HAMMERPRO_INSTANCE";
 pub const DIR_ENV: &str = "HAMMERPRO_MCP_DIR";
+/// Set to `full` to list every tool with its schema, for a client without `find_tools` in mind.
+pub const TOOLS_ENV: &str = "HAMMERPRO_MCP_TOOLS";
 pub const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
 
 pub const NO_INSTANCE_TEXT: &str = "No Hammer Pro window has its MCP server switched on. Open Hammer Pro, tick MCP > \
      MCP server in the menu bar to switch it on (it is off by default), then try again. Call list_instances to see \
      the windows with MCP on.";
+
+/// Put before `INSTRUCTIONS` when the bridge lists only the common tools.
+pub const SHORT_INSTRUCTIONS: &str = "Only the common tools are listed. find_tools finds the others and gives their \
+     arguments; run_read and run_edit call any of them, several in one go: put in one group every call that does not \
+     need your judgement in between, and use fields to keep only what you need. ";
 
 pub const INSTRUCTIONS: &str = "Hammer Pro is a Source engine (Garry's Mod) map editor. These tools edit the map \
      open in a Hammer Pro window: coordinates are Source units (Z up), materials are names like \
