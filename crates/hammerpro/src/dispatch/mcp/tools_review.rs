@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use glam::{DVec3, Vec3A};
 use hp_app::AppState;
 use hp_app::foliage::is_tool_material;
+use hp_app::runtime::helpers::class_keys::lasting_prop_class;
 use hp_editor::optimize::lights::{lamp_model, light_material_by_name, only_glows};
 use hp_editor::{FaceRef, ObjRef, Owner, Severity};
 use hp_geom::Aabb;
@@ -633,6 +634,38 @@ fn sky(state: &mut AppState, out: &mut Rows) {
     }
 }
 
+/// Static props whose model the compiler takes only for another class: the map loses them without a word in the editor.
+fn deleted_props(state: &AppState, region: Option<Aabb>, out: &mut Rows) {
+    let allowed = |(flag, choice): (&String, &hp_app::settings::FlagChoiceSetting)| {
+        choice.on && flag.eq_ignore_ascii_case("-allowdynamicpropsasstatic")
+    };
+    if !state.settings.compile.bsp_flag_choices.iter().any(allowed) {
+        out.fix.extend(deleted_rows(state, region, |model| lasting_prop_class(state.assets.fs(), model)));
+    }
+}
+
+fn deleted_rows(state: &AppState, region: Option<Aabb>, class_of: impl Fn(&str) -> Option<&'static str>) -> Vec<Row> {
+    let mut models: HashMap<String, Option<&'static str>> = HashMap::new();
+    let mut lost: BTreeMap<&'static str, Vec<(u32, DVec3)>> = BTreeMap::new();
+    for (id, n) in state.doc.scene().entities() {
+        let e = &n.entity;
+        let Some(model) = e.get("model").filter(|_| e.classname.eq_ignore_ascii_case("prop_static")) else { continue };
+        let class = *models.entry(model.trim().to_ascii_lowercase()).or_insert_with_key(|m| class_of(m));
+        let at = e.origin().unwrap_or_default();
+        if let Some(class) = class.filter(|c| *c != "prop_static" && region.is_none_or(|r| r.contains_point(at))) {
+            lost.entry(class).or_default().push((*id, at));
+        }
+    }
+    let rows = lost.into_iter().map(|(class, props)| {
+        let what =
+            format!("{} prop_static are deleted when the map is compiled: their models need {class}", props.len());
+        row("deleted_props", 90.0, what, &format!("set_entity_class with {class}"))
+            .at(props.iter().map(|(_, at)| *at))
+            .objects(props.iter().map(|(id, _)| ObjRef::Entity(*id)))
+    });
+    rows.collect()
+}
+
 /// What a finished map has and this one lacks.
 fn missing(state: &AppState, outdoor: bool, far: f64, out: &mut Rows) {
     let scene = state.doc.scene();
@@ -652,7 +685,7 @@ fn missing(state: &AppState, outdoor: bool, far: f64, out: &mut Rows) {
         "silent",
         28.0,
         "the map is silent",
-        "one env_soundscape per kind of place (mapping_guide sound)",
+        "add_ambience, one call per kind of place (mapping_guide sound)",
     );
     lack(
         &["env_cubemap"],
@@ -739,6 +772,7 @@ fn review_map(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     let light = lighting(state, &places, outdoor, region, &mut out);
     lamps(state, region, &wanted, &mut out);
     copies(state, region, &mut out);
+    deleted_props(state, region, &mut out);
     if region.is_none() {
         missing(state, outdoor, seen.far, &mut out);
         if outdoor {
@@ -830,6 +864,29 @@ mod tests {
         assert!(
             err(&mut s, "review_map", json!({ "region": { "min": [9, 0, 0], "max": [0, 9, 9] } })).contains("lowest")
         );
+    }
+
+    #[test]
+    fn props_that_the_compiler_deletes_are_told() {
+        let mut s = hp_app::testing::test_state();
+        let mut prop = |class: &str, model: &str, x: f64| {
+            let kv = [("model".to_owned(), model.to_owned())];
+            s.doc.create_point_entity(class, DVec3::new(x, 0.0, 9000.0), &kv).unwrap()
+        };
+        let drums = [prop("prop_static", "models/Drum.mdl", 1.0), prop("prop_static", "models/drum.mdl", 2.0)];
+        prop("prop_physics", "models/drum.mdl", 3.0);
+        prop("prop_static", "models/desk.mdl", 4.0);
+        prop("prop_static", "models/gone.mdl", 5.0);
+        let fan = prop("prop_static", "models/fan.mdl", 6.0);
+        let rows = super::deleted_rows(&s, None, |m| match m {
+            "models/drum.mdl" => Some("prop_physics"),
+            "models/fan.mdl" => Some("prop_dynamic"),
+            "models/desk.mdl" => Some("prop_static"),
+            _ => None,
+        });
+        assert_eq!(rows.len(), 2);
+        assert_eq!((&rows[0].entities[..], &rows[0].todo[..]), (&[fan][..], "set_entity_class with prop_dynamic"));
+        assert!(rows[1].entities == drums && rows[1].what.starts_with("2 prop_static"), "{}", rows[1].what);
     }
 
     #[test]

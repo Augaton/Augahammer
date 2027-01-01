@@ -381,12 +381,17 @@ domain! { "editing";
     create_stairs: Edit, "Create stairs",
         "Create a flight of stairs filling a box, grouped: a shortcut of create_primitive with shape stairs (same \
         geometry, so step_height, open steps and the other stair options are in create_primitive) that takes the steps \
-        and the direction it rises toward.",
+        and the direction it rises toward, and adds a railing on the sides that have no wall: posts on the steps, \
+        two rails along the slope, in a func_detail. Steps of 8 by 12 are comfortable; 18 is the highest a player \
+        climbs.",
         {
             "min": vec3("Box minimum."), "max": vec3("Box maximum."),
             "steps": integer("Number of steps.", 2, 256),
             "direction": choice("Direction the stairs rise toward.", &["+x", "-x", "+y", "-y"]),
             "material": string("Material (default: the current material)."),
+            "railing": choice("Side of the railing for who climbs (default none).", &["none", "left", "right", "both"]),
+            "railing_height": number("Height of the hand rail above the steps (default 40).", 24.0, 96.0),
+            "railing_material": string("Material of the railing (default: the one of the steps)."),
         }, ["min", "max", "steps", "direction"];
     make_hint_brushes: Edit, "Make hint brushes",
         "Turn the solids of faces into hint brushes: the faces get tools/toolshint, every other face tools/toolsskip.",
@@ -1394,7 +1399,7 @@ fn create_primitive(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     })))
 }
 
-fn make_shape(state: &mut AppState, a: &Args<'_>, label: &str, group: bool) -> R<Made> {
+fn shape_params(state: &AppState, a: &Args<'_>) -> R<hp_geom::PrimitiveParams> {
     let kind = match a
         .opt_enum(
             "shape",
@@ -1446,14 +1451,10 @@ fn make_shape(state: &mut AppState, a: &Args<'_>, label: &str, group: bool) -> R
     if rise == 0.0 && torus_arc.is_some_and(|t| t > 360.0) {
         return Err("a torus arc over 360 degrees needs torus_rise (a spiral)".to_owned());
     }
-    let class = a.opt_str("entity_class", MAX_NAME)?.map(|c| c.trim().to_owned());
-    if let Some(c) = &class {
-        check_class(c)?;
-    }
-    let params = hp_geom::PrimitiveParams {
+    Ok(hp_geom::PrimitiveParams {
         kind,
         bounds,
-        material: material.clone(),
+        material,
         sides: a.opt_u64("sides", 3, max_sides)?.map_or(8, |n| n as u32),
         arch_wall_width: a.opt_f64("arch_wall_width", 1.0, 65536.0)?.unwrap_or(d.arch_wall_width),
         arch_arc_degrees: a.opt_f64("arch_arc", 1.0, 360.0)?.unwrap_or(d.arch_arc_degrees),
@@ -1497,7 +1498,15 @@ fn make_shape(state: &mut AppState, a: &Args<'_>, label: &str, group: bool) -> R
             if s.is_finite() && s.abs() > 1e-6 { s } else { d.tex_scale }
         }),
         ..d
-    };
+    })
+}
+
+fn make_shape(state: &mut AppState, a: &Args<'_>, label: &str, group: bool) -> R<Made> {
+    let params = shape_params(state, a)?;
+    let class = a.opt_str("entity_class", MAX_NAME)?.map(|c| c.trim().to_owned());
+    if let Some(c) = &class {
+        check_class(c)?;
+    }
     let (ids, entity) = edit(state, label, |doc| {
         let (ids, entity) = match &class {
             Some(class) => {
@@ -1522,8 +1531,8 @@ fn make_shape(state: &mut AppState, a: &Args<'_>, label: &str, group: bool) -> R
         doc.select(&objs, SelectOp::Replace);
         Ok((ids, entity))
     })?;
-    state.runtime.brush.last_created = Some(bounds);
-    Ok(Made { ids, entity, bounds, material })
+    state.runtime.brush.last_created = Some(params.bounds);
+    Ok(Made { ids, entity, bounds: params.bounds, material: params.material })
 }
 
 fn create_polygon_brush(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
@@ -1674,8 +1683,73 @@ fn create_stairs(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
             map.insert(key.to_owned(), v.clone());
         }
     }
-    let made = make_shape(state, &Args { map: &map }, "create_stairs", true)?;
-    Ok(ToolResult::json(json!({ "solid_ids": made.ids, "step_depth": run, "step_height": rise })))
+    let params = shape_params(state, &Args { map: &map })?;
+    let side = a.opt_enum("railing", &["none", "left", "right", "both"])?.unwrap_or_else(|| "none".to_owned());
+    let height = a.opt_f64("railing_height", 24.0, 96.0)?.unwrap_or(40.0);
+    let metal = match a.get("railing_material") {
+        Some(_) => opt_material(state, a, "railing_material")?,
+        None => params.material.clone(),
+    };
+    let mut notes = Vec::new();
+    let mut rails: Vec<Vec<hp_vmf::Side>> = Vec::new();
+    if side != "none" {
+        // Seen from the foot of the stairs, which rise toward +x.
+        let width = size[1 - axis];
+        if width < 32.0 {
+            return Err("stairs narrower than 32 units have no room for a railing".to_owned());
+        }
+        const BAR: f64 = 2.0;
+        let look = hp_geom::parts::Railing {
+            // The line below goes through the inner corners of the steps: every post goes down into its step, and the
+            // hand rail is at its height above the middle of the steps.
+            height: height + rise / 2.0,
+            spacing: 64.0,
+            bar: BAR,
+            rails: 2,
+            toe: 0.0,
+            material: metal.clone(),
+            toe_material: metal,
+        };
+        let on = |x: f64, y: f64| DVec3::new(x, y, x * rise / run);
+        let mut parts = Vec::new();
+        for (name, y) in [("left", width / 2.0 - BAR), ("right", BAR - width / 2.0)] {
+            if side == name || side == "both" {
+                let path = [on(run / 2.0, y), on(size[axis] - run / 2.0, y)];
+                parts.extend(hp_geom::parts::railing(&path, &look).map_err(|e| e.to_string())?);
+            }
+        }
+        let (yaw, foot) = match dir.as_str() {
+            "+x" => (0.0, DVec3::new(b.min.x, b.center().y, b.min.z)),
+            "-x" => (180.0, DVec3::new(b.max.x, b.center().y, b.min.z)),
+            "+y" => (90.0, DVec3::new(b.center().x, b.min.y, b.min.z)),
+            _ => (-90.0, DVec3::new(b.center().x, b.max.y, b.min.z)),
+        };
+        let (sizes, warnings) = super::tools_make::known(state, &parts.iter().collect::<Vec<_>>());
+        notes = warnings;
+        let pixels = |m: &str| sizes.get(m).copied();
+        let mut next = state.doc.peek_next_side_id();
+        rails = super::tools_make::brushes(state, &parts, (foot, yaw), 0.25, &pixels, &mut next)?.0;
+    }
+    let (ids, railing) = edit(state, "create_stairs", |doc| {
+        let railing = match rails.is_empty() {
+            true => None,
+            false => Some(doc.create_brush_entity("func_detail", &[], rails)?),
+        };
+        let ids = doc.create_primitive(&params, Owner::World)?;
+        let all: Vec<ObjRef> = ids.iter().map(|id| ObjRef::Solid(*id)).chain(railing.map(ObjRef::Entity)).collect();
+        doc.group(&all)?;
+        doc.select(&all, SelectOp::Replace);
+        Ok((ids, railing))
+    })?;
+    state.runtime.brush.last_created = Some(params.bounds);
+    let mut out = json!({ "solid_ids": ids, "step_depth": run, "step_height": rise });
+    if let Some(id) = railing {
+        out["railing_id"] = json!(id);
+    }
+    if !notes.is_empty() {
+        out["notes"] = json!(notes);
+    }
+    Ok(ToolResult::json(out))
 }
 
 fn make_hint_brushes(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
@@ -2619,6 +2693,7 @@ mod tests {
         );
         assert_eq!(r["solid_ids"].as_array().unwrap().len(), 8);
         assert_eq!(r["step_height"], 8.0);
+        assert!(r.get("railing_id").is_none());
         err(&mut s, "create_stairs", json!({ "min": [0, 0, 0], "max": [4, 64, 64], "steps": 8, "direction": "+x" }));
         let top_x = |s: &hp_app::AppState, ids: &serde_json::Value| {
             let id = ids.as_array().unwrap().iter().filter_map(serde_json::Value::as_u64).max_by_key(|i| {
@@ -2936,5 +3011,49 @@ mod tests {
         let r = ok(&mut s, "make_hint_brushes", json!({ "faces": [{ "solid": 3, "side": 0 }] }));
         assert_eq!(r["solids"], 1);
         err(&mut s, "replace_materials", json!({ "find": "a", "replace": "b", "solid_ids": [2] }));
+    }
+
+    #[test]
+    fn stairs_take_a_railing_on_their_open_sides() {
+        let mut s = hp_app::testing::test_state();
+        use glam::DVec3;
+        let (min, max) = (DVec3::new(4000.0, 0.0, 0.0), DVec3::new(4128.0, 128.0, 80.0));
+        for (dir, yaw) in [("+x", 0.0_f64), ("-x", 180.0), ("+y", 90.0), ("-y", -90.0)] {
+            let ahead = DVec3::new(yaw.to_radians().cos(), yaw.to_radians().sin(), 0.0).round();
+            let left = DVec3::Z.cross(ahead);
+            for (side, sides) in [("left", vec![1.0]), ("right", vec![-1.0]), ("both", vec![1.0, -1.0])] {
+                let before = s.doc.history_len().0;
+                let ask = json!({
+                    "min": min.to_array(), "max": max.to_array(), "steps": 10, "direction": dir, "railing": side,
+                    "railing_height": 36, "railing_material": "custom/rail", "material": "custom/step",
+                });
+                let r = ok(&mut s, "create_stairs", ask);
+                assert_eq!(s.doc.history_len().0, before + 1, "one step to undo");
+                let scene = s.doc.scene();
+                let id = r["railing_id"].as_u64().unwrap() as u32;
+                assert_eq!(scene.entity(id).unwrap().entity.classname, "func_detail");
+                let bounds: Vec<hp_geom::Aabb> =
+                    scene.entity_solid_ids(id).iter().map(|i| scene.solid(*i).unwrap().bounds).collect();
+                // Two rails and four posts on each side.
+                assert_eq!(bounds.len(), 6 * sides.len(), "{dir} {side}");
+                for b in &bounds {
+                    let across = (b.center() - (min + max) / 2.0).dot(left);
+                    assert!(sides.iter().any(|k| (across - k * 62.0).abs() < 0.01), "{dir} {side}: {across}");
+                    assert!(b.min.x >= min.x && b.max.x <= max.x && b.min.y >= min.y && b.max.y <= max.y, "{b:?}");
+                }
+                // Every post goes down into the step under it, and no deeper than the step below.
+                let posts = bounds.iter().filter(|b| b.size().x < 2.01 && b.size().y < 2.01);
+                for b in posts {
+                    let run = (b.center() - min).dot(ahead).rem_euclid(128.0);
+                    let step = (run / 12.8).floor() * 8.0 + 8.0;
+                    assert!(b.min.z <= step && b.min.z >= step - 8.01, "{dir}: post from {} on {step}", b.min.z);
+                }
+                let top = bounds.iter().map(|b| b.max.z).fold(0.0, f64::max);
+                assert!((top - (80.0 + 36.0)).abs() < 1.5, "{dir}: {top}");
+            }
+        }
+        let narrow =
+            json!({ "min": [0, 0, 0], "max": [128, 24, 64], "steps": 8, "direction": "+x", "railing": "left" });
+        assert!(err(&mut s, "create_stairs", narrow).contains("no room"));
     }
 }

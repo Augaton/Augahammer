@@ -12,7 +12,7 @@ They are in **Tools > Placement and props** (first group), in the right click me
 | --- | --- | --- |
 | **Place on top of target** | `Alt+T` | Select the objects to move, then the target last (`Ctrl+click`). The objects keep their layout, are centered over the target and dropped onto it. |
 | **Place against wall** | `Alt+L` | Slides each selected object until it touches the nearest surface in the direction of the view (see below), flush, without turning it. |
-| **Place against wall, facing away** | `Alt+Shift+L` | The same, but first turns each prop so its front (the model's +X axis) faces away from the wall, like a shelf or a vending machine. |
+| **Place against wall, facing away** | `Alt+Shift+L` | The same, but first turns each prop so its front (found from its backrest, its screen or its details, else the model's +X axis) faces away from the wall, like a shelf or a vending machine. |
 | **Place next to target** | `Alt+X` | Puts the objects beside the target (selected last) on the side they come from, touching it without overlapping, then drops them onto the floor. |
 | **Settle floating objects** | `Alt+Shift+N` | Drops the selected objects that float and lifts the ones that sink into the floor (16 units at most). With nothing selected it settles every floating or sunk prop of the map, except the props of the 3D skybox and the hanging props (see below). Stacks settle together: a crate on a floating crate follows it down. |
 | **Fit to ground (supports)** | `Alt+G` | For tables, chairs, vehicles: drops each object and tilts it (up to 30 degrees) so that its lowest points (legs, wheels) all touch the uneven ground. |

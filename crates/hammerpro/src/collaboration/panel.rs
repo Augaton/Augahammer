@@ -155,34 +155,22 @@ impl Controller {
                 "Другие карты остаются локальными. Переключение вкладок не отключает сеанс.",
             ));
             self.policy_ui(ui, state);
-            if ui
-                .add_enabled(
-                    valid,
-                    egui::Button::new(tr(
-                        "Host selected map",
-                        "Héberger la map sélectionnée",
-                        "Создать сеанс с выбранной картой",
-                    )),
-                )
-                .clicked()
-            {
+            let host = tr("Host selected map", "Héberger la map sélectionnée", "Создать сеанс с выбранной картой");
+            let pressed = ui.add_enabled(valid, egui::Button::new(host)).clicked();
+            if hp_app::guard::pass(ui.ctx(), pressed, host) {
                 self.pending_host = Some(self.selected_tab);
             }
         } else {
             ui.separator();
             ui.label(tr("Invitation code", "Code d'invitation", "Код приглашения"));
             ui.add(egui::TextEdit::singleline(&mut *self.invitation_input).password(true).char_limit(2048));
-            if ui
-                .add_enabled(
-                    valid,
-                    egui::Button::new(tr(
-                        "Join in a new local tab",
-                        "Rejoindre dans un nouvel onglet local",
-                        "Присоединиться в новой локальной вкладке",
-                    )),
-                )
-                .clicked()
-            {
+            let join_tab = tr(
+                "Join in a new local tab",
+                "Rejoindre dans un nouvel onglet local",
+                "Присоединиться в новой локальной вкладке",
+            );
+            let pressed = ui.add_enabled(valid, egui::Button::new(join_tab)).clicked();
+            if hp_app::guard::pass(ui.ctx(), pressed, join_tab) {
                 match self.join_session(persistent) {
                     Ok(()) => *join = true,
                     Err(error) => self.message(state, super::access::error_text(&error)),

@@ -6,9 +6,9 @@ Work in stages, and look at each one before the next. A good map is one clear id
 4. Build the shell in one call with `build_layout` (dry_run first): rooms, doors, windows, trims, frames, and outside when the place has an exterior.
 5. Look: `look_around`; `what_is_at` names the object at a point of a view. Correct proportions now, it is cheap now and expensive later.
 6. Break the boxes: columns, beams, steps, niches, pipes, borders. Topic: detail.
-7. Furnish by groups that tell a story, with `browse_assets` for the models, `place_object` to set them exactly, `build_object` for what no model gives and `create_sign` for names and directions. `build_mechanism` makes doors, lifts and trains that work. Topic: mechanisms.
+7. Furnish by groups that tell a story, with `browse_assets` for the models, `place_object` to set them exactly and turn them with look_yaw (the way their front looks), `build_object` for what no model gives and `create_sign` for names and directions. `build_mechanism` makes doors, lifts and trains that work. Topic: mechanisms.
 8. Light last but with care: `hang_lamps` room by room, then a few accents, then contrast. `bake_lighting`, `set_render_mode` baked, `look_around`. Topic: lighting.
-9. Outside, sounds, reflections. Topics: outdoor, sound.
+9. Outside, sounds (`add_ambience` room by room), reflections. Topics: outdoor, sound.
 10. `review_map` and `find_floating_objects`, repair what fix says, improve what serves the idea, look again. What you judge right as it is goes in ignore or ignore_ids. Repeat until your eyes find nothing.
 11. `optimize_map`, `check_leaks`, then `save_map`. Topic: optimization.
 

@@ -9,7 +9,7 @@ use hp_editor::optimize::SolidIndex;
 use hp_editor::{ObjRef, SolidNode};
 use hp_geom::Aabb;
 use hp_mcp::protocol::ToolResult;
-use hp_shape::{Image, contact_sheet};
+use hp_shape::{Image, contact_sheet, mark_yaw};
 use serde_json::{Value, json};
 
 use super::automation::UiOp;
@@ -53,7 +53,8 @@ domain! { "seeing";
         }, ["points"];
     browse_assets: Read, "Look at materials or models",
         "One picture with many numbered materials or models, to see them before choosing instead of guessing from the \
-        name: pictures of the textures, or 3D pictures of the models with their size in the answer. query keeps the \
+        name: pictures of the textures, or 3D pictures of the models with their size and the side of their front in the \
+        answer. query keeps the \
         names that hold every word (or a pattern with * and ?), names shows exactly these.",
         {
             "kind": choice("What to show.", &["materials", "models"]),
@@ -348,7 +349,7 @@ fn browse_assets(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         if cells.is_empty() {
             return ToolResult::error("browse_assets: these materials have no texture in the game content");
         }
-        sheet_result(&cells, &rows, "texture", total)
+        sheet_result(&cells, &rows, &["texture"], None, total)
     }))
 }
 
@@ -387,7 +388,18 @@ fn square(img: Image, side: u32) -> Image {
     Image { width: w, height: h, rgba }
 }
 
-fn sheet_result(cells: &[(Image, String)], rows: &[Value], last: &str, total: usize) -> ToolResult {
+/// What the pictures of models say about their front.
+const ARROW: &str = "yaw of the model's own front at angles 0 0 0, when its mesh tells it. Else see the picture: what \
+    looks at its lower right (the arrow) is 0, lower left -90, upper left 180, upper right 90. place_object turns the \
+    front with look_yaw or facing, and takes your own value in front";
+
+fn sheet_result(
+    cells: &[(Image, String)],
+    rows: &[Value],
+    last: &[&str],
+    note: Option<&str>,
+    total: usize,
+) -> ToolResult {
     let columns = match cells.len() {
         0..=4 => cells.len() as u32,
         5..=12 => 4,
@@ -397,10 +409,14 @@ fn sheet_result(cells: &[(Image, String)], rows: &[Value], last: &str, total: us
     let sheet = contact_sheet(cells, columns);
     debug_assert!(sheet.height >= LABEL);
     match encode_png(sheet.width, sheet.height, sheet.rgba) {
-        Ok(png) => ToolResult::png(
-            &png,
-            json!({ "shown": { "cols": ["n", "name", last], "rows": rows }, "total": total }).to_string(),
-        ),
+        Ok(png) => {
+            let cols: Vec<&str> = ["n", "name"].iter().chain(last).copied().collect();
+            let mut text = json!({ "shown": { "cols": cols, "rows": rows }, "total": total });
+            if let Some(note) = note {
+                text["front"] = json!(note);
+            }
+            ToolResult::png(&png, text.to_string())
+        }
         Err(e) => ToolResult::error(format!("browse_assets: {e}")),
     }
 }
@@ -432,17 +448,18 @@ pub(super) fn models_sheet(state: &mut AppState, names: &[String], total: usize)
     let mut cells = Vec::new();
     for (i, name) in names.iter().enumerate() {
         let shape = super::place_world::model_shape(state.assets.fs(), name, 0).ok();
-        let size = shape.map(|s| s.render.bounds()).filter(|b| !b.is_empty()).map(|b| b.size().round());
-        rows.push(json!([i + 1, name, size.map_or(json!("no model"), v3)]));
+        let size = shape.as_deref().map(|s| s.render.bounds()).filter(|b| !b.is_empty()).map(|b| b.size().round());
+        let front = shape.as_deref().and_then(hp_shape::front).map(|f| f.yaw);
+        rows.push(json!([i + 1, name, size.map_or(json!("no model"), v3), front]));
         let img = match (&state.gfx, state.assets.model_thumbnail_pixels(name)) {
             (Some(gfx), Some(t)) => gfx.renderer.read_texture_rgba8(&t).ok(),
             _ => None,
         };
-        let img = img.map_or_else(|| blank(160), |(width, height, rgba)| Image { width, height, rgba });
+        let img = img.map_or_else(|| blank(160), |(width, height, rgba)| mark_yaw(Image { width, height, rgba }));
         let caption = size.map_or_else(|| tail(name), |s| format!("{} {}X{}X{}", tail(name), s.x, s.y, s.z));
         cells.push((img, caption));
     }
-    sheet_result(&cells, &rows, "size", total)
+    sheet_result(&cells, &rows, &["size", "front"], Some(ARROW), total)
 }
 
 #[cfg(test)]

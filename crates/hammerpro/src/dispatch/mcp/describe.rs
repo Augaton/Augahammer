@@ -323,7 +323,10 @@ pub(super) fn describe(host: &mut dyn UiHost, ctx: &egui::Context, tree: Option<
         .collect();
     let keyboard = host.keyboard(ctx);
     let open_maps = host.open_maps();
-    let prompts = host.prompts();
+    let mut prompts = host.prompts();
+    if hp_app::guard::asked(ctx).is_some() {
+        prompts.push("the user is asked whether an app may do something: only they can answer");
+    }
     let rects = host.view_rects();
     let logical = host.logical_rects();
     let state = host.state();

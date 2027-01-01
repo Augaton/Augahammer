@@ -10,6 +10,7 @@ authors.workspace = true
 hp-vmf.workspace = true
 hp-bsp.workspace = true
 hp-kv.workspace = true
+hp-mdl.workspace = true
 hp-vmt.workspace = true
 hp-vtf.workspace = true
 hp-geom.workspace = true
@@ -27,7 +28,6 @@ texpresso.workspace = true
 hp-editor.workspace = true
 hp-fs = { path = "../hp-fs" }
 hp-decompile = { path = "../hp-decompile" }
-hp-mdl.workspace = true
 hp-compile.workspace = true
 hp-fgd.workspace = true
 

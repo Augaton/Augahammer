@@ -11,6 +11,7 @@ pub mod fonts;
 pub mod games;
 pub mod grid;
 pub mod grid_rotate;
+pub mod guard;
 pub mod hover;
 pub mod i18n;
 pub mod model_compiler;

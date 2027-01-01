@@ -58,9 +58,15 @@ pub struct PropChoice {
     pub refused: Option<&'static str>,
 }
 
+/// The class this model is made for, from its file; None while the content is not there.
+pub fn lasting_prop_class(fs: Option<&hp_fs::GameFs>, path: &str) -> Option<&'static str> {
+    Some(hp_mdl::read_header(&fs?.read(path.trim())?).ok()?.prop_class())
+}
+
 pub fn prop_class_for_model(state: &mut AppState, path: &str, default: &str) -> PropChoice {
     let Some(mut chosen) = chosen_prop_type(state) else {
-        return PropChoice { class: default.to_owned(), refused: None };
+        let class = if default == "prop_static" { lasting_prop_class(state.assets.fs(), path) } else { None };
+        return PropChoice { class: class.unwrap_or(default).to_owned(), refused: None };
     };
     if chosen == "prop_physics_multiplayer" && state.assets.fgd().is_some_and(|f| f.class(chosen).is_none()) {
         chosen = "prop_physics";

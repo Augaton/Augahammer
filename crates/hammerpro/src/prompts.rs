@@ -36,7 +36,8 @@ pub(crate) fn unsaved_modal(ctx: &egui::Context, question: &str) -> Option<Unsav
             if ui.button(t!("common.save")).clicked() {
                 answer = Some(UnsavedAnswer::Save);
             }
-            if ui.button(t!("common.dont_save")).clicked() {
+            let drop = ui.button(t!("common.dont_save")).clicked();
+            if hp_app::guard::pass(ctx, drop, t!("common.dont_save")) {
                 answer = Some(UnsavedAnswer::DontSave);
             }
             if ui.button(t!("common.cancel")).clicked() {
@@ -50,6 +51,28 @@ pub(crate) fn unsaved_modal(ctx: &egui::Context, question: &str) -> Option<Unsav
     if answer.is_none() && enter_pressed(ctx) {
         answer = Some(UnsavedAnswer::Save);
     }
+    answer
+}
+
+/// Neither Enter nor a click beside it answers: a key meant for something else must not allow an app.
+pub(crate) fn app_request_modal(ctx: &egui::Context, what: &str) -> Option<bool> {
+    let mut answer = None;
+    egui::Modal::new(egui::Id::unique("hp_app_request")).show(ctx, |ui| {
+        ui.set_width(440.0);
+        ui.heading(t!("app.ai_request_title"));
+        ui.add_space(6.0);
+        ui.label(tf!("app.ai_request_body", what));
+        ui.label(egui::RichText::new(t!("app.ai_request_note")).weak());
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            if ui.button(t!("app.ai_request_refuse")).clicked() {
+                answer = Some(false);
+            }
+            if ui.button(t!("app.ai_request_allow")).clicked() {
+                answer = Some(true);
+            }
+        });
+    });
     answer
 }
 
@@ -396,7 +419,8 @@ impl HammerProApp {
             ui.label(t!("app.compile_exit_body"));
             ui.add_space(10.0);
             ui.horizontal(|ui| {
-                quit = ui.button(t!("app.compile_exit_quit")).clicked();
+                let pressed = ui.button(t!("app.compile_exit_quit")).clicked();
+                quit = hp_app::guard::pass(ctx, pressed, t!("app.compile_exit_quit"));
                 cancel = ui.button(t!("common.cancel")).clicked();
             });
         });
@@ -404,6 +428,18 @@ impl HammerProApp {
             self.confirm_exit_while_compiling(ctx);
         } else if cancel || closed(&modal) {
             self.compile_exit_prompt = false;
+        }
+    }
+
+    /// What an AI app pressed, and the user has to allow. Its own clicks and keys are refused meanwhile.
+    pub(crate) fn app_request_dialog(&mut self, ctx: &egui::Context) {
+        let Some(what) = hp_app::guard::asked(ctx) else { return };
+        let answer = app_request_modal(ctx, &what);
+        let Some(allowed) = answer else { return };
+        let action = self.app_action.take();
+        hp_app::guard::answer(ctx, allowed && action.is_none());
+        if let Some(action) = action.filter(|_| allowed) {
+            self.execute(ctx, action);
         }
     }
 

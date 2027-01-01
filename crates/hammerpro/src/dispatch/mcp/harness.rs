@@ -17,6 +17,8 @@ pub(crate) struct TestHost {
     pub(crate) text: String,
     pub(crate) clicks: usize,
     pub(crate) undrawn: Option<std::time::Duration>,
+    /// How often the sensitive button of the test window acted.
+    pub(crate) published: usize,
 }
 
 impl TestHost {
@@ -27,6 +29,7 @@ impl TestHost {
             text: String::new(),
             clicks: 0,
             undrawn: None,
+            published: 0,
         }
     }
 
@@ -94,6 +97,11 @@ pub(crate) fn frame(ctx: &egui::Context, host: &mut TestHost, ui: &mut UiAutomat
             w.text_edit_singleline(&mut host.text);
             if w.button("Apply").clicked() {
                 host.clicks += 1;
+            }
+            let publish = w.button("Publish");
+            w.data_mut(|d| d.insert_temp(egui::Id::unique("hp_test_publish"), publish.rect.center()));
+            if hp_app::guard::pass(w.ctx(), publish.clicked(), "Publish") {
+                host.published += 1;
             }
         });
     });

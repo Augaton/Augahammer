@@ -48,7 +48,7 @@ The star before the model name in the details marks the model as a favorite; a r
 
 | Button | What it does |
 |---|---|
-| **+ Use for new props** | The [entity tool](entity-tool.md) becomes active and places this model, as `prop_static` for a static prop model, else `prop_physics`, with the skin shown in the preview. |
+| **+ Use for new props** | The [entity tool](entity-tool.md) becomes active and places this model, as `prop_static` for a static prop model that the compiler accepts, else `prop_physics`, with the skin shown in the preview. |
 | **Apply to selected props (N)** | Sets this model (and the preview skin, when it is not skin 0) on the selected entities that take a model (`prop_*` classes, and classes whose FGD gives them a studio model). One undo step. |
 | **Apply to the property** | Only while picking for a key: writes the model into that key. |
 | **Copy** | Copies the model path to the clipboard. |
@@ -59,7 +59,7 @@ The **Prop type** list under the folder row chooses the class of the props you p
 
 | Choice | Class placed |
 |---|---|
-| **Default** | The automatic choice: `prop_static` for a static prop model; otherwise `prop_dynamic` for a drop and `prop_physics` for **Use for new props**. |
+| **Default** | The automatic choice: `prop_static` for a static prop model; otherwise `prop_dynamic` for a drop and `prop_physics` for **Use for new props**. Many models made for physics (chairs, drums, crates) are deleted by the compiler as a `prop_static`: they are placed as `prop_physics`. |
 | `prop_static` | Always `prop_static`. |
 | `prop_physics` | `prop_physics`. |
 | `prop_physics_multiplayer` | Listed when the FGD has it (Garry's Mod, Half-Life 2: Deathmatch). Falls back to `prop_physics` when the FGD does not know it. |

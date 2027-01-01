@@ -2601,6 +2601,7 @@ name = "hp-mdl"
 version = "2.5.3"
 dependencies = [
  "bytemuck",
+ "hp-kv",
  "serde_json",
  "thiserror 2.0.21",
 ]

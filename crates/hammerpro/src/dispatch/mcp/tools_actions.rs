@@ -49,6 +49,25 @@ pub(crate) const NEEDS_CONFIRM: &[(&str, &str)] = &[
     ("live_link_teleport_back", "moves the player of the running game (use live_link_teleport with back)"),
 ];
 
+/// What an app may start with run_action and confirm, and the user must allow when it comes from a click or a key.
+const ASKS_THE_USER: &[&str] = &[
+    "exit",
+    "toggle_mcp_server",
+    "mcp_install",
+    "publish_workshop",
+    "launch_game",
+    "reload_in_game",
+    "compile_now",
+    "install_update",
+    "install_blender_addon",
+    "live_link_start",
+    "live_link_remove_addon",
+];
+
+pub(crate) fn asks_the_user(action: Action) -> bool {
+    ASKS_THE_USER.contains(&action.id())
+}
+
 const STARTS_GAME: &[&str] = &["launch_game", "reload_in_game", "compile_now", "batch_compile"];
 
 fn category_name(c: Category) -> &'static str {

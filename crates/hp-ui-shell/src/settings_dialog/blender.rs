@@ -118,7 +118,8 @@ impl SettingsPage for BlenderPage {
             if ui.add_enabled(linked, egui::Button::new(t!("action.stop_blender_link"))).clicked() {
                 state.runtime.blender.stop_requested = true;
             }
-            if ui.button(t!("action.install_blender_addon")).clicked() {
+            let pressed = ui.button(t!("action.install_blender_addon")).clicked();
+            if hp_app::guard::pass(ui.ctx(), pressed, t!("action.install_blender_addon")) {
                 state.runtime.blender.install_requested = true;
             }
         });

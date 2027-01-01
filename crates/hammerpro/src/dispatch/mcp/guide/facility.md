@@ -13,8 +13,10 @@ Walls in three parts: a dark skirting of 6, a grey band up to 40, white panels a
 
 Signs (`create_sign`): the name of the room at 120 high beside or above each door, large numbers on the walls of halls, arrows at each crossing, a warning at each danger, one big name on the facade with letters of 32 to 64. Same style everywhere: plain or dark for rooms, warning for danger, exit for the way out. Screens: style screen with four or five short lines, on a desk or a rack.
 
-Furniture (`build_object`): desk with screens, cabinet as lockers or server racks, shelf, table, glass_case, railing at each drop, lattice for masts and girders, beam for frames. Made with your family of materials they match the rooms better than worn models. Add a few models that carry life: chairs, a coat rack, a plant, a handtruck. Leave out rust, rubbish and broken things, except in one place that tells a story.
+Furniture (`build_object`): desk with screens, cabinet as lockers or server racks, shelf, table, glass_case, railing at each drop (stairs bring their own: railing both in `create_stairs`), lattice for masts and girders, beam for frames. Made with your family of materials they match the rooms better than worn models. Add a few models that carry life: chairs, a coat rack, a plant, a handtruck. Leave out rust, rubbish and broken things, except in one place that tells a story.
 
 Light: cold white 226 236 250 in laboratories and control rooms, warm 255 240 215 where people live and wait, and keep that rule in the whole map. White walls send much light back: level 0.6 in `hang_lamps`; by hand, under a ceiling at 192, a light_spot of 350 to 600 (cone 80, inner 42) with a light of a tenth of it, less than elsewhere. In a hall of 320, 1300. A red or blue line of light of 60 to 110 shows a door or a facade.
+
+Sound (`add_ambience`): laboratory or office in the rooms, machines behind the heavy doors, hall in the big space, and a hum at the electric boxes.
 
 Order of the visit: a small arrival hall, a check (glass, scanner, badge), one long view on the big room, then the rooms around it. Show the big thing early through a window, and reach it late.

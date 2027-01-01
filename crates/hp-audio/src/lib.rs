@@ -7,7 +7,7 @@ mod play;
 mod process;
 
 pub use chime::{Chime, play_chime};
-pub use decode::decode;
+pub use decode::{decode, wav_loop_start};
 pub use encode::encode_wav;
 pub use mixer::{LoopVoice, VoiceParams};
 pub use play::{is_playing, play, play_overlay, position, stop};

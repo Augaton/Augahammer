@@ -48,7 +48,7 @@ L'étoile devant le nom du modèle, dans les détails, en fait un favori ; un cl
 
 | Bouton | Effet |
 |---|---|
-| **+ Utiliser pour les nouveaux props** | Active l'[outil entité](entity-tool.md), qui pose ce modèle en `prop_static` pour un modèle de prop statique, sinon en `prop_physics`, avec le skin de l'aperçu. |
+| **+ Utiliser pour les nouveaux props** | Active l'[outil entité](entity-tool.md), qui pose ce modèle en `prop_static` pour un modèle de prop statique que le compilateur accepte, sinon en `prop_physics`, avec le skin de l'aperçu. |
 | **Appliquer aux props sélectionnés (N)** | Met ce modèle (et le skin de l'aperçu s'il n'est pas le skin 0) sur les entités sélectionnées qui prennent un modèle (classes `prop_*`, et classes à qui le FGD donne un modèle studio). Une seule étape d'annulation. |
 | **Appliquer à la propriété** | Seulement quand vous choisissez pour une clé : écrit le modèle dans cette clé. |
 | **Copier** | Copie le chemin du modèle dans le presse-papiers. |
@@ -59,7 +59,7 @@ La liste **Type de prop** sous la ligne des dossiers choisit la classe des props
 
 | Choix | Classe posée |
 |---|---|
-| **Par défaut** | Le choix automatique : `prop_static` pour un modèle de prop statique ; sinon `prop_dynamic` pour un dépôt et `prop_physics` pour **Utiliser pour les nouveaux props**. |
+| **Par défaut** | Le choix automatique : `prop_static` pour un modèle de prop statique ; sinon `prop_dynamic` pour un dépôt et `prop_physics` pour **Utiliser pour les nouveaux props**. Beaucoup de modèles faits pour la physique (chaises, bidons, caisses) sont supprimés par le compilateur en `prop_static` : ils sont posés en `prop_physics`. |
 | `prop_static` | Toujours `prop_static`. |
 | `prop_physics` | `prop_physics`. |
 | `prop_physics_multiplayer` | Listé quand le FGD le connaît (Garry's Mod, Half-Life 2: Deathmatch). Devient `prop_physics` si le FGD ne le connaît pas. |

@@ -32,6 +32,7 @@ mod sign;
 mod spots;
 mod tools;
 mod tools_actions;
+mod tools_ambience;
 mod tools_assets;
 mod tools_blender;
 mod tools_combine;
@@ -139,6 +140,8 @@ enum Answer {
     Later(automation::UiOp),
     Worker(tools::Worker),
 }
+
+pub(crate) use tools_actions::asks_the_user;
 
 pub(crate) fn inject_input(app: &mut HammerProApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
     // Input given to a window that is not drawn would pile up instead of acting step by step.

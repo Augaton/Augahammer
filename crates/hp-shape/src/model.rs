@@ -14,6 +14,8 @@ pub struct Attachment {
 pub struct ModelShape {
     pub path: String,
     pub render: TriMesh,
+    /// The material of each tag of the render mesh.
+    pub materials: Vec<String>,
     pub collision: Vec<TriMesh>,
     pub attachments: Vec<Attachment>,
     pub hull: Option<(DVec3, DVec3)>,
@@ -172,6 +174,11 @@ pub fn load_shape(key: &str, mut read: impl FnMut(&str) -> Option<Vec<u8>>, body
         mass: model.mass,
         body_groups: model.body_parts.iter().map(|b| (b.name.clone(), b.models.len())).collect(),
         body,
+        materials: model
+            .meshes
+            .iter()
+            .map(|m| model.materials.get(m.material_index).cloned().unwrap_or_default())
+            .collect(),
         render,
         collision,
     })

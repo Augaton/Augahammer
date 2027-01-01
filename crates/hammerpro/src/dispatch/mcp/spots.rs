@@ -146,12 +146,21 @@ pub(super) fn walkable(state: &AppState, region: Option<Aabb>, max: usize) -> Ve
         })
         .map(|(n, f)| (f, n.disp_mesh(f.side_index).map(|m| &**m)))
         .collect();
-    let total: f64 = floors.iter().map(|(f, _)| flat_area(&f.vertices).min(LARGE)).sum();
+    // Only the part of a floor that is in the region counts: a room of a large map is seen as well as the whole map.
+    let area = |f: &hp_geom::FaceGeom| {
+        let b = Aabb::from_points(f.vertices.iter().copied());
+        let part = region.map_or(1.0, |r| {
+            let (own, both) = (b.size(), b.max.min(r.max + DVec3::ONE) - b.min.max(r.min - DVec3::ONE));
+            if both.min_element() < 0.0 { 0.0 } else { (both.x * both.y / (own.x * own.y).max(1.0)).min(1.0) }
+        });
+        flat_area(&f.vertices) * part
+    };
+    let total: f64 = floors.iter().map(|(f, _)| area(f).min(LARGE)).sum();
     let usual = (total / max.max(1) as f64).sqrt().clamp(32.0, 4096.0);
     let mut out = Vec::new();
     for (f, disp) in floors {
         let b = Aabb::from_points(f.vertices.iter().copied());
-        let step = usual * (flat_area(&f.vertices) / LARGE).max(1.0).sqrt();
+        let step = usual * (area(f) / LARGE).max(1.0).sqrt();
         let range = |a: usize| ((b.min[a] / step - 0.5).ceil() as i64, (b.max[a] / step - 0.5).floor() as i64);
         let ((x0, x1), (y0, y1)) = (range(0), range(1));
         for x in x0..=x1 {

@@ -251,7 +251,7 @@ impl ReleaseWindow {
                 hp_app::widgets::spinner(ui);
             } else {
                 let build = ui.add(egui::Button::new(RichText::new(t!("release.build")).strong()));
-                if build.clicked() {
+                if hp_app::guard::pass(ui.ctx(), build.clicked(), t!("release.build")) {
                     if state.settings.content.game_session {
                         self.confirm_session = true;
                     } else {
@@ -416,7 +416,9 @@ impl ReleaseWindow {
                             Fix::GameSession => "release.fix_game",
                             Fix::Report => "release.fix_report",
                         };
-                        if ui.add_enabled(!self.running(), egui::Button::new(t!(key))).clicked() {
+                        let pressed = ui.add_enabled(!self.running(), egui::Button::new(t!(key))).clicked();
+                        let harmless = !matches!(fix, Fix::Build | Fix::Capture);
+                        if pressed && harmless || !harmless && hp_app::guard::pass(ui.ctx(), pressed, t!(key)) {
                             self.apply_fix(ui, state, fix);
                         }
                     } else {
@@ -710,7 +712,8 @@ impl ReleaseWindow {
                 ui.add_space(8.0);
                 let mut answer = None;
                 ui.horizontal(|ui| {
-                    if ui.button(t!("release.confirm_game_start")).clicked() {
+                    let pressed = ui.button(t!("release.confirm_game_start")).clicked();
+                    if hp_app::guard::pass(ctx, pressed, t!("release.confirm_game_start")) {
                         answer = Some(true);
                     }
                     if ui.button(t!("release.cancel")).clicked() {
@@ -738,7 +741,8 @@ impl ReleaseWindow {
                 ui.add_space(8.0);
                 let mut answer = None;
                 ui.horizontal(|ui| {
-                    if ui.button(t!("release.confirm_publish_go")).clicked() {
+                    let pressed = ui.button(t!("release.confirm_publish_go")).clicked();
+                    if hp_app::guard::pass(ctx, pressed, t!("release.confirm_publish_go")) {
                         answer = Some(true);
                     }
                     if ui.button(t!("release.cancel")).clicked() {

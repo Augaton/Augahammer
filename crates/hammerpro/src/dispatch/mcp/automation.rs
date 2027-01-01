@@ -140,6 +140,15 @@ impl UiAutomation {
             return;
         }
         let deadline = Instant::now() + DEADLINE;
+        if matches!(op, UiOp::Pointer { .. } | UiOp::Key { .. } | UiOp::Type(_))
+            && let Some(what) = hp_app::guard::asked(ctx)
+        {
+            reply(ToolResult::error(format!(
+                "Hammer Pro is asking the user whether an app may do this: \"{what}\". Clicks and keys wait for that \
+                answer, which only the user can give; the other tools work."
+            )));
+            return;
+        }
         match op {
             UiOp::RunAction(action) => reply(run_action(host, ctx, action)),
             UiOp::Views => {
@@ -212,8 +221,14 @@ impl UiAutomation {
     }
 
     pub(crate) fn inject(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // A question to the user is open: what was queued before it must not answer it.
+        if hp_app::guard::asked(ctx).is_some() {
+            self.injected += self.queue.len() as u64;
+            self.queue.clear();
+        }
         let Some(step) = self.queue.pop_front() else { return };
         self.injected += 1;
+        hp_app::guard::app_input(ctx);
         if let Step::Events(events) = step {
             for ev in &events {
                 let pos = match script::event_pos(ev) {
@@ -341,6 +356,10 @@ fn finish(host: &mut dyn UiHost, ctx: &egui::Context, w: Waiting) {
     match w.wait {
         Wait::Frames { mut result, .. } | Wait::Input { mut result, .. } => {
             if let Value::Object(m) = &mut result {
+                if let Some(what) = hp_app::guard::asked(ctx) {
+                    let text = format!("whether an app may do this: \"{what}\". It happens if they allow it");
+                    m.insert("the_user_is_asked".to_owned(), json!(text));
+                }
                 m.insert("after".to_owned(), editor_summary(host.state()));
             }
             (w.reply)(ToolResult::json(result));
@@ -813,4 +832,51 @@ mod tests {
     }
 
     const MAX_FRAMES_TEST: u32 = 600;
+
+    #[test]
+    fn a_sensitive_button_waits_for_the_user() {
+        use super::super::harness::{TestHost, frame};
+        let (ctx, mut host, mut ui) = (egui::Context::default(), TestHost::new(), UiAutomation::default());
+        let answers = Arc::new(Mutex::new(Vec::<String>::new()));
+        let reply = || -> Reply {
+            let to = answers.clone();
+            Box::new(move |r: ToolResult| to.lock().unwrap().push(r.first_text().to_owned()))
+        };
+        for _ in 0..3 {
+            frame(&ctx, &mut host, &mut ui);
+        }
+        let text = "Publish";
+        let at = ctx.data(|d| d.get_temp::<Pos2>(egui::Id::unique("hp_test_publish"))).unwrap();
+        let click = || UiOp::Pointer {
+            tool: "ui_click",
+            kind: PointerKind::Click { button: PointerButton::Primary, double: false },
+            at: Target::Window(at),
+            mods: Modifiers::NONE,
+        };
+        // Two clicks in a row: the second one must not reach the question of the first.
+        ui.start(&mut host, &ctx, click(), reply());
+        ui.start(&mut host, &ctx, click(), reply());
+        for _ in 0..40 {
+            frame(&ctx, &mut host, &mut ui);
+        }
+        assert_eq!((host.published, hp_app::guard::asked(&ctx).as_deref()), (0, Some(text)));
+        let told = std::mem::take(&mut *answers.lock().unwrap());
+        assert!(told.len() == 2 && told[0].contains("the_user_is_asked"), "{told:?}");
+        // Meanwhile neither a click nor a key goes through.
+        ui.start(&mut host, &ctx, click(), reply());
+        ui.start(&mut host, &ctx, UiOp::Key { key: Key::Enter, mods: Modifiers::NONE, hold: 0 }, reply());
+        let told = std::mem::take(&mut *answers.lock().unwrap());
+        assert!(told.len() == 2 && told.iter().all(|t| t.contains("only the user can give")), "{told:?}");
+        hp_app::guard::answer(&ctx, true);
+        for _ in 0..3 {
+            frame(&ctx, &mut host, &mut ui);
+        }
+        assert_eq!((host.published, hp_app::guard::asked(&ctx)), (1, None));
+        // A click on a plain button asks nothing.
+        ui.start(&mut host, &ctx, UiOp::Type("a".to_owned()), reply());
+        for _ in 0..20 {
+            frame(&ctx, &mut host, &mut ui);
+        }
+        assert_eq!(hp_app::guard::asked(&ctx), None);
+    }
 }

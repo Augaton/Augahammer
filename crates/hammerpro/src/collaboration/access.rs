@@ -235,11 +235,23 @@ pub(crate) enum Moderation {
 }
 
 fn script_control(ui: &mut egui::Ui, state: &mut AppState) {
-    ui.checkbox(&mut state.settings.workflow.team_share_scripts, tr("team.access.share_scripts"))
-        .on_hover_text(tr("team.access.share_scripts_hint"));
+    let mut share = state.settings.workflow.team_share_scripts;
+    ui.checkbox(&mut share, tr("team.access.share_scripts")).on_hover_text(tr("team.access.share_scripts_hint"));
+    if !hp_app::guard::by_app(ui.ctx()) {
+        state.settings.workflow.team_share_scripts = share;
+    }
 }
 
-fn policy_controls(ui: &mut egui::Ui, policy: &mut AccessPolicy) {
+/// Who may come in, and with what rights, is not for an app to decide: its clicks change nothing here.
+fn policy_controls(ui: &mut egui::Ui, kept: &mut AccessPolicy) {
+    let mut policy = *kept;
+    policy_rows(ui, &mut policy);
+    if !hp_app::guard::by_app(ui.ctx()) {
+        *kept = policy;
+    }
+}
+
+fn policy_rows(ui: &mut egui::Ui, policy: &mut AccessPolicy) {
     ui.checkbox(&mut policy.approval, tr("team.access.approval"));
     ui.checkbox(&mut policy.read_only_guests, tr("team.access.read_only_guests"));
     ui.checkbox(&mut policy.locked, tr("team.access.lock")).on_hover_text(tr("team.access.lock_hint"));
@@ -367,7 +379,9 @@ impl Controller {
             for row in &self.access.state.pending {
                 ui.horizontal(|ui| {
                     ui.label(hp_app::tf!("team.access.pending_row", row.name, row.waiting_seconds));
-                    if ui.small_button(tr("team.access.admit")).clicked() {
+                    let pressed = ui.small_button(tr("team.access.admit")).clicked();
+                    let what = format!("{}: {}", tr("team.access.admit"), row.name);
+                    if hp_app::guard::pass(ui.ctx(), pressed, &what) {
                         requests.push(Moderation::Admit(row.id));
                     }
                     if ui.small_button(tr("team.access.decline")).clicked() {

@@ -51,6 +51,8 @@ fn spec(mode: &str) -> PlaceSpec {
         align: "center".to_owned(),
         direction: None,
         facing: "keep".to_owned(),
+        look_yaw: None,
+        front: None,
         align_to_surface: false,
         then_drop: None,
         gap: 0.0,

@@ -1,5 +1,6 @@
 use glam::{DMat3, DMat4, DQuat, DVec2, DVec3};
 use hp_app::AppState;
+use hp_app::runtime::helpers::class_keys;
 use hp_editor::ObjRef;
 use hp_geom::Aabb;
 use hp_mcp::protocol::{Content, ToolResult};
@@ -76,18 +77,19 @@ domain! { "placement";
         (model, classname) so that its real mesh touches the surface exactly: no gap, no overlap. Modes: drop (default: \
         from position or where it is, fall along direction, default down, until the real lowest point touches the real \
         surface, sunk objects are lifted out first), on (on top of target, at position x y or the target's center), \
-        against (slide along direction until flush with a wall; facing away turns a model so its front, +X, points \
+        against (slide along direction until flush with a wall; facing away turns a model so that its front looks \
         away from the wall), next_to (beside target on side, flush, centered or aligned, then dropped to the floor), \
         at (only put it at position and angles). position sets the anchor: origin (default for entities), \
         bottom_center (center of the lowest face of its bounds) or center. gap leaves a space. light gives a new lamp \
         its light in the same call, in front of the lamp: a wall lamp with against, a ceiling lamp with drop and \
-        direction [0, 0, 1], a street lamp or a table lamp with drop or on. The result is checked again (gap_below \
+        direction [0, 0, 1], a street lamp or a table lamp with drop or on. look_yaw turns a chair towards its desk or \
+        a screen towards the room: the front of the model is found. The result is checked again (gap_below \
         and overlaps). One undo step; dry_run computes without changing the map.",
         {
             "ids": target_ids(), "solid_ids": target_solid_ids(),
             "group_ids": ids("Groups to place (moved as one unit)."),
             "model": string("Create this model (models/....mdl) instead of moving objects."),
-            "classname": string("Class of the created entity (default prop_static)."),
+            "classname": string("Class of the created entity (default: prop_static, or prop_physics or prop_dynamic for a model that the compiler deletes as a static prop)."),
             "keyvalues": keyvalues("Keyvalues of the created entity (skin, body, modelscale, solid...)."),
             "light": lamp_schema(),
             "mode": choice("drop (default), on, against, next_to or at.", &["drop", "on", "against", "next_to", "at"]),
@@ -99,7 +101,9 @@ domain! { "placement";
             "side": choice("next_to: side of target (default +x).", SIDES),
             "align": choice("next_to: alignment on the other horizontal axis (default center).", &["center", "min", "max"]),
             "direction": vec3("drop: fall direction (default [0, 0, -1]); against: direction toward the wall (required)."),
-            "facing": choice("against: keep (default), away (front +X away from the wall) or toward.", &["keep", "away", "toward"]),
+            "facing": choice("against: keep (default), away (front away from the wall) or toward.", &["keep", "away", "toward"]),
+            "look_yaw": number("Yaw that its front looks at, instead of angles: a chair toward its desk.", -360.0, 360.0),
+            "front": number("Yaw of the front of the model itself, for facing and look_yaw (default: found from its backrest, screen or details, else 0 = +X).", -360.0, 360.0),
             "align_to_surface": boolean("drop, on: tilt the object to the surface normal (default false)."),
             "fit": choice("drop, on: normal (default) or supports: tilt until the lowest points (wheels, legs, feet) all touch the ground when they can (the largest gap under them is made as small as possible), else say why.", &["normal", "supports"]),
             "then_drop": boolean("against, next_to: drop to the floor afterwards (default false for against, true for next_to sides)."),
@@ -675,6 +679,10 @@ pub(super) struct PlaceSpec {
     pub(super) align: String,
     pub(super) direction: Option<DVec3>,
     pub(super) facing: String,
+    /// Where the front must look, whatever the mode.
+    pub(super) look_yaw: Option<f64>,
+    /// The yaw of the front of the model itself; +X without it.
+    pub(super) front: Option<f64>,
     pub(super) align_to_surface: bool,
     pub(super) then_drop: Option<bool>,
     pub(super) gap: f64,
@@ -692,6 +700,21 @@ pub(super) enum Fit {
 
 fn about(pivot: DVec3, rot: DQuat) -> DMat4 {
     DMat4::from_translation(pivot) * DMat4::from_quat(rot) * DMat4::from_translation(-pivot)
+}
+
+/// Turns the object around its origin so that its front looks at this yaw.
+fn look_to(obj: &Obj, moving: &TriMesh, xf: &mut DMat4, front: Option<f64>, yaw: f64) {
+    let (y, x) = front.unwrap_or(0.0).to_radians().sin_cos();
+    let now = DMat3::from_mat4(*xf) * obj.rotation() * DVec3::new(x, y, 0.0);
+    let now = now.with_z(0.0).try_normalize().unwrap_or(DVec3::X);
+    let pivot = obj.origin.map_or_else(|| moving.transformed(xf).bounds().center(), |o| xf.transform_point3(o));
+    *xf = about(pivot, DQuat::from_rotation_z(yaw.to_radians() - now.y.atan2(now.x))) * *xf;
+}
+
+/// The front of what is placed, when it is one model that shows it.
+fn front_of(r: &pw::Resolved) -> Option<hp_shape::Front> {
+    let [(shape, _)] = r.shapes.as_slice() else { return None };
+    hp_shape::front(shape)
 }
 
 pub(super) struct Placed {
@@ -798,6 +821,9 @@ pub(super) fn compute_place(
         let pivot = obj.origin.unwrap_or(b0.center());
         xf = about(pivot, DQuat::from_rotation_z(spec.rotate_yaw.to_radians())) * xf;
     }
+    if let Some(yaw) = spec.look_yaw {
+        look_to(obj, moving, &mut xf, spec.front, yaw);
+    }
     if let Some(p) = spec.position {
         let cur = moving.transformed(&xf).bounds();
         let bottom = DVec3::new(cur.center().x, cur.center().y, cur.min.z);
@@ -877,13 +903,7 @@ pub(super) fn compute_place(
                 && let Some(flat) = flat
             {
                 let want = if spec.facing == "away" { -flat } else { flat };
-                let fwd = DMat3::from_mat4(xf) * obj.rotation().x_axis;
-                let have = DVec3::new(fwd.x, fwd.y, 0.0).try_normalize().unwrap_or(DVec3::X);
-                let yaw = have.y.atan2(have.x);
-                let goal = want.y.atan2(want.x);
-                let pivot =
-                    obj.origin.map_or_else(|| moving.transformed(&xf).bounds().center(), |o| xf.transform_point3(o));
-                xf = about(pivot, DQuat::from_rotation_z(goal - yaw)) * xf;
+                look_to(obj, moving, &mut xf, spec.front, want.y.atan2(want.x).to_degrees());
             }
             let lift = if dir.z.abs() < 0.5 { DVec3::Z * GRAZE_LIFT } else { DVec3::ZERO };
             xf = DMat4::from_translation(lift) * xf;
@@ -1043,6 +1063,8 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         align: a.opt_enum("align", &["center", "min", "max"])?.unwrap_or_else(|| "center".to_owned()),
         direction: opt_dir(a, "direction")?,
         facing: a.opt_enum("facing", &["keep", "away", "toward"])?.unwrap_or_else(|| "keep".to_owned()),
+        look_yaw: a.opt_f64("look_yaw", -360.0, 360.0)?,
+        front: a.opt_f64("front", -360.0, 360.0)?,
         align_to_surface: a.opt_bool("align_to_surface")?.unwrap_or(false),
         then_drop: a.opt_bool("then_drop")?,
         gap: a.opt_f64("gap", 0.0, 256.0)?.unwrap_or(0.0),
@@ -1059,8 +1081,12 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     if spec.mode == "against" && spec.direction.is_none() {
         return Err("against needs direction (toward the wall), for example [0, 1, 0]".to_owned());
     }
-    if spec.mode == "at" && spec.position.is_none() && a.get("angles").is_none() && spec.rotate_yaw == 0.0 {
-        return Err("at needs position, angles or rotate_yaw".to_owned());
+    let turned = a.get("angles").is_some() || spec.rotate_yaw != 0.0 || spec.look_yaw.is_some();
+    if spec.mode == "at" && spec.position.is_none() && !turned {
+        return Err("at needs position, angles, rotate_yaw or look_yaw".to_owned());
+    }
+    if spec.facing != "keep" && spec.look_yaw.is_some() {
+        return Err("give facing or look_yaw, not both".to_owned());
     }
     let dry = a.opt_bool("dry_run")?.unwrap_or(false);
     let ignore = a.ids("ignore_ids")?;
@@ -1070,13 +1096,26 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     if light.is_some() && created.is_none() {
         return Err("light only goes with model (a new lamp)".to_owned());
     }
+    let mut class_note = None;
     let (obj, refs, new_entity) = match &created {
         Some(path) => {
             if a.get("ids").is_some() || a.get("solid_ids").is_some() || a.get("group_ids").is_some() {
                 return Err("give model (to create) or ids (to move), not both".to_owned());
             }
-            let class = a.opt_str("classname", 63)?.unwrap_or("prop_static").trim().to_owned();
+            let lasting = class_keys::lasting_prop_class(state.assets.fs(), path);
+            let class = a.opt_str("classname", 63)?.or(lasting).unwrap_or("prop_static").trim().to_owned();
             check_class(&class)?;
+            class_note = match lasting {
+                Some(better) if class == "prop_static" && better != class => {
+                    Some(format!("this model is deleted as a prop_static when the map is compiled: use {better}"))
+                }
+                Some("prop_physics") if class == "prop_physics" => Some(
+                    "prop_physics: this model has physics and is deleted as a prop_static; players can push it, \
+                    spawnflags 8 keeps it still"
+                        .to_owned(),
+                ),
+                _ => None,
+            };
             let mut kv = a.keyvalues("keyvalues")?;
             kv.retain(|(k, _)| !["classname", "origin", "angles", "model"].iter().any(|x| k.eq_ignore_ascii_case(x)));
             // The shade of a lamp must not stop its own light.
@@ -1180,6 +1219,9 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
             return (ToolResult::error(format!("place_object: {}", r.notes.join("; "))), None);
         }
         let moving = r.compound();
+        let found = front_of(&r);
+        let given = spec.front.is_some();
+        spec.front = spec.front.or(found.map(|f| f.yaw));
         let world = World::build(env, fs, spec.choice, None);
         let tidx = target.and_then(|t| world.objs.iter().position(|o| o.key == t));
         if target.is_some() && tidx.is_none() {
@@ -1193,6 +1235,12 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         let mut report = placed.report;
         report["mode"] = json!(spec.mode);
         report["check"] = verify(&fin, &world);
+        if !given && !r.shapes.is_empty() && (spec.look_yaw.is_some() || spec.facing != "keep") {
+            report["front"] = match found {
+                Some(f) => json!({ "yaw": f.yaw, "from": f.why }),
+                None => json!("the mesh does not tell it: +X was taken; browse_assets shows it, front corrects it"),
+            };
+        }
         let fb = fin.bounds();
         report["bounds"] = json!({ "min": p3(fb.min), "max": p3(fb.max) });
         shorten(&mut report);
@@ -1214,8 +1262,12 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         if let Some(ang) = new_angles {
             report["angles"] = p3(ang);
         }
-        if !r.notes.is_empty() {
-            report["notes"] = json!(r.notes);
+        if let Some((class, _, _)) = new_entity.as_ref().filter(|(class, _, _)| class != "prop_static") {
+            report["classname"] = json!(class);
+        }
+        let notes: Vec<String> = r.notes.iter().cloned().chain(class_note).collect();
+        if !notes.is_empty() {
+            report["notes"] = json!(notes);
         }
         if dry {
             report["dry_run"] = json!(true);
@@ -1665,6 +1717,8 @@ pub(super) fn drop_spec(dir: DVec3, align: bool, gap: f64, max: f64, choice: Mes
         align: "center".to_owned(),
         direction: Some(dir),
         facing: "keep".to_owned(),
+        look_yaw: None,
+        front: None,
         align_to_surface: align,
         then_drop: None,
         gap,
@@ -1714,14 +1768,13 @@ pub(super) fn drop_run(prep: DropPrep, fs: Option<&hp_fs::GameFs>) -> (Moves, Va
         let r = pw::resolve(obj, fs, spec.choice);
         let moving = r.compound();
         let turnable = obj.origin.is_some() && !matches!(obj.kind, "brush_entity" | "displacement" | "group");
-        let plain;
-        let spec_i = if spec.align_to_surface && !turnable {
-            plain = PlaceSpec { align_to_surface: false, ..spec.clone() };
-            &plain
-        } else {
-            &spec
+        let front = (spec.facing != "keep").then(|| front_of(&r)).flatten();
+        let spec_i = PlaceSpec {
+            align_to_surface: spec.align_to_surface && turnable,
+            front: spec.front.or(front.map(|f| f.yaw)),
+            ..spec.clone()
         };
-        match compute_place(obj, &moving, &world, None, spec_i, &skip) {
+        match compute_place(obj, &moving, &world, None, &spec_i, &skip) {
             Ok(p) => {
                 let mut v = who(obj);
                 if let Some(m) = p.report.as_object() {
@@ -1868,6 +1921,9 @@ pub(super) fn with_model_shape(fs: Option<&hp_fs::GameFs>, path: &str, mut v: Va
                 "origin_above_bottom": r2(-b.min.z),
                 "triangles": shape.render.tris.len(),
             });
+            if let Some(f) = hp_shape::front(&shape) {
+                s["front"] = json!({ "yaw": f.yaw, "from": f.why });
+            }
             if let Some(rect) = hp_shape::min_area_rect(&hp_shape::footprint(&shape.render)) {
                 s["footprint_rect"] = json!({ "center": p2(rect.center), "length": r2(rect.size.x), "width": r2(rect.size.y), "yaw": r2(rect.angle) });
             }

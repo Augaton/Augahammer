@@ -486,3 +486,34 @@ fn fit_supports_puts_every_leg_down_or_says_why() {
     assert!(r["fit"]["max_gap"].as_f64().unwrap() > 1.5, "{r}");
     assert!(r["fit_note"].as_str().unwrap().contains("cannot all touch"), "{r}");
 }
+
+#[test]
+fn a_seat_looks_where_it_is_told() {
+    // Its backrest is on the +X side: it looks at -X, unlike what the engine expects.
+    let path = "models/hp_test/office_chair.mdl";
+    let mut m = TriMesh::convex_box(DVec3::new(-10.0, -10.0, 16.0), DVec3::new(10.0, 10.0, 20.0), 0);
+    m.append(&TriMesh::convex_box(DVec3::new(8.0, -10.0, 20.0), DVec3::new(10.0, 10.0, 44.0), 0));
+    pin_shape(path, 0, ModelShape { path: path.to_owned(), render: m, ..ModelShape::default() });
+    let mut s = hp_app::testing::test_state();
+    let yaw = |s: &AppState, r: &serde_json::Value| {
+        let id = r["id"].as_u64().unwrap() as u32;
+        s.doc.scene().entity(id).unwrap().entity.angles().unwrap().y.rem_euclid(360.0)
+    };
+    let r = ok(&mut s, "place_object", json!({ "model": path, "position": [0, 0, 64], "look_yaw": 90 }));
+    assert!(near(yaw(&s, &r), 270.0), "{r}");
+    assert_eq!(r["front"], json!({ "yaw": 180.0, "from": "its backrest" }));
+    let wall =
+        json!({ "model": path, "mode": "against", "position": [0, 200, 64], "direction": [0, 1, 0], "facing": "away" });
+    let r = ok(&mut s, "place_object", wall);
+    assert!(near(yaw(&s, &r), 90.0), "the back against the wall: {r}");
+    let own = json!({ "model": path, "mode": "at", "position": [0, 0, 64], "look_yaw": 90, "front": 0 });
+    let r = ok(&mut s, "place_object", own);
+    assert!(near(yaw(&s, &r), 90.0) && r.get("front").is_none(), "{r}");
+    // A box shows no front: +X is taken, and the answer tells it.
+    let plain = "models/hp_test/plain_box.mdl";
+    pin_shape(plain, 0, crate_shape(plain));
+    let r = ok(&mut s, "place_object", json!({ "model": plain, "position": [200, 0, 64], "look_yaw": 90 }));
+    assert!(near(yaw(&s, &r), 90.0) && r["front"].as_str().unwrap().contains("+X was taken"), "{r}");
+    let both = json!({ "model": plain, "position": [0, 0, 64], "look_yaw": 9, "facing": "away", "mode": "against", "direction": [1, 0, 0] });
+    assert!(err(&mut s, "place_object", both).contains("not both"));
+}

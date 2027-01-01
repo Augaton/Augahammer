@@ -118,7 +118,8 @@ pub(crate) fn show(app: &mut HammerProApp, ctx: &egui::Context) {
                 if ui.button(t!("common.save")).clicked() {
                     answer = Some(UnsavedAnswer::Save);
                 }
-                if ui.button(t!("common.dont_save")).clicked() {
+                let drop = ui.button(t!("common.dont_save")).clicked();
+                if hp_app::guard::pass(ui.ctx(), drop, t!("common.dont_save")) {
                     answer = Some(UnsavedAnswer::DontSave);
                 }
                 if ui.button(t!("common.cancel")).clicked() {

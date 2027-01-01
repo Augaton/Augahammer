@@ -193,11 +193,12 @@ impl BatchDialog {
                 if ui.button(format!("⏹ {}", t!("common.cancel"))).clicked() {
                     self.cancel();
                 }
-            } else if ui
-                .add_enabled(!self.rows.is_empty(), egui::Button::new(format!("▶ {}", t!("compile.batch.run"))))
-                .clicked()
-            {
-                self.run(ui.ctx(), state);
+            } else {
+                let run = egui::Button::new(format!("▶ {}", t!("compile.batch.run")));
+                let pressed = ui.add_enabled(!self.rows.is_empty(), run).clicked();
+                if hp_app::guard::pass(ui.ctx(), pressed, t!("compile.batch.run")) {
+                    self.run(ui.ctx(), state);
+                }
             }
             ui.label(RichText::new(tf!("compile.batch.count", self.rows.len())).weak());
         });

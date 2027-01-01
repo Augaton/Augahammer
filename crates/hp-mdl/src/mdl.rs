@@ -87,9 +87,30 @@ pub struct MdlHeaderInfo {
     pub num_pose_parameters: u32,
 }
 
+/// What the key values of a model say of its physics: nothing, or whether a static prop may use it all the same.
+pub fn prop_data(keyvalues: &str) -> Option<bool> {
+    if keyvalues.trim().is_empty() {
+        return None;
+    }
+    let kv = hp_kv::parse(keyvalues).ok()?;
+    let data = kv.child("prop_data").or_else(|| kv.children.iter().find_map(|c| c.child("prop_data")))?;
+    // Any number but 0, read like atoi.
+    let set = |v: &str| v.trim_start().trim_start_matches(['+', '-', '0']).starts_with(|c: char| c.is_ascii_digit());
+    Some(data.get("allowstatic").is_some_and(set))
+}
+
 impl MdlHeaderInfo {
     pub fn is_static_prop(&self) -> bool {
         self.flags & FLAG_STATIC_PROP != 0
+    }
+
+    /// The class this model is made for. The compiler deletes a static prop whose model is made for another one.
+    pub fn prop_class(&self) -> &'static str {
+        match (prop_data(&self.keyvalues), self.is_static_prop()) {
+            (None | Some(true), true) => "prop_static",
+            (Some(_), _) => "prop_physics",
+            (None, false) => "prop_dynamic",
+        }
     }
 
     pub fn bounds(&self) -> ([f32; 3], [f32; 3]) {
@@ -642,6 +663,24 @@ pub(crate) mod tests {
         assert!(matches!(parse_header(&b.0), Err(MdlError::InvalidValue { .. })));
         let b = minimal_header();
         assert!(parse_header(&b.0[..300]).is_err());
+    }
+
+    #[test]
+    fn a_model_tells_the_class_it_is_made_for() {
+        let mut h = parse_header(&minimal_header().0).expect("header");
+        let data = |more: &str| format!("mdlkeyvalue\n{{\nprop_data\n{{\n\"base\" \"Metal.Small\"\n{more}}}\n}}\n");
+        for (flags, keyvalues, class) in [
+            (FLAG_STATIC_PROP, String::new(), "prop_static"),
+            (FLAG_STATIC_PROP, data(""), "prop_physics"),
+            (FLAG_STATIC_PROP, data("\"allowstatic\" \"1\"\n"), "prop_static"),
+            (FLAG_STATIC_PROP, data("\"allowstatic\" \"0\"\n"), "prop_physics"),
+            (FLAG_STATIC_PROP, "prop_data\n{\n}\n".to_owned(), "prop_physics"),
+            (0, String::new(), "prop_dynamic"),
+            (0, data("\"allowstatic\" \"1\"\n"), "prop_physics"),
+        ] {
+            (h.flags, h.keyvalues) = (flags, keyvalues);
+            assert_eq!(h.prop_class(), class, "{flags} {}", h.keyvalues);
+        }
     }
 
     #[test]

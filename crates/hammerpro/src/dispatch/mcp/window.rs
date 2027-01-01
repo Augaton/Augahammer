@@ -205,7 +205,8 @@ fn server_section(ui: &mut egui::Ui, state: &AppState, toggle: &mut bool) {
         };
         ui.label(RichText::new(text).monospace());
         let label = if mcp.running { t!("mcp.switch_off") } else { t!("mcp.switch_on") };
-        if ui.button(label).clicked() {
+        let pressed = ui.button(label).clicked();
+        if hp_app::guard::pass(ui.ctx(), pressed, &format!("{}: {label}", t!("mcp.server"))) {
             *toggle = true;
         }
     });
@@ -221,7 +222,8 @@ fn apps_section(ui: &mut egui::Ui, win: &mut McpWindow, state: &AppState, task: 
     ui.horizontal(|ui| {
         let b =
             ui.add_enabled(!busy, egui::Button::new(RichText::new(format!("⬇ {}", t!("mcp.install_all"))).strong()));
-        if b.on_hover_text(t!("mcp.install_all_tip")).clicked() {
+        let pressed = b.on_hover_text(t!("mcp.install_all_tip")).clicked();
+        if hp_app::guard::pass(ui.ctx(), pressed, t!("mcp.install_all")) {
             *task = Some(Task::InstallAll);
         }
         if busy {
@@ -249,14 +251,16 @@ fn apps_section(ui: &mut egui::Ui, win: &mut McpWindow, state: &AppState, task: 
                 let other = matches!(win.statuses.get(&client), Some(Some(Status::OtherExe(_))));
                 let install_label = if other { t!("mcp.update") } else { t!("mcp.install") };
                 let enabled = !busy && row.present;
-                if ui.add_enabled(enabled && !row.ok, egui::Button::new(install_label)).clicked() {
+                let pressed = ui.add_enabled(enabled && !row.ok, egui::Button::new(install_label)).clicked();
+                if hp_app::guard::pass(ui.ctx(), pressed, &format!("{}: {install_label}", row.label)) {
                     *task = Some(Task::Install(client));
                 }
                 if ui.add_enabled(enabled, egui::Button::new(t!("mcp.verify"))).clicked() {
                     *task = Some(Task::Verify(client));
                 }
                 let configured = row.ok || other;
-                if ui.add_enabled(enabled && configured, egui::Button::new(t!("mcp.remove"))).clicked() {
+                let pressed = ui.add_enabled(enabled && configured, egui::Button::new(t!("mcp.remove"))).clicked();
+                if hp_app::guard::pass(ui.ctx(), pressed, &format!("{}: {}", row.label, t!("mcp.remove"))) {
                     *task = Some(Task::Remove(client));
                 }
             });

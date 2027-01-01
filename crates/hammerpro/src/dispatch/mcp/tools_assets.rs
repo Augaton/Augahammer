@@ -1,6 +1,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use hp_app::AppState;
+use hp_app::runtime::helpers::class_keys;
 use hp_app::state::ModelState;
 use hp_mcp::protocol::ToolResult;
 use hp_ui_textures::matedit::{self, ParamOp, VmtLocation};
@@ -633,6 +634,7 @@ pub(super) fn model_answer(state: &mut AppState, path: &str) -> R<ToolResult> {
                 "triangles": m.triangles,
                 "materials": m.materials,
                 "static_prop": m.is_static_prop,
+                "classname": class_keys::lasting_prop_class(state.assets.fs(), path),
                 "surface_prop": m.surface_prop,
                 "sequences": m.sequences.iter().take(500).collect::<Vec<_>>(),
                 "sequence_frames": m.sequence_frames.iter().take(500).collect::<Vec<_>>(),

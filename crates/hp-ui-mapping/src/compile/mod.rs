@@ -657,7 +657,9 @@ impl CompileDialog {
                 open = false;
             } else if typing || ctx.text_edit_focused() || self.is_running() || self.pending.is_some() {
                 ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
-            } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)) {
+            } else if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter))
+                && hp_app::guard::pass(&ctx, true, t!("compile.compile"))
+            {
                 self.start(&ctx, state);
             }
         });
@@ -1522,7 +1524,8 @@ impl CompileDialog {
                 let button = egui::Button::new(RichText::new(label).strong().color(theme::on_accent()))
                     .fill(theme::accent())
                     .min_size(egui::vec2(110.0, 24.0));
-                if ui.add(button).on_hover_text(tf!("compile.compile_tip", key_label(egui::Key::Enter))).clicked() {
+                let pressed = ui.add(button).on_hover_text(tf!("compile.compile_tip", key_label(egui::Key::Enter)));
+                if hp_app::guard::pass(&ctx, pressed.clicked(), t!("compile.compile")) {
                     self.start(&ctx, state);
                 }
             }

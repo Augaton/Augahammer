@@ -123,7 +123,8 @@ pub fn panel(state: &mut AppState, ctx: &egui::Context) -> Vec<Request> {
             let on = session.is_some();
             let connected = session.is_some_and(hp_livelink::Session::is_connected);
             ui.horizontal_wrapped(|ui| {
-                if !on && ui.button(t!("livelink.start")).clicked() {
+                let pressed = !on && ui.button(t!("livelink.start")).clicked();
+                if hp_app::guard::pass(ui.ctx(), pressed, t!("livelink.start")) {
                     out.push(Request::Start);
                 }
                 if on && ui.button(t!("livelink.stop")).clicked() {
@@ -144,7 +145,8 @@ pub fn panel(state: &mut AppState, ctx: &egui::Context) -> Vec<Request> {
                 if ui.add_enabled(on, egui::Button::new(t!("livelink.mark_compiled"))).clicked() {
                     out.push(Request::MarkCompiled);
                 }
-                if ui.add_enabled(installed || on, egui::Button::new(t!("livelink.remove_addon"))).clicked() {
+                let remove = ui.add_enabled(installed || on, egui::Button::new(t!("livelink.remove_addon")));
+                if hp_app::guard::pass(ui.ctx(), remove.clicked(), t!("livelink.remove_addon")) {
                     out.push(Request::RemoveAddon);
                 }
             });

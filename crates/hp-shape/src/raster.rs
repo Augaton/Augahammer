@@ -399,6 +399,23 @@ pub fn render_sheet(layers: &[Layer], markers: &[Marker], opts: &SheetOptions) -
 }
 
 /// Pictures side by side in one image, each with its number and a caption: one picture to look at instead of many.
+/// Draws where +X looks in the corner of a picture taken from the front right of a model, like those of the browser.
+pub fn mark_yaw(img: Image) -> Image {
+    let (w, h) = (img.width as i32, img.height as i32);
+    let mut cv = Canvas { w, h, rgba: img.rgba };
+    if cv.rgba.len() != (w * h * 4) as usize {
+        return Image { width: img.width, height: img.height, rgba: cv.rgba };
+    }
+    let at = |x: f64, y: f64| DVec2::new(f64::from(w) - 34.0 + x, f64::from(h) - 24.0 + y);
+    for thick in [0.0, 1.0] {
+        for (a, b) in [((0.0, 0.0), (26.0, 13.0)), ((26.0, 13.0), (15.0, 12.0)), ((26.0, 13.0), (20.0, 4.0))] {
+            cv.line(at(a.0, a.1 + thick), at(b.0, b.1 + thick), DIM, 0);
+        }
+    }
+    cv.text_boxed(w - 2 - font::text_width("YAW 0", 1), h - 36, "YAW 0", DIM, 1);
+    Image { width: img.width, height: img.height, rgba: cv.rgba }
+}
+
 pub fn contact_sheet(cells: &[(Image, String)], columns: u32) -> Image {
     let cols = (columns.max(1) as usize).min(cells.len().max(1));
     let rows = cells.len().div_ceil(cols).max(1);

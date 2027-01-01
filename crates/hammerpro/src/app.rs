@@ -82,6 +82,8 @@ pub struct HammerProApp {
     pub(crate) recover_prompt: Option<RecoverPrompt>,
     pub(crate) crash_prompt: Option<PendingCrash>,
     pub(crate) compile_exit_prompt: bool,
+    /// What an app pressed that the user must allow first.
+    pub(crate) app_action: Option<Action>,
     pub(crate) particle_exit: crate::particle_exit::Controller,
     background: hp_ui_shell::background::BackgroundImage,
     settings_saved_at: Instant,
@@ -409,6 +411,7 @@ impl HammerProApp {
             recover_prompt: None,
             crash_prompt,
             compile_exit_prompt: false,
+            app_action: None,
             particle_exit: crate::particle_exit::Controller::default(),
             background: hp_ui_shell::background::BackgroundImage::default(),
             settings_saved_at: Instant::now(),
@@ -1138,6 +1141,7 @@ impl HammerProApp {
         self.recover_dialog(ctx);
         self.crash_dialog(ctx);
         self.update.dialog(ctx, &mut self.state);
+        self.app_request_dialog(ctx);
         self.shell.toasts(ctx, &mut self.state);
     }
 
@@ -1237,6 +1241,11 @@ impl HammerProApp {
         if !ctx.input(|i| i.viewport().close_requested()) || self.allow_close {
             return;
         }
+        if hp_app::guard::by_app(ctx) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.ask_for_app(ctx, Action::Exit);
+            return;
+        }
         self.apply_finished_saves(true);
         self.flush_particle_edits();
         if self.compile.is_running() {
@@ -1255,6 +1264,14 @@ impl HammerProApp {
             // The question is asked in the window: show it.
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
+    }
+
+    /// An app pressed what only the user may decide: the question is asked, and the action waits for its answer.
+    fn ask_for_app(&mut self, ctx: &egui::Context, action: Action) {
+        if hp_app::guard::asked(ctx).is_none() {
+            hp_app::guard::ask(ctx, action.label());
+            self.app_action = Some(action);
         }
     }
 
@@ -1288,7 +1305,11 @@ impl HammerProApp {
         }
         let actions = std::mem::take(&mut self.state.requested_actions);
         for action in actions {
-            self.execute(ctx, action);
+            if hp_app::guard::by_app(ctx) && crate::dispatch::mcp::asks_the_user(action) {
+                self.ask_for_app(ctx, action);
+            } else {
+                self.execute(ctx, action);
+            }
         }
         self.paste_event_text = None;
         if let Some(action) = self.tab_bar_action.take()
@@ -2217,6 +2238,20 @@ Relancer Hammer Pro maintenant ? Il rouvre vos maps, avec les modifications sauv
         "Quitter arrête la compilation. Quitter quand même ?",
     ),
     ("app.compile_exit_quit", "Stop and quit", "Arrêter et quitter"),
+    ("app.ai_request_title", "An AI app needs your permission", "Une application d'IA a besoin de votre accord"),
+    (
+        "app.ai_request_body",
+        "An AI app connected to Hammer Pro pressed this button:\n{0}",
+        "Une application d'IA connectée à Hammer Pro a appuyé sur ce bouton\u{a0}:\n{0}",
+    ),
+    (
+        "app.ai_request_note",
+        "It only happens if you allow it. Until you answer, the clicks and keys of AI apps are refused.",
+        "Rien ne se passe sans votre autorisation. Tant que vous n'avez pas répondu, les clics et les touches des \
+         applications d'IA sont refusés.",
+    ),
+    ("app.ai_request_allow", "Allow once", "Autoriser une fois"),
+    ("app.ai_request_refuse", "Refuse", "Refuser"),
     (
         "app.content_ready",
         "Game content ready: {0} materials, {1} models",

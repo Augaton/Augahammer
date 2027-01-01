@@ -292,7 +292,8 @@ impl UpdateController {
                     ui.label(t!("update.ready"));
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if ui.button(t!("update.btn_restart")).clicked() {
+                        let pressed = ui.button(t!("update.btn_restart")).clicked();
+                        if hp_app::guard::pass(ctx, pressed, t!("update.btn_restart")) {
                             restart = true;
                         }
                         if ui.button(t!("update.btn_later")).clicked() {
@@ -332,7 +333,8 @@ impl UpdateController {
                             } else {
                                 t!("update.btn_update")
                             };
-                            if ui.button(label).clicked() {
+                            let pressed = ui.button(label).clicked();
+                            if hp_app::guard::pass(ctx, pressed, label) {
                                 update = true;
                             }
                         } else if ui.button(t!("update.btn_page")).clicked() {

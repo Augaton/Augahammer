@@ -76,7 +76,7 @@ pub const INSTRUCTIONS: &str = "Hammer Pro is a Source engine (Garry's Mod) map 
      rooms with doors, windows, frames and trims in one call (find_tools names gives its arguments); build_object \
      makes furniture, railings, machines and masts, create_surface clean materials, create_sign signs and screens, \
      build_mechanism sliding doors, lifts and trains that work, hang_lamps the lamps and light of a room, \
-     create_brush the rest. 4. look_around shows the \
+     add_ambience its sounds, create_brush the rest. 4. look_around shows the \
      result from several places at once: look after every stage and correct before you go on. 5. review_map tells \
      what is wrong or poor and where; repair, look again, and finish only when both find nothing that matters. \
      Precision: never guess from bounding boxes or origins. get_object_shape and get_model_info give the real size, \

@@ -71,12 +71,7 @@ pub fn static_prop_error(
       with {entity}, it must be compiled with $staticprop!"
         ));
     }
-    if keyvalues.trim().is_empty() {
-        return None;
-    }
-    let kv = hp_kv::parse(keyvalues).ok()?;
-    let prop_data = kv.child("prop_data").or_else(|| kv.children.iter().find_map(|c| c.child("prop_data")))?;
-    let allow = prop_data.get("allowstatic").is_some_and(|v| crate::cubemap::atoi(v) != 0);
+    let allow = hp_mdl::prop_data(keyvalues)?;
     (!allow).then(|| format!("Error! {entity} using model \"{path}\", which must be used on a dynamic entity (i.e. prop_physics). Deleted."))
 }
 

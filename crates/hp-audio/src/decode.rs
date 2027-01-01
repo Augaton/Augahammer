@@ -63,21 +63,39 @@ struct Format {
     bits: u16,
 }
 
+/// The chunks of a wave file, whatever its codec.
+fn chunks(b: &[u8]) -> impl Iterator<Item = (&[u8], &[u8])> {
+    let mut at = if b.len() >= 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"WAVE" { 12 } else { b.len() };
+    std::iter::from_fn(move || {
+        let size = u32_at(b, at + 4)? as usize;
+        let from = at + 8;
+        let id = &b[at..at + 4];
+        let body = &b[from..from.saturating_add(size).min(b.len())];
+        at = from.saturating_add(size).saturating_add(size & 1).min(b.len());
+        Some((id, body))
+    })
+}
+
+/// Where a wave starts again: the game plays it without end when it has such a place, and once when it has none.
+pub fn wav_loop_start(b: &[u8]) -> Option<u32> {
+    let (mut smpl, mut cue) = (None, None);
+    for (id, body) in chunks(b) {
+        match id {
+            b"smpl" if body.len() >= 36 + 24 && u32_at(body, 28)? > 0 => smpl = u32_at(body, 36 + 8),
+            b"cue " if body.len() >= 4 + 24 && u32_at(body, 0)? > 0 => cue = u32_at(body, 4 + 20),
+            _ => {}
+        }
+    }
+    smpl.or(cue)
+}
+
 fn decode_wav(b: &[u8]) -> Option<Sound> {
     if b.len() < 12 || &b[0..4] != b"RIFF" || &b[8..12] != b"WAVE" {
         return None;
     }
-    let mut at = 12;
     let mut format: Option<Format> = None;
     let mut data: Option<&[u8]> = None;
-    let mut smpl_start: Option<u32> = None;
-    let mut cue_start: Option<u32> = None;
-    while at + 8 <= b.len() {
-        let id = &b[at..at + 4];
-        let size = u32_at(b, at + 4)? as usize;
-        let body_at = at + 8;
-        let body_end = body_at.saturating_add(size).min(b.len());
-        let body = &b[body_at..body_end];
+    for (id, body) in chunks(b) {
         match id {
             b"fmt " if body.len() >= 16 => {
                 let mut tag = u16_at(body, 0)?;
@@ -88,11 +106,8 @@ fn decode_wav(b: &[u8]) -> Option<Sound> {
                     Some(Format { tag, channels: u16_at(body, 2)?, rate: u32_at(body, 4)?, bits: u16_at(body, 14)? });
             }
             b"data" => data = Some(body),
-            b"smpl" if body.len() >= 36 + 24 && u32_at(body, 28)? > 0 => smpl_start = u32_at(body, 36 + 8),
-            b"cue " if body.len() >= 4 + 24 && u32_at(body, 0)? > 0 => cue_start = u32_at(body, 4 + 20),
             _ => {}
         }
-        at = body_at.saturating_add(size).saturating_add(size & 1);
     }
     let f = format?;
     let data = data?;
@@ -100,7 +115,7 @@ fn decode_wav(b: &[u8]) -> Option<Sound> {
         return None;
     }
     let samples = pcm_samples(&f, data)?;
-    let loop_start = smpl_start.or(cue_start);
+    let loop_start = wav_loop_start(b);
     Some(Sound {
         rate: f.rate,
         channels: f.channels,
@@ -135,4 +150,23 @@ fn pcm_samples(f: &Format, data: &[u8]) -> Option<Vec<f32>> {
         out.push(if v.is_finite() { v.clamp(-1.0, 1.0) } else { 0.0 });
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wave_tells_where_it_loops() {
+        let mut sound = Sound { rate: 22_050, channels: 1, samples: vec![0.1; 400], looped: true, loop_start: 100 };
+        let bytes = crate::encode_wav(&sound);
+        assert_eq!(wav_loop_start(&bytes), Some(100));
+        let back = decode_wav(&bytes).unwrap();
+        assert!(back.looped && back.loop_start == 100 && back.samples.len() == 400);
+        // A file cut in the middle, or anything else, loops nowhere.
+        assert_eq!(wav_loop_start(&bytes[..40]), None);
+        assert_eq!(wav_loop_start(b"not a wave"), None);
+        sound.looped = false;
+        assert_eq!(wav_loop_start(&crate::encode_wav(&sound)), None);
+    }
 }

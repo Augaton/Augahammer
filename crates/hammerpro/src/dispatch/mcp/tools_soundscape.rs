@@ -57,7 +57,7 @@ domain! { "soundscapes";
             "name": string("Soundscape name, for example gm_mymap.cave (no spaces, quotes or braces)."),
             "rules": serde_json::json!({ "type": "array", "items": { "type": "object", "additionalProperties": true }, "description": "Rules replacing every rule of the soundscape (see the description)." }),
             "add_rules": serde_json::json!({ "type": "array", "items": { "type": "object", "additionalProperties": true }, "description": "Rules appended to the soundscape." }),
-            "dsp": integer("DSP room effect (0 none, 1 generic room...). -1 removes the key.", -1, 133),
+            "dsp": integer("DSP room effect (0 none, 1 the game measures the room by itself, 2 to 29 fixed rooms). -1 removes the key.", -1, 133),
             "dsp_player": integer("Player DSP effect on top of the room effect. -1 removes the key.", -1, 133),
             "dsp_volume": number("Volume of the room effect (1 by default). -1 removes the key.", -1.0, 2.0),
             "copy_from": string("Start a new soundscape as a copy of this one (game or map)."),
@@ -160,6 +160,11 @@ fn load(state: &AppState, root: Option<&std::path::Path>) -> Loaded {
     };
     let library = world::build_library(&game, world::map_rel(state).as_deref(), &map.blocks);
     Loaded { library, game, map }
+}
+
+/// The soundscapes of the game and of the map.
+pub(super) fn library(state: &AppState) -> Library {
+    load(state, None).library
 }
 
 fn users(state: &AppState, name: &str) -> Vec<u32> {
