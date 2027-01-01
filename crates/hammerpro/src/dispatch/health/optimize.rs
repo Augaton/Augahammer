@@ -446,7 +446,7 @@ pub(crate) fn light_audit(state: &AppState) -> LightAudit {
         lights::light_material_by_name(m)
             || fs.and_then(|f| f.material(m)).is_some_and(|mat| mat.get("$selfillum").is_some_and(|v| v.trim() != "0"))
     };
-    let texlight = |m: &str| m.to_ascii_lowercase().replace('\\', "/").starts_with("lights/");
+    let texlight = |m: &str| m.to_ascii_lowercase().replace('\\', "/").starts_with("lights/") && !lights::only_glows(m);
     let model = model_bounds(state);
     let max = state.runtime.health.profile.max_switchable_lights();
     let inside = |e: &hp_vmf::Entity, p: glam::DVec3| fs.and_then(|fs| point_in_collision(fs, e, p));

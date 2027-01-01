@@ -398,7 +398,9 @@ fn optimize_map(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
                     Err(e) => json!({ "error": e }),
                 };
                 out["before_after_note"] = json!(
-                    "measured with the verified func_detail, the measured hints and the door areaportals applied"
+                    "measured with the verified func_detail, the measured hints and the door areaportals applied. The \
+                     visibility is computed with every door open: an areaportal cuts leaves, so these numbers may rise \
+                     with it; what it saves comes in the game, each time its door is closed"
                 );
             }
             if let Some(level) = level {

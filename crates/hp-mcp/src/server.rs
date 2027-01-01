@@ -386,7 +386,8 @@ impl ToolHost for ChannelHost<'_> {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return Some(ToolResult::error(format!(
-                    "Hammer Pro did not answer within {} s (a dialog may be open, or the window is busy). Try again.",
+                    "Hammer Pro did not answer within {} s (a dialog may be open, or the window is busy). The call may still \
+                     be carried out: look at the map (get_map_info names the last edit in undo) before sending it again.",
                     self.config.call_timeout.as_secs()
                 )));
             }

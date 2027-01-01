@@ -4,7 +4,7 @@ use hp_mcp::protocol::ToolResult;
 use super::semantic::*;
 use super::tools::{Args, R};
 
-const TOPICS: [(&str, &str); 13] = [
+const TOPICS: [(&str, &str); 14] = [
     ("start", include_str!("guide/start.md")),
     ("scale", include_str!("guide/scale.md")),
     ("layout", include_str!("guide/layout.md")),
@@ -14,6 +14,7 @@ const TOPICS: [(&str, &str); 13] = [
     ("outdoor", include_str!("guide/outdoor.md")),
     ("sound", include_str!("guide/sound.md")),
     ("gameplay", include_str!("guide/gameplay.md")),
+    ("mechanisms", include_str!("guide/mechanisms.md")),
     ("optimization", include_str!("guide/optimization.md")),
     ("styles", include_str!("guide/styles.md")),
     ("facility", include_str!("guide/facility.md")),

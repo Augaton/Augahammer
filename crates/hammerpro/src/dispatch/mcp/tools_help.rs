@@ -503,6 +503,13 @@ mod tests {
             ("which object is at this point of the picture", "what_is_at"),
             ("how big should a door be", "mapping_guide"),
             ("see materials before choosing", "browse_assets"),
+            ("light a room", "hang_lamps"),
+            ("neon tube", "hang_lamps"),
+            ("elevator with doors", "build_mechanism"),
+            ("cable car", "build_mechanism"),
+            ("wooden table", "build_object"),
+            ("exit sign", "create_sign"),
+            ("terrain around a building", "generate_terrain"),
         ] {
             let found: Vec<&str> =
                 hp_mcp::compact::search(&catalog, query, 5).into_iter().map(|(_, t)| t.name).collect();

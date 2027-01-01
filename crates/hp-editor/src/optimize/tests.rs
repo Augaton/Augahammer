@@ -124,6 +124,27 @@ fn areaportal_suggestion_check_and_fixes() {
 }
 
 #[test]
+fn a_lift_asks_for_no_areaportal() {
+    let mut s = two_rooms();
+    let v = DVec3::new;
+    let kv = |k: &str, v: &str| (k.to_owned(), v.to_owned());
+    let asked = |s: &super::sample::Sample, id| {
+        areaportals::suggest(&s.doc, None, &no_model, true).iter().any(|p| p.door == Some(id))
+    };
+    let deck = super::sample::block(&mut s.doc, v(200.0, 200.0, 0.0), v(296.0, 296.0, 4.0), super::sample::WALL);
+    let up = [kv("movedir", "-90 0 0")];
+    let lift = s.doc.tie_to_entity(&[ObjRef::Solid(deck)], "func_movelinear", &up).expect("lift");
+    assert!(!asked(&s, lift), "the platform of a lift closes nothing");
+    // The same class as a panel that goes up into the wall is a door, as the one of the sample.
+    let door = s.door;
+    s.doc.update_entity(door, |e| {
+        e.classname = "func_movelinear".to_owned();
+        e.set("movedir", "-90 0 0");
+    });
+    assert!(asked(&s, door));
+}
+
+#[test]
 fn audits_lights_and_applies_fixes() {
     let mut s = two_rooms();
     let a = lights::audit(&s.doc, &know());
@@ -164,6 +185,14 @@ fn light_inconsistency_and_sun() {
         let spot = [kv("_light", "255 220 180 900")];
         s.doc.create_point_entity("light_spot", DVec3::new(x, 450.0, 218.0), &spot).expect("spot");
     }
+    // The same lamps in the other room, all stronger: that room was wanted brighter.
+    for x in [100.0, 200.0, 300.0] {
+        s.doc
+            .create_point_entity("prop_static", DVec3::new(x, 450.0, 240.0), &[kv("model", "models/props/lamp01.mdl")])
+            .expect("lamp");
+        let value = [kv("_light", "255 220 180 600")];
+        s.doc.create_point_entity("light", DVec3::new(x, 450.0, 220.0), &value).expect("light");
+    }
     super::sample::block(&mut s.doc, DVec3::new(0.0, 0.0, 300.0), DVec3::new(64.0, 64.0, 316.0), "TOOLS/TOOLSSKYBOX");
     let a = lights::audit(&s.doc, &know());
     let odd = a.findings.iter().filter(|f| f.code == "light_inconsistent").count();
@@ -176,11 +205,23 @@ fn light_inconsistency_and_sun() {
 }
 
 #[test]
+fn a_lit_button_is_no_lamp() {
+    let mut s = two_rooms();
+    let v = DVec3::new;
+    let before = lights::audit(&s.doc, &know()).fixtures;
+    let plate = super::sample::block(&mut s.doc, v(600.0, 200.0, 96.0), v(616.0, 204.0, 112.0), "lights/red001");
+    assert_eq!(lights::audit(&s.doc, &know()).fixtures, before + 1, "a lit brush of the world is a lamp");
+    s.doc.tie_to_entity(&[ObjRef::Solid(plate)], "func_button", &[]).expect("tie");
+    assert_eq!(lights::audit(&s.doc, &know()).fixtures, before, "a lit button is not");
+}
+
+#[test]
 fn names_of_fixtures() {
     assert!(lamp_model("models/props_c17/light_cagelight02_on.mdl"));
     assert!(lamp_model("models/props_interiors/Furniture_Lamp01a.mdl"));
     assert!(!lamp_model("models/props_c17/oildrum001.mdl"));
     assert!(light_material_by_name("lights/white001"));
+    assert!(lights::only_glows("LIGHTS\\white") && !lights::only_glows("lights/white001"));
     assert!(!light_material_by_name("tools/toolslight"));
     assert!(!light_material_by_name("brick/brickwall001a"));
 }

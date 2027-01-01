@@ -1,5 +1,7 @@
 //! What a map needs and the game does not have: clean surfaces, signs, and objects made of brushes.
 
+use std::collections::HashMap;
+
 use glam::{DVec2, DVec3};
 use hp_app::AppState;
 use hp_editor::{EditError, ObjRef, SelectOp};
@@ -170,7 +172,7 @@ fn rgb(text: &str) -> R<Rgb> {
     parts.try_into().map_err(|_| wrong())
 }
 
-fn opt_rgb(a: &Args<'_>, key: &str) -> R<Option<Rgb>> {
+pub(super) fn opt_rgb(a: &Args<'_>, key: &str) -> R<Option<Rgb>> {
     a.opt_str(key, 32)?.map(|c| rgb(c).map_err(|e| format!("{key}: {e}"))).transpose()
 }
 
@@ -399,6 +401,44 @@ fn create_sign(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     Ok(ToolResult::json(out))
 }
 
+/// The size in pixels of a material whose whole picture goes on a face.
+pub(super) type Sizes<'a> = &'a dyn Fn(&str) -> Option<(u32, u32)>;
+
+/// The brushes of some parts at their place, and what they fill. `next` gives the ids of their sides.
+pub(super) fn brushes(
+    state: &AppState,
+    parts: &[Part],
+    (at, yaw): (DVec3, f64),
+    scale: f64,
+    size: Sizes<'_>,
+    next: &mut u32,
+) -> R<(Vec<Vec<Side>>, Aabb)> {
+    let lightmap = match state.settings.edit.default_lightmap_scale {
+        l if l > 0 => l,
+        _ => 16,
+    };
+    let mut solids: Vec<Vec<Side>> = Vec::with_capacity(parts.len());
+    let mut all = Aabb::EMPTY;
+    for p in parts {
+        let p = p.placed(at, yaw);
+        let mut id = || {
+            let id = *next;
+            *next = next.saturating_add(1);
+            id
+        };
+        let (mut sides, fitted) = p.sides(yaw, scale, lightmap, &mut id).map_err(|e| e.to_string())?;
+        let geom = build_solid(&sides);
+        for i in fitted {
+            if let (Some(f), Some((w, h))) = (geom.face_for_side(i), size(&sides[i].material)) {
+                fit_texture(&mut sides[i], &f.vertices, w, h, 1.0, 1.0);
+            }
+        }
+        all = geom.vertices().fold(all, |b, v| Aabb::from_points([b.min.min(v), b.max.max(v)]));
+        solids.push(sides);
+    }
+    Ok((solids, all))
+}
+
 /// Makes one entity per place, selected, in one undo step.
 fn place(
     state: &mut AppState,
@@ -407,37 +447,11 @@ fn place(
     places: &[(DVec3, f64)],
     scale: f64,
     (class, keyvalues): (&str, &[(String, String)]),
-    size: &dyn Fn(&str) -> Option<(u32, u32)>,
+    size: Sizes<'_>,
 ) -> R<(Vec<u32>, Vec<Aabb>)> {
-    let lightmap = match state.settings.edit.default_lightmap_scale {
-        l if l > 0 => l,
-        _ => 16,
-    };
     let mut next = state.doc.peek_next_side_id();
-    let (mut objects, mut bounds) = (Vec::new(), Vec::new());
-    for (at, yaw) in places {
-        let mut solids: Vec<Vec<Side>> = Vec::with_capacity(parts.len());
-        let mut all = Aabb::EMPTY;
-        for p in parts {
-            let p = p.placed(*at, *yaw);
-            let mut id = || {
-                let id = next;
-                next = next.saturating_add(1);
-                id
-            };
-            let (mut sides, fitted) = p.sides(*yaw, scale, lightmap, &mut id).map_err(|e| e.to_string())?;
-            let geom = build_solid(&sides);
-            for i in fitted {
-                if let (Some(f), Some((w, h))) = (geom.face_for_side(i), size(&sides[i].material)) {
-                    fit_texture(&mut sides[i], &f.vertices, w, h, 1.0, 1.0);
-                }
-            }
-            all = geom.vertices().fold(all, |b, v| Aabb::from_points([b.min.min(v), b.max.max(v)]));
-            solids.push(sides);
-        }
-        objects.push(solids);
-        bounds.push(all);
-    }
+    let built = places.iter().map(|p| brushes(state, parts, *p, scale, size, &mut next)).collect::<R<Vec<_>>>()?;
+    let (objects, bounds): (Vec<_>, Vec<_>) = built.into_iter().unzip();
     let ids = edit(state, tool, |doc| {
         let ids: Vec<u32> = objects
             .into_iter()
@@ -448,6 +462,47 @@ fn place(
         Ok::<_, EditError>(ids)
     })?;
     Ok((ids, bounds))
+}
+
+/// What is known of the materials of some parts: the size of the pictures shown whole, and a word on each that misses.
+pub(super) fn known(state: &mut AppState, parts: &[&Part]) -> (HashMap<String, (u32, u32)>, Vec<String>) {
+    let mut names: Vec<String> =
+        parts.iter().flat_map(|p| p.skins.iter().map(|s| &s.material).chain([&p.material])).cloned().collect();
+    names.sort_unstable();
+    names.dedup();
+    let mut notes: Vec<String> = names.iter().filter_map(|m| material_warning(state, m)).collect();
+    let mut sizes = HashMap::new();
+    for s in parts.iter().flat_map(|p| &p.skins).filter(|s| s.fit) {
+        if sizes.contains_key(&s.material) {
+            continue;
+        }
+        let info = state.assets.material_info_now(&s.material).filter(|i| i.width > 0 && i.height > 0);
+        if info.is_none() {
+            notes.push(format!("the size of {} is not known yet: use fit_texture on its faces later", s.material));
+        }
+        sizes.insert(s.material.clone(), info.map_or((512, 512), |i| (i.width, i.height)));
+    }
+    (sizes, notes)
+}
+
+/// The materials of an object: those asked for, over the current one.
+pub(super) fn object_look(state: &AppState, a: &Args<'_>) -> R<Look> {
+    let main = match a.opt_str("material", MAX_NAME)? {
+        Some(m) => material_name(m)?,
+        None => state.current_material.clone(),
+    };
+    look(a, &Look { accent: main.clone(), dark: main.clone(), glass: main.clone(), front: None, main })
+}
+
+/// A list of parts as build_object takes them.
+pub(super) fn parts_list(a: &Args<'_>, key: &str, base: &Look) -> R<Vec<Part>> {
+    let list = a.get(key).and_then(Value::as_array).filter(|l| !l.is_empty() && l.len() <= MAX_OBJECT_PARTS);
+    let list = list.ok_or_else(|| format!("{key} must be a list of 1 to {MAX_OBJECT_PARTS} parts"))?;
+    let mut all = Vec::new();
+    for (i, v) in list.iter().enumerate() {
+        all.extend(part(v, base).map_err(|e| format!("{key}[{i}]: {e}"))?);
+    }
+    Ok(all)
 }
 
 fn points(v: &Args<'_>, least: usize) -> R<Vec<DVec3>> {
@@ -582,18 +637,8 @@ fn skins(faces: &Map<String, Value>, parts: &mut [Part]) -> R<()> {
 }
 
 fn build_object(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
-    let main = match a.opt_str("material", MAX_NAME)? {
-        Some(m) => material_name(m)?,
-        None => state.current_material.clone(),
-    };
-    let base = Look { accent: main.clone(), dark: main.clone(), glass: main.clone(), front: None, main };
-    let base = look(a, &base)?;
-    let list = a.get("parts").and_then(Value::as_array).filter(|l| !l.is_empty() && l.len() <= MAX_OBJECT_PARTS);
-    let list = list.ok_or_else(|| format!("parts must be a list of 1 to {MAX_OBJECT_PARTS} parts"))?;
-    let mut all = Vec::new();
-    for (i, v) in list.iter().enumerate() {
-        all.extend(part(v, &base).map_err(|e| format!("parts[{i}]: {e}"))?);
-    }
+    let base = object_look(state, a)?;
+    let all = parts_list(a, "parts", &base)?;
     let places = match a.get("copies") {
         Some(_) if a.get("at").is_some() || a.get("yaw").is_some() => {
             return Err("give copies, or at and yaw".to_owned());
@@ -616,22 +661,7 @@ fn build_object(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     check_class(&class)?;
     let keyvalues = a.keyvalues("keyvalues")?;
     let scale = a.opt_f64("texture_scale", 0.01, 16.0)?.unwrap_or(0.25);
-    let mut names: Vec<String> =
-        all.iter().flat_map(|p| p.skins.iter().map(|s| &s.material).chain([&p.material])).cloned().collect();
-    names.sort_unstable();
-    names.dedup();
-    let mut notes: Vec<String> = names.iter().filter_map(|m| material_warning(state, m)).collect();
-    let mut sizes = std::collections::HashMap::new();
-    for s in all.iter().flat_map(|p| &p.skins).filter(|s| s.fit) {
-        if sizes.contains_key(&s.material) {
-            continue;
-        }
-        let info = state.assets.material_info_now(&s.material).filter(|i| i.width > 0 && i.height > 0);
-        if info.is_none() {
-            notes.push(format!("the size of {} is not known yet: use fit_texture on its faces later", s.material));
-        }
-        sizes.insert(s.material.clone(), info.map_or((512, 512), |i| (i.width, i.height)));
-    }
+    let (sizes, notes) = known(state, &all.iter().collect::<Vec<_>>());
     let extent =
         all.iter().flat_map(|p| &p.points).fold(Aabb::EMPTY, |b, p| Aabb::from_points([b.min.min(*p), b.max.max(*p)]));
     let mut out = json!({ "brushes_each": all.len(), "size": super::tools::v3(extent.size()) });

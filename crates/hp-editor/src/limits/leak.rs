@@ -1133,7 +1133,11 @@ fn flood(index: &Index, input: &LeakInput, usable: &[&SealBrush], cancel: &Atomi
             }
         }
         let Some((p, node)) = placed else {
-            report.in_solid.push(seed.entity);
+            // The origin of a brush entity is a pivot: that of a closed door is often in its areaportal.
+            let pivot = |c: &str| seed.class.get(..c.len()).is_some_and(|s| s.eq_ignore_ascii_case(c));
+            if !pivot("func_") && !pivot("trigger_") {
+                report.in_solid.push(seed.entity);
+            }
             continue;
         };
         let reached = match node {
@@ -1779,8 +1783,10 @@ mod tests {
         let r = run(b.clone(), vec![start.clone()]);
         assert!(r.in_solid.is_empty(), "nudged out of the pillar");
         let other = LeakSeed { class: "info_target".into(), ..start };
-        let r = run(b, vec![other]);
+        let r = run(b.clone(), vec![other.clone()]);
         assert_eq!(r.in_solid, vec![9]);
+        let r = run(b, vec![LeakSeed { class: "func_door".into(), ..other }]);
+        assert!(r.in_solid.is_empty(), "the pivot of a brush entity may be anywhere");
     }
 
     #[test]

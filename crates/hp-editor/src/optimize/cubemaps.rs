@@ -1319,8 +1319,9 @@ fn findings(doc: &Document, r: &CubemapReport) -> Vec<Finding> {
                     "cubemap_floor",
                     Impact::Low,
                     format!(
-                        "env_cubemap {} at {at} is only {gap:.0} units above the floor: reflections look as seen \
-                         from the ground. Raise it to eye height ({EYE_HEIGHT:.0} to 72 units above the floor).",
+                        "env_cubemap {} at {at} is only {gap:.0} units above what is under it (the floor or an object): \
+                         reflections look as seen from the ground. Raise it to eye height ({EYE_HEIGHT:.0} to 72 units \
+                         above the floor), away from objects.",
                         p.id
                     ),
                 )

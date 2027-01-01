@@ -507,6 +507,15 @@ impl CompileDialog {
         self.batch.is_running()
     }
 
+    /// Follows a running compile while the window is hidden and nothing is drawn.
+    pub fn follow(&mut self, ctx: &egui::Context, state: &mut AppState) {
+        self.poll(ctx, state);
+        self.publish_runtime(state);
+        if self.is_running() || self.pending.is_some() {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+    }
+
     pub fn show(&mut self, ctx: &egui::Context, state: &mut AppState) {
         self.batch.show(ctx, state);
         self.poll(ctx, state);

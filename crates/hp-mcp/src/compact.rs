@@ -47,6 +47,8 @@ const CALL_NOTE: &str = "Each call is {tool, args, fields?}. A string argument \
     first error.";
 
 /// `arguments` is the word of MCP itself: a client may write it for `args`.
+/// What is shown of an answer that has none of the fields asked for.
+const WRONG_FIELDS_CHARS: usize = 800;
 const CALL_KEYS: [&str; 4] = ["tool", "args", "arguments", "fields"];
 
 fn run_schema() -> Value {
@@ -184,22 +186,29 @@ fn words(text: &str) -> Vec<String> {
     out
 }
 
-/// Where a word of the text starts with `word`.
+/// Where a word of the text starts with `word`. A short one must be the whole word: a car is not a carve.
 fn word_at(text: &str, word: &str) -> Option<usize> {
     let starts = |i: usize| !text[..i].chars().next_back().is_some_and(char::is_alphanumeric);
-    text.match_indices(word).map(|(i, _)| i).find(|i| starts(*i))
+    let whole = |i: usize| text[i..].split(|c: char| !c.is_alphanumeric()).next().is_some_and(|w| stem(w) == word);
+    text.match_indices(word).map(|(i, _)| i).find(|i| starts(*i) && (word.len() > 3 || whole(*i)))
 }
 
-fn match_score(word: &str, category: &str, t: &ToolSpec, args: &str) -> f64 {
+fn holds(text: &str, word: &str) -> bool {
+    word.len() > 3 && text.contains(word) || word_at(text, word).is_some()
+}
+
+fn match_score(word: &str, category: &str, t: &ToolSpec, args: &str, choices: &str) -> f64 {
     let parts = t.name.split('_').count() as f64;
     let named = if t.name.split('_').any(|p| stem(p) == word) {
         10.0 + 4.0 / parts
-    } else if t.name.contains(word) {
+    } else if holds(&t.name.replace('_', " "), word) {
         6.0
-    } else if t.title.to_lowercase().contains(word) || category.contains(word) {
+    } else if holds(&t.title.to_lowercase(), word) || holds(category, word) {
         5.0
     } else if word_at(args, word).is_some() {
         3.0
+    } else if word_at(choices, word).is_some() {
+        2.0
     } else {
         0.0
     };
@@ -214,10 +223,17 @@ fn match_score(word: &str, category: &str, t: &ToolSpec, args: &str) -> f64 {
 
 /// The tools that fit the words best. A word found in few tools weighs more than a common one.
 pub fn search<'a>(catalog: &'a Catalog, query: &str, limit: usize) -> Vec<&'a (&'static str, ToolSpec)> {
-    let args: Vec<String> = catalog.iter().map(|(_, t)| arg_names(&(t.schema)()).join(" ").replace('_', " ")).collect();
+    let args: Vec<(String, String)> = catalog
+        .iter()
+        .map(|(_, t)| {
+            let schema = (t.schema)();
+            (arg_names(&schema).join(" ").replace('_', " "), choices(&schema).join(" ").replace('_', " "))
+        })
+        .collect();
     let mut total = vec![0.0f64; catalog.len()];
     for word in words(query) {
-        let scores: Vec<f64> = catalog.iter().zip(&args).map(|((c, t), a)| match_score(&word, c, t, a)).collect();
+        let scores: Vec<f64> =
+            catalog.iter().zip(&args).map(|((c, t), (a, e))| match_score(&word, c, t, a, e)).collect();
         let hits = scores.iter().filter(|s| **s > 0.0).count().max(1);
         let weight = (1.0 + catalog.len() as f64 / hits as f64).ln();
         for (t, s) in total.iter_mut().zip(&scores) {
@@ -231,6 +247,21 @@ pub fn search<'a>(catalog: &'a Catalog, query: &str, limit: usize) -> Vec<&'a (&
 
 fn arg_names(schema: &Value) -> Vec<String> {
     schema.get("properties").and_then(Value::as_object).map(|p| p.keys().cloned().collect()).unwrap_or_default()
+}
+
+/// The words that the arguments take, those of their own fields too: kinds, modes, shapes.
+fn choices(schema: &Value) -> Vec<&str> {
+    match schema {
+        Value::Object(all) => all
+            .iter()
+            .flat_map(|(k, v)| match v.as_array().filter(|_| k == "enum") {
+                Some(list) => list.iter().filter_map(Value::as_str).collect(),
+                None => choices(v),
+            })
+            .collect(),
+        Value::Array(all) => all.iter().flat_map(choices).collect(),
+        _ => Vec::new(),
+    }
 }
 
 fn is_required(schema: &Value, name: &str) -> bool {
@@ -501,7 +532,7 @@ pub fn shorten(result: ToolResult) -> ToolResult {
     ToolResult { content, structured: None, is_error: false }
 }
 
-fn answer_text(result: &ToolResult, fields: &[String], max: usize) -> String {
+fn answer_text(result: &ToolResult, fields: &[String], mut max: usize) -> String {
     let value = value_of(result);
     let mut note = String::new();
     let value = if fields.is_empty() || value.is_string() {
@@ -509,13 +540,18 @@ fn answer_text(result: &ToolResult, fields: &[String], max: usize) -> String {
     } else {
         let paths: Vec<Vec<&str>> = fields.iter().map(|f| f.split('.').collect()).collect();
         let slices: Vec<&[&str]> = paths.iter().map(Vec::as_slice).collect();
-        let kept = pick(&value, &slices);
+        let mut kept = pick(&value, &slices);
         // Many answers leave out what they have nothing to say about: only a path that stops halfway, or an answer
         // without any of the fields, is a mistake.
         let nothing = !paths.iter().any(|p| reaches(&value, p));
         let halfway = |p: &[&str]| !reaches(&value, p) && reaches(&value, &p[..1]);
         if let Some((wrong, _)) = fields.iter().zip(&paths).find(|(_, p)| nothing || halfway(p)) {
             note = format!("\n[no field \"{wrong}\", the answer has: {}]", paths_of(&value).join(", "));
+        }
+        // The call was carried out: what it made must not be lost for a wrong name.
+        if nothing {
+            max = max.min(WRONG_FIELDS_CHARS);
+            kept = value;
         }
         kept
     };
@@ -797,6 +833,7 @@ mod tests {
         assert!(wrong.contains('2'), "the other fields still come: {wrong}");
         let wrong = ask(json!(["totals"]));
         assert!(wrong.contains("no field \"totals\"") && wrong.contains("none, total]"), "{wrong}");
+        assert!(wrong.contains("\"power\":3"), "the answer comes whole, the call was made: {wrong}");
         let optional = ask(json!(["total", "placement_note"]));
         assert!(optional.contains('2') && !optional.contains("no field"), "{optional}");
         let right = ask(json!(["list.face.solid", "none.anything"]));

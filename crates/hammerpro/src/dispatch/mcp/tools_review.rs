@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use glam::{DVec3, Vec3A};
 use hp_app::AppState;
 use hp_app::foliage::is_tool_material;
-use hp_editor::optimize::lights::{lamp_model, light_material_by_name};
+use hp_editor::optimize::lights::{lamp_model, light_material_by_name, only_glows};
 use hp_editor::{FaceRef, ObjRef, Owner, Severity};
 use hp_geom::Aabb;
 use hp_light::lights::{LightSet, collect};
@@ -22,6 +22,8 @@ const RAYS: usize = 24;
 const DARK: f64 = 4.0;
 /// Twice full white: brighter lightmaps are cut there without HDR.
 const BURNT: f64 = 510.0;
+/// How far a glowing face lights the floor, which is not measured: no place is called dark up to there.
+const GLOW_REACH: f64 = 384.0;
 const EMPTY: f64 = 256.0;
 const BARE: f64 = 384.0;
 const SLOT: f64 = 64.0;
@@ -182,8 +184,11 @@ fn median(sorted: &[f64], at: f64) -> f64 {
     sorted.get(((sorted.len().max(1) - 1) as f64 * at).round() as usize).copied().unwrap_or(0.0)
 }
 
+/// Made for tests. The screens, water and glass that Half-Life 2 keeps in the same folder are not.
 fn is_dev(m: &str) -> bool {
-    m.starts_with("dev/") || m.starts_with("debug/") || m.starts_with("hammerpro/")
+    const REAL: [&str; 6] = ["monitor", "screen", "water", "glass", "overlay", "sprite"];
+    (m.starts_with("dev/") || m.starts_with("debug/") || m.starts_with("hammerpro/"))
+        && !REAL.iter().any(|w| m.contains(w))
 }
 
 /// World units one texel covers along each texture axis, measured on the face itself.
@@ -205,7 +210,8 @@ fn textures(state: &AppState, seen: &Seen, out: &mut Rows) {
     let dev = seen.sorted(|f| is_dev(&f.material));
     let share = seen.share(|f| is_dev(&f.material));
     if !dev.is_empty() {
-        let what = format!("{share:.0}% of what a player sees has a dev texture");
+        let share_text = if share < 1.0 { "less than 1".to_owned() } else { format!("{share:.0}") };
+        let what = format!("{share_text}% of what a player sees has a dev texture");
         let r = row(
             "dev_textures",
             50.0 + share / 4.0,
@@ -428,7 +434,15 @@ fn lighting(state: &AppState, places: &[Spot], outdoor: bool, region: Option<Aab
         .map(|(id, n)| (*id, &n.entity))
         .filter(|(_, e)| matches!(e.classname.as_str(), "light" | "light_spot") && inside(e))
         .collect();
-    let glowing = scene.solids().iter().any(|(_, n)| n.solid.sides.iter().any(|s| light_material_by_name(&s.material)));
+    let lights_up = |m: &str| light_material_by_name(m) && !only_glows(m);
+    let glow: Vec<DVec3> = scene
+        .solids()
+        .iter()
+        .flat_map(|(_, n)| n.geom.faces.iter().map(move |f| (f, &n.solid.sides)))
+        .filter(|(f, sides)| sides.get(f.side_index).is_some_and(|s| lights_up(&s.material)))
+        .map(|(f, _)| f.center())
+        .collect();
+    let glowing = !glow.is_empty();
     if set.lights.is_empty() && set.sky == Default::default() {
         if !glowing {
             let todo = "create_entity light near a lamp prop (light_ceiling models), light_environment for an open sky";
@@ -455,7 +469,11 @@ fn lighting(state: &AppState, places: &[Spot], outdoor: bool, region: Option<Aab
         let at = forever.iter().filter_map(|id| scene.entity(*id)?.entity.origin()).collect::<Vec<_>>();
         out.fix.push(r.at(at).objects(forever.into_iter().map(ObjRef::Entity)));
     }
-    let levels: Vec<(f64, &Spot)> = places.iter().map(|s| (light_at(state, &set, s), s)).collect();
+    let level = |s: &Spot| {
+        let lit = glow.iter().any(|g| g.distance(s.eye()) < GLOW_REACH);
+        light_at(state, &set, s).max(if lit { DARK } else { 0.0 })
+    };
+    let levels: Vec<(f64, &Spot)> = places.iter().map(|s| (level(s), s)).collect();
     let mut sorted: Vec<f64> = levels.iter().map(|l| l.0).collect();
     sorted.sort_by(f64::total_cmp);
     let area = |of: &dyn Fn(f64, &Spot) -> bool| levels.iter().filter(|l| of(l.0, l.1)).map(|l| l.1.area).sum::<f64>();
@@ -465,7 +483,7 @@ fn lighting(state: &AppState, places: &[Spot], outdoor: bool, region: Option<Aab
         [false, true].map(|sky| percent(area(&|l, s| s.sky == sky && l < DARK), area(&|_, s| s.sky == sky)));
     let (dark, place) = if roofed >= open { (roofed, "under a roof") } else { (open, "under the sky") };
     let spots_of = |f: &dyn Fn(f64) -> bool| apart(levels.iter().filter(|l| f(l.0)).map(|l| l.1.eye()), 384.0, 4);
-    if dark >= 5.0 && !glowing {
+    if dark >= 5.0 {
         let what = format!("{dark:.0}% of the floor {place} gets almost no direct light");
         let todo = "add a lamp with its light where a player must go, or a dim light (brightness 30 to 80) to keep the \
              shapes readable; leave black only what hides on purpose";
@@ -588,6 +606,33 @@ fn copies(state: &AppState, region: Option<Aabb>, out: &mut Rows) {
     }
 }
 
+/// Whether the game has no picture for a sky: it has the six sides, for plain or for HDR light.
+fn sky_missing(name: &str, mut picture: impl FnMut(&str) -> bool) -> bool {
+    let whole = |set: &str, picture: &mut dyn FnMut(&str) -> bool| {
+        ["up", "ft", "rt"].iter().all(|side| picture(&format!("skybox/{name}{set}{side}")))
+    };
+    !name.eq_ignore_ascii_case("painted") && !whole("", &mut picture) && !whole("_hdr", &mut picture)
+}
+
+/// A sky without its pictures: the game draws a checkerboard, or the compiler takes another sky.
+fn sky(state: &mut AppState, out: &mut Rows) {
+    let name = state.doc.scene().world().get("skyname").unwrap_or_default().trim().to_owned();
+    if state.assets.status() != hp_app::state::AssetStatus::Ready {
+        return;
+    }
+    let picture = |m: &str| state.assets.material_info_now(m).is_some_and(|i| !i.missing && i.width > 0);
+    if name.is_empty() || sky_missing(&name, picture) {
+        let what = if name.is_empty() {
+            "the map has no skyname".to_owned()
+        } else {
+            format!("the sky {name} is not in the game content, or misses its pictures")
+        };
+        let todo =
+            "set_map_properties with a skyname that search_materials skybox/ finds, without its last two letters";
+        out.fix.push(row("sky_missing", 80.0, what, todo));
+    }
+}
+
 /// What a finished map has and this one lacks.
 fn missing(state: &AppState, outdoor: bool, far: f64, out: &mut Rows) {
     let scene = state.doc.scene();
@@ -696,6 +741,9 @@ fn review_map(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     copies(state, region, &mut out);
     if region.is_none() {
         missing(state, outdoor, seen.far, &mut out);
+        if outdoor {
+            sky(state, &mut out);
+        }
     }
     for rows in [&mut out.fix, &mut out.improve] {
         rows.retain(|r| {
@@ -752,6 +800,16 @@ mod tests {
     }
 
     #[test]
+    fn a_screen_of_the_dev_folder_is_no_test_texture() {
+        for m in ["dev/dev_measuregeneric01b", "dev/reflectivity_30", "debug/debugempty", "hammerpro/missing"] {
+            assert!(is_dev(m), "{m}");
+        }
+        for m in ["dev/dev_combinemonitor_1", "dev/dev_glassfrosted01a", "dev/dev_water2", "brick/brickwall001a"] {
+            assert!(!is_dev(m), "{m}");
+        }
+    }
+
+    #[test]
     fn a_poor_room_is_told_what_it_lacks() {
         let mut s = hp_app::testing::test_state();
         let region = room(&mut s, "dev/dev_measuregeneric01b");
@@ -772,6 +830,14 @@ mod tests {
         assert!(
             err(&mut s, "review_map", json!({ "region": { "min": [9, 0, 0], "max": [0, 9, 9] } })).contains("lowest")
         );
+    }
+
+    #[test]
+    fn a_sky_without_its_pictures_is_told() {
+        let game = |m: &str| m.starts_with("skybox/day") || m.starts_with("skybox/dusk_hdr") || m == "skybox/halfup";
+        for (name, missing) in [("day", false), ("dusk", false), ("painted", false), ("half", true), ("black", true)] {
+            assert_eq!(sky_missing(name, game), missing, "{name}");
+        }
     }
 
     #[test]
@@ -831,6 +897,14 @@ mod tests {
         let row = r["fix"].as_array().unwrap().iter().find(|x| x["code"] == "dark_places").expect("dark_places");
         assert!(row["what"].as_str().unwrap().starts_with("100% of the floor under a roof"), "{row}");
         assert!((4000.0..4192.0).contains(&row["at"][0][0].as_f64().unwrap()), "{row}");
+        // A glowing face lights the places around it, and only these.
+        for (x, dark) in [(3100, true), (4020, false)] {
+            let lamp = json!({ "min": [x, 20, 40], "max": [x + 8, 28, 48], "material": "lights/white002" });
+            ok(&mut s, "create_brush", lamp);
+            let found = codes(&ok(&mut s, "review_map", all.clone()), "fix").contains(&"dark_places".to_owned());
+            assert_eq!(found, dark, "lamp at {x}");
+        }
+        assert!(s.doc.undo() && s.doc.undo());
         let lamp = [("_light", "255 255 255 200"), ("_quadratic_attn", "1")].map(|(k, v)| (k.to_owned(), v.to_owned()));
         s.doc.create_point_entity("light", DVec3::new(4096.0, 96.0, 110.0), &lamp).unwrap();
         assert!(!codes(&ok(&mut s, "review_map", all), "fix").contains(&"dark_places".to_owned()));

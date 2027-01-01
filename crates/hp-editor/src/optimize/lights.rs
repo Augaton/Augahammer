@@ -9,6 +9,8 @@ use crate::{Document, EditError, EditResult, Id};
 const NEAR_PROP: f64 = 96.0;
 const NEAR_TEXTURE: f64 = 64.0;
 const MOVE_REACH: f64 = 512.0;
+/// Lamps are compared up to there, when nothing stands between them.
+const SEEN_TOGETHER: f64 = 1536.0;
 const REDUNDANT: f64 = 24.0;
 const SPOT_WALL: f64 = 20.0;
 
@@ -49,6 +51,13 @@ pub fn light_material_by_name(material: &str) -> bool {
     m.starts_with("lights/")
         || m.contains("/lights/")
         || ["light", "lamp", "fluor", "neon"].iter().any(|w| last.contains(w)) && !last.contains("lightmap")
+}
+
+/// Materials of lights/ that the lights.rad of the game does not name: they look lit, and light nothing at compile.
+pub fn only_glows(material: &str) -> bool {
+    let m = material.to_ascii_lowercase().replace('\\', "/");
+    ["lights/white", "lights/combine_lightpanel001", "lights/fluorescent001a"].contains(&m.as_str())
+        || m.starts_with("lights/") && m.ends_with("_noglow")
 }
 
 pub fn lamp_model(model: &str) -> bool {
@@ -222,7 +231,10 @@ pub fn fixtures(doc: &Document, k: &LightKnowledge<'_>, idx: &SolidIndex) -> Vec
         if let Owner::Entity(owner) = n.owner
             && doc.scene.entity(owner).is_some_and(|e| {
                 let c = e.entity.classname.to_ascii_lowercase();
-                c.starts_with("trigger_") || c.starts_with("func_areaportal") || c == "func_occluder"
+                c.starts_with("trigger_")
+                    || c.starts_with("func_areaportal")
+                    || c == "func_occluder"
+                    || matches!(c.as_str(), "func_button" | "func_rot_button" | "momentary_rot_button")
             })
         {
             continue;
@@ -340,14 +352,12 @@ pub fn audit(doc: &Document, k: &LightKnowledge<'_>) -> LightAudit {
         }
         g
     };
-    let group_value = |key: &Lamp<'_>| -> Option<([f64; 3], f64)> {
-        let members = groups.get(key)?;
-        if members.is_empty() {
-            return None;
-        }
+    let middle = |members: &[usize]| {
         let rgb = [0, 1, 2].map(|c| median(members.iter().map(|m| ls[*m].rgb[c]).collect()));
-        Some((rgb, median(members.iter().map(|m| ls[*m].brightness).collect())))
+        (rgb, median(members.iter().map(|m| ls[*m].brightness).collect()))
     };
+    let group_value =
+        |key: &Lamp<'_>| -> Option<([f64; 3], f64)> { groups.get(key).filter(|m| !m.is_empty()).map(|m| middle(m)) };
     for (li, l) in ls.iter().enumerate() {
         let obj = vec![ObjRef::Entity(l.id)];
         let blocked_world = idx.contains(l.origin).is_some();
@@ -524,13 +534,25 @@ pub fn audit(doc: &Document, k: &LightKnowledge<'_>) -> LightAudit {
         if members.len() < 3 {
             continue;
         }
-        let Some((rgb, b)) = group_value(key) else { continue };
-        let value = light_text(rgb, b);
         for &m in members {
             let l = &ls[m];
             if l.named {
                 continue;
             }
+            // Another room may have its own light: only lamps that one sees together must match.
+            let peers: Vec<usize> = members
+                .iter()
+                .copied()
+                .filter(|o| {
+                    let to = ls[*o].origin;
+                    *o == m || to.distance(l.origin) < SEEN_TOGETHER && idx.clear_line(l.origin, to)
+                })
+                .collect();
+            if peers.len() < 3 {
+                continue;
+            }
+            let (rgb, b) = middle(&peers);
+            let value = light_text(rgb, b);
             let ratio = if b > 0.0 { l.brightness / b } else { 1.0 };
             let off_color = chroma_distance(l.rgb, rgb) > 0.08;
             if !(0.5..=2.0).contains(&ratio) || off_color {
@@ -541,11 +563,11 @@ pub fn audit(doc: &Document, k: &LightKnowledge<'_>) -> LightAudit {
                         "light_inconsistent",
                         Impact::Medium,
                         format!(
-                            "Light {} at {} does not match the other {} lights of the same lamp ({}): it uses {} where they \
-                             use {value}. Identical lamps should give the same light.",
+                            "Light {} at {} does not match the other {} lights of the same lamp ({}) around it: it uses {} \
+                             where they use {value}. Identical lamps in one place should give the same light.",
                             l.id,
                             fmt_point(l.origin),
-                            members.len() - 1,
+                            peers.len() - 1,
                             short_key(key.0),
                             light_text(l.rgb, l.brightness)
                         ),
@@ -556,7 +578,7 @@ pub fn audit(doc: &Document, k: &LightKnowledge<'_>) -> LightAudit {
                     .args(vec![
                         l.id.to_string(),
                         fmt_point(l.origin),
-                        (members.len() - 1).to_string(),
+                        (peers.len() - 1).to_string(),
                         short_key(key.0),
                         light_text(l.rgb, l.brightness),
                         value.clone(),

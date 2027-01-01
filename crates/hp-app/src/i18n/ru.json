@@ -6885,6 +6885,8 @@
   "shell.undo.mcp_create_overlay": "MCP: создать наложение",
   "shell.undo.mcp_create_path": "MCP: создать путь",
   "shell.undo.mcp_build_object": "MCP: создать объект",
+  "shell.undo.mcp_build_mechanism": "MCP: создать механизм",
+  "shell.undo.mcp_hang_lamps": "MCP: повесить лампы",
   "shell.undo.mcp_create_sign": "MCP: создать табличку",
   "shell.undo.mcp_create_surface": "MCP: создать поверхность",
   "shell.undo.mcp_create_pipe": "MCP: создать канал",

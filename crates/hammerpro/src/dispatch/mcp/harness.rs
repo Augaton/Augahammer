@@ -16,11 +16,18 @@ pub(crate) struct TestHost {
     pub(crate) executed: Vec<Action>,
     pub(crate) text: String,
     pub(crate) clicks: usize,
+    pub(crate) undrawn: Option<std::time::Duration>,
 }
 
 impl TestHost {
     pub(crate) fn new() -> Self {
-        Self { state: hp_app::testing::test_state(), executed: Vec::new(), text: String::new(), clicks: 0 }
+        Self {
+            state: hp_app::testing::test_state(),
+            executed: Vec::new(),
+            text: String::new(),
+            clicks: 0,
+            undrawn: None,
+        }
     }
 
     fn quadrant(&self, i: usize) -> hp_app::QuadrantView {
@@ -36,6 +43,10 @@ fn quadrant_rect(i: usize) -> Rect {
 pub(crate) const WINDOW: egui::Vec2 = egui::vec2(1600.0, 900.0);
 
 impl UiHost for TestHost {
+    fn undrawn_for(&self) -> Option<std::time::Duration> {
+        self.undrawn
+    }
+
     fn state(&mut self) -> &mut AppState {
         &mut self.state
     }

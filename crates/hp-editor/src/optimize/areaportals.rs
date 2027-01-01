@@ -14,6 +14,7 @@ use crate::{Document, EditError, EditResult, Id};
 const PORTAL_CLASSES: [&str; 2] = ["func_areaportal", "func_areaportalwindow"];
 const MAX_THICK: f64 = 16.0;
 const MAX_OPENING: f64 = 512.0;
+const MAX_MOVING_DOOR: f64 = 48.0;
 const MAX_GROUPS: usize = 400;
 
 pub fn is_portal_class(class: &str) -> bool {
@@ -23,6 +24,19 @@ pub fn is_portal_class(class: &str) -> bool {
 pub fn is_door_class(class: &str) -> bool {
     let c = class.to_ascii_lowercase();
     c.starts_with("func_door") || c == "prop_door_rotating" || c == "func_movelinear"
+}
+
+/// A func_movelinear is a door when it slides in its own plane. The platform of a lift moves through its thickness,
+/// and its cabin is no thin panel.
+fn closes_an_opening(e: &hp_vmf::Entity, b: &Aabb) -> bool {
+    if !e.classname.eq_ignore_ascii_case("func_movelinear") {
+        return true;
+    }
+    let angles = e.get("movedir").and_then(hp_vmf::parse_vec3).unwrap_or(DVec3::ZERO);
+    let (pitch, yaw) = (angles.x.to_radians(), angles.y.to_radians());
+    let way = DVec3::new(pitch.cos() * yaw.cos(), pitch.cos() * yaw.sin(), -pitch.sin());
+    let thin = thin_axis(b);
+    b.size()[thin] <= MAX_MOVING_DOOR && way[thin].abs() < 0.5
 }
 
 fn thin_axis(b: &Aabb) -> usize {
@@ -316,10 +330,10 @@ pub fn check(doc: &Document, vis: Option<&VisReport>, model: &dyn Fn(&hp_vmf::En
                 }
             },
             None => {
-                let door =
-                    doc.scene.entities.values().filter(|d| is_door_class(&d.entity.classname)).find(|d| {
-                        door_bounds(doc, d.entity.id, model).is_some_and(|db| db.intersects(&b.expand(16.0)))
-                    });
+                let door = doc.scene.entities.values().filter(|d| is_door_class(&d.entity.classname)).find(|d| {
+                    door_bounds(doc, d.entity.id, model)
+                        .is_some_and(|db| db.intersects(&b.expand(16.0)) && closes_an_opening(&d.entity, &db))
+                });
                 if let Some(d) = door {
                     push(
                         &mut out,
@@ -448,7 +462,7 @@ pub fn suggest(
     doors.sort_by_key(|n| n.entity.id);
     for d in doors {
         let Some(db) = door_bounds(doc, d.entity.id, model) else { continue };
-        if covered(&existing, &db) {
+        if !closes_an_opening(&d.entity, &db) || covered(&existing, &db) {
             continue;
         }
         let Some(fit) = fit_opening(doc, db) else { continue };
@@ -608,7 +622,10 @@ impl Document {
             .entities
             .values()
             .filter(|d| is_door_class(&d.entity.classname))
-            .find(|d| door_bounds(self, d.entity.id, model).is_some_and(|db| db.intersects(&b.expand(16.0))))
+            .find(|d| {
+                door_bounds(self, d.entity.id, model)
+                    .is_some_and(|db| db.intersects(&b.expand(16.0)) && closes_an_opening(&d.entity, &db))
+            })
             .map(|d| d.entity.id);
         let Some(door) = door else { return Ok(false) };
         self.tx("Link areaportal", |doc| {

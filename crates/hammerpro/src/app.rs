@@ -49,6 +49,9 @@ const DOCK_TABS: &str = "tabs";
 const OPTIONS_FIRST_ROW: f32 = 24.0;
 const MAX_DROPPED_MAPS: usize = 16;
 const IDLE_GAP: f32 = 0.1;
+/// A hidden window only runs about every quarter of a second: calls that follow each other are served in one go.
+const HIDDEN_BUDGET: std::time::Duration = std::time::Duration::from_millis(250);
+const HIDDEN_STEP: std::time::Duration = std::time::Duration::from_millis(2);
 
 pub struct HammerProApp {
     pub(crate) collaboration: crate::collaboration::Controller,
@@ -105,8 +108,10 @@ pub struct HammerProApp {
     emergency_saves: Vec<(TabId, PathBuf)>,
     low_memory_at: Option<Instant>,
     crash_context_at: Option<Instant>,
-    initial_open: Option<PathBuf>,
+    pub(crate) initial_open: Option<PathBuf>,
     first_frame: bool,
+    drawn_time: f64,
+    hidden_since: Option<Instant>,
     script: Option<std::collections::VecDeque<Step>>,
     script_command: Option<Command>,
     script_idle: Option<(Instant, u64)>,
@@ -425,6 +430,8 @@ impl HammerProApp {
             crash_context_at: None,
             initial_open: cli.open,
             first_frame: true,
+            drawn_time: f64::NAN,
+            hidden_since: None,
             script: cli.script.as_ref().map(|path| match std::fs::read_to_string(path) {
                 Ok(text) => match script::parse(&text) {
                     Ok(cmds) => script::expand(cmds),
@@ -674,22 +681,7 @@ impl HammerProApp {
             log::info!("graphics memory: the lighting preview, not shown, was freed");
         }
 
-        let AppState { assets, gfx, .. } = &mut self.state;
-        {
-            let _span = hp_app::runtime::Span::new("assets");
-            assets.begin_frame(ctx, gfx.as_mut());
-        }
-        self.report_assets();
-        self.poll_open(ctx);
-        let shared = self.collaboration.bound_tab();
-        if self.collaboration.active() {
-            let _span = hp_app::runtime::Span::new("team_mapping");
-            let controller = &mut self.collaboration;
-            if !self.tabs.with_document(&mut self.state, shared, |state| controller.tick(state, ctx, shared)) {
-                self.collaboration.stop(&mut self.state);
-            }
-        }
-        self.state.runtime.collaboration.active_map = self.collaboration.active() && shared == self.tabs.active_id();
+        self.advance(ctx);
 
         let openable = |e: &std::ffi::OsStr| ["vmf", "vmx", "vmm", "map"].iter().any(|x| e.eq_ignore_ascii_case(x));
         self.dropped_maps = ctx.input(|i| {
@@ -714,6 +706,26 @@ impl HammerProApp {
             }
         }
         crate::dispatch::tick(self, ctx);
+    }
+
+    /// Goes on whether a frame is drawn or not: the content, the maps being opened, team mapping.
+    fn advance(&mut self, ctx: &egui::Context) {
+        let AppState { assets, gfx, .. } = &mut self.state;
+        {
+            let _span = hp_app::runtime::Span::new("assets");
+            assets.begin_frame(ctx, gfx.as_mut());
+        }
+        self.report_assets();
+        self.poll_open(ctx);
+        let shared = self.collaboration.bound_tab();
+        if self.collaboration.active() {
+            let _span = hp_app::runtime::Span::new("team_mapping");
+            let controller = &mut self.collaboration;
+            if !self.tabs.with_document(&mut self.state, shared, |state| controller.tick(state, ctx, shared)) {
+                self.collaboration.stop(&mut self.state);
+            }
+        }
+        self.state.runtime.collaboration.active_map = self.collaboration.active() && shared == self.tabs.active_id();
     }
 
     fn report_assets(&mut self) {
@@ -1226,6 +1238,13 @@ impl HammerProApp {
                 self.exit_answered.clear();
                 self.continue_exit(ctx);
             }
+        } else {
+            return;
+        }
+        if self.hidden_since.is_some() {
+            // The question is asked in the window: show it.
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
     }
 
@@ -1248,6 +1267,12 @@ impl HammerProApp {
             Vec::new()
         };
         self.background.paint(ctx, &self.state.settings.ui, &holes);
+        self.settle(ctx);
+        self.screenshot_tick(ctx);
+    }
+
+    /// Carries out what was asked for and saves what must be, whether a frame is drawn or not.
+    fn settle(&mut self, ctx: &egui::Context) {
         if let Some(tool) = self.state.requested_tool.take() {
             self.switch_tool(tool);
         }
@@ -1307,8 +1332,42 @@ impl HammerProApp {
         if matches!(self.state.assets.status(), AssetStatus::Mounting) {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
+    }
 
-        self.screenshot_tick(ctx);
+    /// How long the window has not been drawn: minimized, or entirely behind another one on Wayland.
+    pub(crate) fn undrawn_for(&self) -> Option<std::time::Duration> {
+        self.hidden_since.map(|t| t.elapsed())
+    }
+
+    /// Stands for a frame while the window is not drawn: AI apps are served, a compile is followed, maps are saved.
+    fn hidden_frame(&mut self, ctx: &egui::Context) {
+        self.hidden_since.get_or_insert_with(Instant::now);
+        // The last drawn frame has handled its input: it must not count again.
+        ctx.input_mut(|i| {
+            i.events.clear();
+            i.raw.events.clear();
+            i.raw.dropped_files.clear();
+        });
+        let until = Instant::now() + HIDDEN_BUDGET;
+        loop {
+            let now = Instant::now();
+            let f = &mut self.state.frame;
+            f.dt = now.duration_since(self.last_frame).as_secs_f32().min(0.25);
+            f.time = now.duration_since(self.start).as_secs_f64();
+            f.index += 1;
+            self.last_frame = now;
+            while let Ok((severity, text)) = self.log_rx.try_recv() {
+                self.state.console.push(severity, text);
+            }
+            self.advance(ctx);
+            crate::dispatch::tick(self, ctx);
+            self.compile.follow(ctx, &mut self.state);
+            self.settle(ctx);
+            if now >= until || !self.pkg.mcp.in_use() {
+                break;
+            }
+            std::thread::sleep(HIDDEN_STEP);
+        }
     }
 
     pub(crate) fn begin_update_restart(&mut self, ctx: &egui::Context) {
@@ -1595,7 +1654,10 @@ impl HammerProApp {
             return;
         }
         let Some(steps) = self.script.as_mut() else { return };
-        if self.script_command.is_some() || self.script_input_frame == Some(self.state.frame.index) {
+        if self.hidden_since.is_some()
+            || self.script_command.is_some()
+            || self.script_input_frame == Some(self.state.frame.index)
+        {
             ctx.request_repaint();
             return;
         }
@@ -1869,7 +1931,22 @@ impl HammerProApp {
 }
 
 impl eframe::App for HammerProApp {
+    /// Called before every `ui`, and alone while the window is hidden. The time of the input only moves when a frame
+    /// is drawn, which tells one from the other.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if ctx.input(|i| i.time) != self.drawn_time {
+            return;
+        }
+        self.watch_native_failures();
+        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.hidden_frame(ctx))) {
+            self.emergency_save();
+            std::panic::resume_unwind(payload);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.drawn_time = ui.ctx().input(|i| i.time);
+        self.hidden_since = None;
         if let Some(mut config) = frame.wgpu_surface_config() {
             let present_mode = if self.state.settings.render.vsync {
                 wgpu::PresentMode::AutoVsync

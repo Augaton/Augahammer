@@ -235,7 +235,9 @@ impl Package for Render {
         let cap = r.frame_cap(focused, r.vsync, refresh);
         app.pkg.render.frame_cap = cap;
         check_adapter_notice(app);
-        if let Some(wait) = frame_wait(app.pkg.render.last_frame, now, cap) {
+        if app.undrawn_for().is_none()
+            && let Some(wait) = frame_wait(app.pkg.render.last_frame, now, cap)
+        {
             std::thread::sleep(wait);
         }
         app.pkg.render.last_frame = Some(Instant::now());

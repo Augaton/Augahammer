@@ -62,11 +62,13 @@ mod tools_health;
 mod tools_help;
 mod tools_history;
 mod tools_instances;
+mod tools_lamps;
 mod tools_layout;
 mod tools_livelink;
 mod tools_look;
 mod tools_loops;
 mod tools_make;
+mod tools_mechanism;
 mod tools_media;
 mod tools_meshdisp;
 mod tools_optimize;
@@ -139,15 +141,22 @@ enum Answer {
 }
 
 pub(crate) fn inject_input(app: &mut HammerProApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
-    app.pkg.mcp.ui.inject(ctx, raw);
+    // Input given to a window that is not drawn would pile up instead of acting step by step.
+    if app.undrawn_for().is_none() {
+        app.pkg.mcp.ui.inject(ctx, raw);
+    }
 }
 
 /// Reads answered in one frame: a client that asks several things in a row does not wait a frame for each.
 const READS_BUDGET: Duration = Duration::from_millis(10);
 const NEXT_CALL: Duration = Duration::from_millis(2);
+/// How long a hidden window, which has no frame to draw, waits for the call after the last one.
+const NEXT_CALL_HIDDEN: Duration = Duration::from_millis(100);
 const WORKER_FALLBACK: Duration = Duration::from_millis(250);
 /// How long calls wait for content that a tool just wrote, and how often they look.
 const MOUNT_WAIT: Duration = Duration::from_secs(20);
+/// How long calls wait for a map that is opening: an edit before its end would go to the map it replaces.
+const OPEN_WAIT: Duration = Duration::from_secs(60);
 const MOUNT_POLL: Duration = Duration::from_millis(30);
 const RECORD_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -169,6 +178,21 @@ pub(crate) struct State {
     workers: Vec<(tools::Worker, ToolRequest)>,
     /// Since when calls wait for content that a tool just wrote.
     mounting: Option<Instant>,
+    /// Since when they wait for a map that is opening.
+    opening: Option<Instant>,
+    served: Option<Instant>,
+}
+
+impl State {
+    /// A call is being served, or one was a moment ago and the next one should follow.
+    pub(crate) fn in_use(&self) -> bool {
+        self.server.is_some()
+            && (self.ui.busy()
+                || !self.workers.is_empty()
+                || self.mounting.is_some()
+                || self.opening.is_some()
+                || self.served.is_some_and(|t| t.elapsed() < NEXT_CALL_HIDDEN))
+    }
 }
 
 const HANDLED: &[Action] = &[Action::ToggleMcpServer, Action::McpInstall, Action::McpPanel];
@@ -294,14 +318,22 @@ impl HammerProApp {
         // A tool that writes textures reads the content again: the next call must find them.
         let was_mounting = self.content_is_mounting();
         let wait = was_mounting && self.pkg.mcp.mounting.is_some_and(|t| t.elapsed() < MOUNT_WAIT);
+        if !wait {
+            self.pkg.mcp.mounting = None;
+        }
+        let opening = self.initial_open.is_some()
+            || self.state.requested_open.is_some()
+            || !self.open_queue.is_empty()
+            || self.opener.is_loading();
+        self.pkg.mcp.opening = opening.then(|| self.pkg.mcp.opening.unwrap_or_else(Instant::now));
+        let wait = wait || self.pkg.mcp.opening.is_some_and(|t| t.elapsed() < OPEN_WAIT);
         if wait {
             ctx.request_repaint_after(MOUNT_POLL);
-        } else {
-            self.pkg.mcp.mounting = None;
         }
         let mut next = self.pkg.mcp.server.as_ref().filter(|_| !wait).and_then(|s| s.try_recv());
         while let Some(request) = next {
             ctx.request_repaint();
+            self.pkg.mcp.served = Some(Instant::now());
             let name = request.name.clone();
             let answer = self.run_mcp_tool(ctx, &name, &request.arguments);
             self.state.runtime.mcp.last_tool = Some(name.clone());

@@ -218,6 +218,8 @@ pub(super) const TR: TrTable = &[
     ("shell.undo.create_catwalk", "Create catwalk", "Création de passerelle"),
     ("shell.undo.mcp_create_pipe", "MCP: create pipe", "MCP : création de tuyau"),
     ("shell.undo.mcp_build_object", "MCP: build object", "MCP : construction d'un objet"),
+    ("shell.undo.mcp_build_mechanism", "MCP: build mechanism", "MCP : construction d'un mécanisme"),
+    ("shell.undo.mcp_hang_lamps", "MCP: hang lamps", "MCP : pose de lampes"),
     ("shell.undo.mcp_create_sign", "MCP: create sign", "MCP : création de panneau"),
     ("shell.undo.mcp_create_surface", "MCP: create surface", "MCP : création de surface"),
     ("shell.undo.create_road", "Create road", "Création de route"),

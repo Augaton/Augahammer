@@ -16,6 +16,11 @@ pub(crate) type Reply = Box<dyn FnOnce(ToolResult) + Send>;
 
 const SETTLE_FRAMES: u64 = 1;
 const DEADLINE: Duration = Duration::from_secs(60);
+/// A busy computer can be late for a frame or two: past this, the window is taken as hidden.
+const UNDRAWN_WAIT: Duration = Duration::from_secs(2);
+const HIDDEN_WINDOW: &str = "the window of Hammer Pro is minimized or entirely behind another one, so this call cannot \
+    act on it. Ask the user to bring it to the front. The tools for the map itself, pictures of the map included, work \
+    while it is hidden";
 /// A picture waits this long for the textures and models, then shows what is there.
 const CONTENT_WAIT: Duration = Duration::from_secs(10);
 const MAX_QUEUED_STEPS: usize = 4096;
@@ -30,6 +35,10 @@ pub(crate) trait UiHost {
     fn prompts(&self) -> Vec<&'static str>;
     fn keyboard(&self, _ctx: &egui::Context) -> Value {
         Value::Null
+    }
+    /// How long the window has not been drawn, while it is hidden.
+    fn undrawn_for(&self) -> Option<Duration> {
+        None
     }
 }
 
@@ -88,6 +97,20 @@ enum Wait {
     Models { names: Vec<String>, total: usize, sizes: Arc<AtomicBool> },
     Model(String),
     Picture { picture: super::tools_look::Picture, frame: u64, until: Instant },
+}
+
+impl Wait {
+    /// These act on the window or read it: nothing happens while it is not drawn.
+    fn needs_the_window(&self) -> bool {
+        matches!(
+            self,
+            Self::Frames { .. }
+                | Self::Input { .. }
+                | Self::ShotLater { .. }
+                | Self::Screenshot { .. }
+                | Self::Describe { .. }
+        )
+    }
 }
 
 struct Waiting {
@@ -211,51 +234,57 @@ impl UiAutomation {
         }
         ctx.request_repaint();
         let now = Instant::now();
+        let undrawn = host.undrawn_for();
+        let given_up = undrawn.is_some_and(|d| d >= UNDRAWN_WAIT);
         let mut i = 0;
         while i < self.waiting.len() {
             let w = &mut self.waiting[i];
-            let done = match &mut w.wait {
-                Wait::Frames { until, .. } => self.frame >= *until,
-                Wait::Input { until_step, result } => {
-                    if self.injected >= *until_step {
-                        let result = std::mem::take(result);
-                        w.wait = Wait::Frames { until: self.frame + SETTLE_FRAMES, result };
-                    }
-                    false
-                }
-                Wait::ShotLater { at, frame, max_size, region, window } => {
-                    let ready = now >= *at && self.frame >= *frame;
-                    let (separate, max_size, region) = (window.is_some(), *max_size, *region);
-                    if ready && !separate {
-                        w.wait = request_screenshot(ctx, max_size, region, SHOT_RETRIES);
-                    }
-                    ready && separate
-                }
-                Wait::Screenshot { image, max_size, region, retries, .. } => {
-                    let shot = image.lock().unwrap_or_else(PoisonError::into_inner).as_ref().map(|s| s.size);
-                    match shot {
-                        Some(size) if *retries > 0 && !shot_covers_window(size, root_window_pixels(ctx)) => {
-                            log::info!("MCP screenshot_window: got {size:?}, not the main window; taking it again");
-                            w.wait = request_screenshot(ctx, *max_size, *region, *retries - 1);
-                            false
+            let out_of_reach = undrawn.is_some() && w.wait.needs_the_window();
+            let done = !out_of_reach
+                && match &mut w.wait {
+                    Wait::Frames { until, .. } => self.frame >= *until,
+                    Wait::Input { until_step, result } => {
+                        if self.injected >= *until_step {
+                            let result = std::mem::take(result);
+                            w.wait = Wait::Frames { until: self.frame + SETTLE_FRAMES, result };
                         }
-                        Some(_) => true,
-                        None => false,
+                        false
                     }
-                }
-                Wait::Describe { .. } => describe::tree_ready(ctx),
-                Wait::Models { names, sizes, .. } => super::tools_look::models_ready(host.state(), ctx, names, sizes),
-                Wait::Model(path) => {
-                    !matches!(host.state().assets.model_info(path), hp_app::state::ModelState::Loading)
-                }
-                Wait::Picture { frame, until, .. } => {
-                    now >= *until || self.frame >= *frame && host.state().assets.pending_work() == 0
-                }
-            };
+                    Wait::ShotLater { at, frame, max_size, region, window } => {
+                        let ready = now >= *at && self.frame >= *frame;
+                        let (separate, max_size, region) = (window.is_some(), *max_size, *region);
+                        if ready && !separate {
+                            w.wait = request_screenshot(ctx, max_size, region, SHOT_RETRIES);
+                        }
+                        ready && separate
+                    }
+                    Wait::Screenshot { image, max_size, region, retries, .. } => {
+                        let shot = image.lock().unwrap_or_else(PoisonError::into_inner).as_ref().map(|s| s.size);
+                        match shot {
+                            Some(size) if *retries > 0 && !shot_covers_window(size, root_window_pixels(ctx)) => {
+                                log::info!("MCP screenshot_window: got {size:?}, not the main window; taking it again");
+                                w.wait = request_screenshot(ctx, *max_size, *region, *retries - 1);
+                                false
+                            }
+                            Some(_) => true,
+                            None => false,
+                        }
+                    }
+                    Wait::Describe { .. } => describe::tree_ready(ctx),
+                    Wait::Models { names, sizes, .. } => {
+                        super::tools_look::models_ready(host.state(), ctx, names, sizes)
+                    }
+                    Wait::Model(path) => {
+                        !matches!(host.state().assets.model_info(path), hp_app::state::ModelState::Loading)
+                    }
+                    Wait::Picture { frame, until, .. } => {
+                        now >= *until || self.frame >= *frame && host.state().assets.pending_work() == 0
+                    }
+                };
             if done {
                 let w = self.waiting.swap_remove(i);
                 finish(host, ctx, w);
-            } else if now >= w.deadline {
+            } else if now >= w.deadline || out_of_reach && given_up {
                 let w = self.waiting.swap_remove(i);
                 if matches!(w.wait, Wait::Input { .. }) {
                     self.injected += self.queue.len() as u64;
@@ -264,10 +293,8 @@ impl UiAutomation {
                 if matches!(w.wait, Wait::Describe { .. }) {
                     describe::cancel(ctx);
                 }
-                (w.reply)(ToolResult::error(format!(
-                    "{}: Hammer Pro did not finish in time (is the window minimized?)",
-                    w.tool
-                )));
+                let why = if out_of_reach { HIDDEN_WINDOW } else { "Hammer Pro did not finish in time" };
+                (w.reply)(ToolResult::error(format!("{}: {why}", w.tool)));
             } else {
                 i += 1;
             }
@@ -655,6 +682,10 @@ impl UiHost for crate::app::HammerProApp {
         self.viewports.logical_rects()
     }
 
+    fn undrawn_for(&self) -> Option<Duration> {
+        crate::app::HammerProApp::undrawn_for(self)
+    }
+
     fn open_maps(&self) -> Vec<Value> {
         let active = self.tabs.active_id();
         self.tabs
@@ -744,6 +775,41 @@ mod tests {
         assert_eq!(got.len(), 3);
         assert!(got.iter().all(|r| r.is_error && r.first_text().contains("Too many")));
         assert!(ui.busy());
+    }
+
+    #[test]
+    fn a_hidden_window_serves_the_map_and_refuses_the_rest() {
+        let ctx = egui::Context::default();
+        let mut host = super::super::harness::TestHost::new();
+        let mut ui = UiAutomation::default();
+        let answers: Arc<Mutex<Vec<ToolResult>>> = Arc::default();
+        let sink = || {
+            let to = answers.clone();
+            Box::new(move |r| to.lock().unwrap().push(r)) as Reply
+        };
+        host.undrawn = Some(Duration::from_millis(300));
+        ui.start(&mut host, &ctx, UiOp::WaitFrames(1), sink());
+        for _ in 0..5 {
+            ui.poll(&mut host, &ctx);
+        }
+        assert!(answers.lock().unwrap().is_empty(), "no frame was drawn, and it may only be late");
+
+        ui.start(&mut host, &ctx, UiOp::Model("models/none.mdl".to_owned()), sink());
+        ui.poll(&mut host, &ctx);
+        assert_eq!(answers.lock().unwrap().len(), 1, "a model is read without the window");
+
+        host.undrawn = Some(UNDRAWN_WAIT);
+        ui.poll(&mut host, &ctx);
+        let got = answers.lock().unwrap();
+        assert_eq!(got.len(), 2);
+        assert!(got[1].is_error && got[1].first_text().contains("bring it to the front"), "{}", got[1].first_text());
+        drop(got);
+        assert!(!ui.busy());
+
+        host.undrawn = None;
+        ui.start(&mut host, &ctx, UiOp::WaitFrames(1), sink());
+        ui.poll(&mut host, &ctx);
+        assert!(!answers.lock().unwrap()[2].is_error, "drawn again, it works");
     }
 
     const MAX_FRAMES_TEST: u32 = 600;
