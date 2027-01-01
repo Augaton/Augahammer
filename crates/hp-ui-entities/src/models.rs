@@ -8,6 +8,7 @@ use hp_app::dnd::DragPayload;
 use hp_app::runtime::helpers::class_keys;
 use hp_app::source_filter::SourceFilter;
 use hp_app::state::{AssetStatus, ModelInfo, ModelState, PreviewCamera, RightTab, ThumbState};
+use hp_app::widgets::{GridPlace, label_zoom};
 use hp_app::{Action, AppState, Severity, ToolId, t, tf, theme};
 use hp_editor::{Document, Id as EntityId};
 use hp_fgd::{PropertyType, ResolvedFgd};
@@ -21,6 +22,7 @@ use crate::values::{model_file_stem, model_folder, model_top_folder};
 use crate::view::{DocStamp, SelectionSummary};
 use crate::widgets::{
     CLICK, ROW_HEIGHT, RowLook, icon, list_row, list_row_icon, list_row_look, row_scroll_offset, search_box,
+    tile_slider, tile_wheel,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -252,6 +254,7 @@ pub struct ModelBrowser {
     selected: Option<String>,
     scroll_to_selected: Option<ScrollTo>,
     list_view: (f32, f32),
+    place: GridPlace,
     camera: PreviewCamera,
     props_cache: Option<(DocStamp, Vec<EntityId>)>,
     last_pick: Option<crate::cx::ModelPick>,
@@ -293,6 +296,7 @@ impl ModelBrowser {
             selected: None,
             scroll_to_selected: None,
             list_view: (0.0, 0.0),
+            place: GridPlace::default(),
             camera: PreviewCamera::default(),
             props_cache: None,
             last_pick: None,
@@ -622,13 +626,17 @@ impl ModelBrowser {
         self.tiles.sync(state.assets.as_ref());
         let models = std::mem::take(&mut self.grid_rows);
         let tile = state.settings.browser.tile();
-        let (gap, label_h) = (4.0, 15.0);
+        let text_zoom = label_zoom(tile);
+        let (gap, label_h) = (4.0, 15.0 * text_zoom);
         let width = (ui.available_width() - ui.spacing().scroll.allocated_width()).max(tile);
         let cols = (((width + gap) / (tile + gap)).floor() as usize).max(1);
         let rows = models.len().div_ceil(cols);
         let row_h = tile + label_h + gap;
         let mut area =
             ScrollArea::vertical().id_salt("hp_ui_entities.model_grid").max_height(height).auto_shrink([false, false]);
+        if let Some(y) = self.place.keep(cols, row_h + ui.spacing().item_spacing.y) {
+            area = area.vertical_scroll_offset(y);
+        }
         if self.scroll_to_selected.take().is_some()
             && let Some(sel) = &self.selected
             && let Some(i) = models.iter().position(|&m| self.models.get(m as usize).is_some_and(|e| &e.name == sel))
@@ -673,7 +681,7 @@ impl ModelBrowser {
                     paint_tile(&painter, img, thumb);
                     let mut job = egui::text::LayoutJob::simple_singleline(
                         model_file_stem(path).to_owned(),
-                        egui::FontId::proportional(11.0),
+                        egui::FontId::proportional(11.0 * text_zoom),
                         ui.visuals().text_color(),
                     );
                     job.wrap = egui::text::TextWrapping {
@@ -708,6 +716,8 @@ impl ModelBrowser {
             }
         });
         self.grid_rows = models;
+        self.place.offset = out.state.clamped_offset().y;
+        tile_wheel(ui, state, out.inner_rect);
         if let Some(p) = clicked {
             self.select_with(&p, ScrollTo::Visible);
             self.scroll_to_selected = None;
@@ -1412,7 +1422,7 @@ fn prop_type_row(ui: &mut Ui, state: &mut AppState) {
     let current = class_keys::chosen_prop_type(state);
     let label_of = |c: Option<&str>| c.map_or_else(|| t!("entities.prop_type_default").to_owned(), str::to_owned);
     let mut picked: Option<Option<&'static str>> = None;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(t!("entities.prop_type")).small()).on_hover_text(t!("entities.prop_type_tip"));
         egui::ComboBox::from_id_salt("hp_ui_entities.model_prop_type")
             .selected_text(label_of(current))
@@ -1431,6 +1441,9 @@ fn prop_type_row(ui: &mut Ui, state: &mut AppState) {
             })
             .response
             .on_hover_text(t!("entities.prop_type_tip"));
+        if state.settings.browser.model_grid {
+            tile_slider(ui, state);
+        }
     });
     if let Some(choice) = picked {
         state.settings.browser.model_prop_class = choice.unwrap_or("").to_owned();

@@ -65,7 +65,7 @@ Sous la recherche, une ligne porte les catégories et la source ; le reste est d
 | Dans **Filtres et affichage** : liste **Shader :** | **Tous**, ou un shader avec son nombre de matériaux (les plus utilisés en premier). Écrit `shader:nom` dans la recherche. | **Tous** |
 | Dans **Filtres et affichage** : **Masquer VertexLitGeneric** | Masque les matériaux de modèles (shader VertexLitGeneric) : ils ne vont pas sur les brushes. Les textures outils restent. Enregistré dans `hidden_shaders` de `[browser]`. | désactivé |
 | Dans **Filtres et affichage** : **Masquer les textures outils** | Masque les textures outils (sauf dans la catégorie **Outils**). Enregistré dans `hide_tool_textures`. | désactivé |
-| Dans **Filtres et affichage** : curseur de taille des vignettes | Taille des vignettes, de 48 à 256 points par pas de 8. Enregistré dans `thumbnail_size` de `[ui]`. | 96 |
+| Dans **Filtres et affichage** : curseur de taille des vignettes | Taille des vignettes, de 48 à 256 points par pas de 8. `Ctrl` + molette au-dessus des vignettes fait la même chose. Enregistré dans `thumbnail_size` de `[ui]`. | 96 |
 | Dans **Filtres et affichage** : **Afficher l'alpha** | Dessine sur un damier les matériaux dont l'alpha est transparent en jeu. Enregistré dans `show_alpha`. | désactivé |
 
 La ligne sous les filtres indique **N sur M matériaux**, et **N sélectionnés** avec un `X` pour vider la sélection multiple.

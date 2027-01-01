@@ -285,6 +285,33 @@ pub fn vec3_edit(ui: &mut Ui, v: &mut DVec3, speed: f64) -> bool {
     changed
 }
 
+pub fn wheel_zoom(ui: &Ui, grid: egui::Rect, tile: f32, range: std::ops::RangeInclusive<f32>) -> Option<f32> {
+    let zoom = if ui.rect_contains_pointer(grid) { ui.input(|i| i.zoom_delta()) } else { 1.0 };
+    let new = (tile * zoom).clamp(*range.start(), *range.end());
+    (new != tile).then_some(new)
+}
+
+pub fn label_zoom(tile: f32) -> f32 {
+    (tile / 96.0).clamp(1.0, 1.6)
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GridPlace {
+    columns: usize,
+    pitch: f32,
+    pub offset: f32,
+}
+
+impl GridPlace {
+    pub fn keep(&mut self, columns: usize, pitch: f32) -> Option<f32> {
+        let old = std::mem::replace(self, Self { columns, pitch, offset: self.offset });
+        if old.columns == 0 || old.pitch <= 0.0 || columns == 0 || (old.columns, old.pitch) == (columns, pitch) {
+            return None;
+        }
+        Some(old.offset / old.pitch * old.columns as f32 / columns as f32 * pitch)
+    }
+}
+
 pub fn hammer_polygons() -> Vec<Vec<egui::Pos2>> {
     let rect = |x0: f32, y0: f32, x1: f32, y1: f32| vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
     let parts: [Vec<[f32; 2]>; 4] = [
@@ -659,6 +686,62 @@ fn spinner_with(ui: &mut Ui, size: f32, running: bool) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ctrl_wheel_over_a_grid_zooms_its_tiles_and_the_plain_wheel_does_not() {
+        let grid = egui::Rect::from_min_size(egui::pos2(100.0, 100.0), egui::vec2(200.0, 200.0));
+        let zoomed = |pos: egui::Pos2, modifiers: egui::Modifiers, notches: f32, tile: f32| {
+            let ctx = egui::Context::default();
+            let mut tile = tile;
+            for frame in 0..40 {
+                let mut events = vec![egui::Event::PointerMoved(pos)];
+                if frame == 2 {
+                    events.push(egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Line,
+                        delta: egui::vec2(0.0, notches),
+                        phase: egui::TouchPhase::Move,
+                        source: egui::MouseWheelSource::Wheel,
+                        modifiers,
+                    });
+                }
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0))),
+                    time: Some(f64::from(frame) / 60.0),
+                    events,
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| {
+                    if let Some(new) = wheel_zoom(ui, grid, tile, 48.0..=256.0) {
+                        tile = new;
+                    }
+                });
+                out.textures_delta.clear();
+            }
+            tile
+        };
+        let (inside, outside) = (grid.center(), egui::pos2(20.0, 20.0));
+        let ctrl = egui::Modifiers::CTRL | egui::Modifiers::COMMAND;
+        let one = zoomed(inside, ctrl, 1.0, 96.0);
+        assert!((104.0..=144.0).contains(&one), "one notch is visible: {one}");
+        assert!(zoomed(inside, ctrl, -1.0, 96.0) < 90.0);
+        assert_eq!(zoomed(inside, ctrl, 50.0, 96.0), 256.0);
+        assert_eq!(zoomed(inside, ctrl, -50.0, 96.0), 48.0);
+        assert_eq!(zoomed(inside, egui::Modifiers::NONE, 1.0, 96.0), 96.0, "the plain wheel scrolls");
+        assert_eq!(zoomed(outside, ctrl, 1.0, 96.0), 96.0, "the pointer is elsewhere");
+    }
+
+    #[test]
+    fn a_grid_stays_on_the_same_tile_when_its_columns_change() {
+        let mut place = GridPlace::default();
+        assert_eq!(place.keep(7, 100.0), None, "first frame");
+        place.offset = 100_000.0;
+        assert_eq!(place.keep(7, 100.0), None, "nothing changed");
+        let offset = place.keep(5, 140.0).expect("the grid changed");
+        assert_eq!((offset / 140.0 * 5.0).round(), 7000.0, "tile 7000 is still at the top");
+        place.offset = offset;
+        let back = place.keep(7, 100.0).expect("the grid changed back");
+        assert!((back - 100_000.0).abs() < 0.1, "{back}");
+    }
 
     fn spinner_repaint_delay(running: bool, time: f64) -> std::time::Duration {
         let ctx = egui::Context::default();

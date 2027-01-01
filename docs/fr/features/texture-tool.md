@@ -60,7 +60,7 @@ Le cadre du matériau montre le matériau des faces sélectionnées. Si elles en
 | **Rotation** | Rotation de la texture en degrés. **-90** et **+90** font tourner la texture de chaque face d'un quart de tour. |
 | **Échelle de lightmap** | Taille des luxels des faces (1 à 1024, plus petit est plus fin). |
 
-Un champ qui diffère entre les faces affiche **(valeurs multiples)** ; saisir ou glisser impose cette valeur à toutes les faces. Un glissement continu fait une seule étape d'annulation. Le nombre de décimales et les pas de glissement se règlent dans **Paramètres > Entités et navigateurs > Application de textures (Face Edit)** :
+Un champ qui diffère entre les faces affiche **(valeurs multiples)** ; saisir ou glisser impose cette valeur à toutes les faces. Une valeur tapée s'applique avec `Entrée`, `Tab` ou un clic ailleurs ; `Échap` l'annule. Un glissement continu fait une seule étape d'annulation. Le nombre de décimales et les pas de glissement se règlent dans **Paramètres > Entités et navigateurs > Application de textures (Face Edit)** :
 
 | Paramètre | Clé dans `[entities]` | Par défaut |
 |---|---|---|

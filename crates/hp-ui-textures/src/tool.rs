@@ -290,7 +290,7 @@ impl TextureTool {
     }
 
     fn merge_tag(&mut self, field: &str, r: &egui::Response) -> String {
-        if r.drag_started() || r.gained_focus() {
+        if r.drag_started() || r.gained_focus() || r.lost_focus() {
             self.drag_serial += 1;
         }
         format!("hp_face_edit:{field}:{}", self.drag_serial)
@@ -625,14 +625,33 @@ fn multi_f64(
     decimals: usize,
 ) -> Option<(f64, egui::Response)> {
     let mut v = m.value()?;
-    let mut dv = egui::DragValue::new(&mut v).speed(speed).max_decimals(decimals);
-    if m.is_mixed() {
+    let (r, edited) = value_field(ui, width, m.is_mixed(), &mut v, |dv| dv.speed(speed).max_decimals(decimals));
+    (edited && v.is_finite()).then_some((v, r))
+}
+
+fn value_field<N: egui::emath::Numeric>(
+    ui: &mut egui::Ui,
+    width: f32,
+    mixed: bool,
+    v: &mut N,
+    setup: impl for<'a> FnOnce(egui::DragValue<'a>) -> egui::DragValue<'a>,
+) -> (egui::Response, bool) {
+    let mut written = false;
+    let value = egui::DragValue::from_get_set(|new| {
+        if let Some(new) = new {
+            *v = N::from_f64(new);
+            written = true;
+        }
+        v.to_f64()
+    });
+    let mut dv = setup(value).update_while_editing(false);
+    if mixed {
         let text = mixed_text(ui, width);
         dv = dv.custom_formatter(move |_, _| text.clone());
     }
     let r = ui.add_sized([width, ui.spacing().interact_size.y], dv);
-    let r = if m.is_mixed() { r.on_hover_text(t!("common.multiple_values")) } else { r };
-    (r.changed() && v.is_finite()).then_some((v, r))
+    let edited = r.changed() || (mixed && written);
+    (if mixed { r.on_hover_text(t!("common.multiple_values")) } else { r }, edited)
 }
 
 fn mixed_text(ui: &egui::Ui, width: f32) -> String {
@@ -646,14 +665,8 @@ fn mixed_text(ui: &egui::Ui, width: f32) -> String {
 
 fn multi_i32(ui: &mut egui::Ui, width: f32, m: &Multi<i32>) -> Option<(i32, egui::Response)> {
     let mut v = m.value()?;
-    let mut dv = egui::DragValue::new(&mut v).speed(0.25).range(1..=1024);
-    if m.is_mixed() {
-        let text = mixed_text(ui, width);
-        dv = dv.custom_formatter(move |_, _| text.clone());
-    }
-    let r = ui.add_sized([width, ui.spacing().interact_size.y], dv);
-    let r = if m.is_mixed() { r.on_hover_text(t!("common.multiple_values")) } else { r };
-    r.changed().then_some((v, r))
+    let (r, edited) = value_field(ui, width, m.is_mixed(), &mut v, |dv| dv.speed(0.25).range(1..=1024).max_decimals(0));
+    edited.then_some((v, r))
 }
 
 impl hp_app::Tool for TextureTool {
@@ -1568,6 +1581,139 @@ mod tests {
         frame(&mut state, &mut tool, start, vec![]);
         assert_eq!(material(&state, FaceRef::new(2, 0)), "TOOLS/TOOLSSKYBOX", "a right click still applies");
         assert_eq!(material(&state, wall), before.1);
+    }
+
+    struct ValueFields {
+        ctx: egui::Context,
+        tool: TextureTool,
+        state: AppState,
+        time: f64,
+        u_scale: egui::Id,
+    }
+
+    impl ValueFields {
+        fn new(faces: &[FaceRef]) -> Self {
+            let mut state = hp_app::testing::test_state();
+            crate::register_translations();
+            state.doc.select_faces(faces, SelectOp::Replace);
+            let (ctx, tool, u_scale) = (egui::Context::default(), TextureTool::new(), egui::Id::NULL);
+            let mut fields = Self { ctx, tool, state, time: 0.0, u_scale };
+            fields.frame(vec![]);
+            fields.press(egui::Key::Tab);
+            fields.u_scale = fields.ctx.memory(|m| m.focused()).expect("Tab reaches the first field");
+            fields.press(egui::Key::Escape);
+            fields
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) {
+            self.time += 0.1;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(480.0, 600.0))),
+                time: Some(self.time),
+                events,
+                ..Default::default()
+            };
+            let (tool, state) = (&mut self.tool, &mut self.state);
+            let mut out = self.ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    tool.refresh(state);
+                    tool.values_ui(ui, state);
+                });
+            });
+            out.textures_delta.clear();
+        }
+
+        fn press(&mut self, key: egui::Key) {
+            let modifiers = egui::Modifiers::NONE;
+            self.frame(vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }]);
+            self.frame(vec![]);
+        }
+
+        fn click_u_scale(&mut self) {
+            let pos = self.ctx.read_response(self.u_scale).expect("the field is shown").rect.center();
+            let button = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            for events in [vec![egui::Event::PointerMoved(pos)], vec![button(true)], vec![button(false)], vec![]] {
+                self.frame(events);
+            }
+            assert_eq!(self.ctx.memory(|m| m.focused()), Some(self.u_scale));
+        }
+
+        fn write(&mut self, text: &str) {
+            for c in text.chars() {
+                self.frame(vec![egui::Event::Text(c.to_string())]);
+                self.frame(vec![]);
+            }
+        }
+
+        fn scales(&self, face: FaceRef) -> (f64, f64) {
+            let side = self.state.doc.face_side(face).unwrap();
+            (side.uaxis.scale, side.vaxis.scale)
+        }
+    }
+
+    #[test]
+    fn a_scale_typed_digit_by_digit_is_never_replaced_by_the_stored_one() {
+        let face = FaceRef::new(2, 0);
+        for text in ["0.5", "0.05", "0.125", "-0.5", ".75", "1.5"] {
+            let mut f = ValueFields::new(&[face]);
+            f.click_u_scale();
+            f.write(text);
+            assert_eq!(f.scales(face), (0.25, 0.25), "{text}: nothing changes before the value is complete");
+            f.press(egui::Key::Enter);
+            assert_eq!(f.scales(face), (text.parse().unwrap(), 0.25), "{text} then Enter");
+            assert!(f.state.doc.undo());
+            assert_eq!(f.scales(face), (0.25, 0.25), "{text}: one undo step");
+        }
+    }
+
+    #[test]
+    fn tab_goes_from_scale_to_scale_and_a_refused_value_changes_nothing() {
+        let face = FaceRef::new(2, 0);
+        let mut f = ValueFields::new(&[face]);
+        f.click_u_scale();
+        f.write("0.5");
+        f.press(egui::Key::Tab);
+        f.write("0.75");
+        f.press(egui::Key::Enter);
+        assert_eq!(f.scales(face), (0.5, 0.75));
+        f.click_u_scale();
+        f.write("0");
+        f.press(egui::Key::Enter);
+        assert_eq!(f.scales(face), (0.5, 0.75), "a scale of 0 is refused");
+    }
+
+    #[test]
+    fn typing_twice_in_a_field_makes_two_undo_steps() {
+        let face = FaceRef::new(2, 0);
+        let mut f = ValueFields::new(&[face]);
+        for text in ["0.5", "0.75"] {
+            f.click_u_scale();
+            f.write(text);
+            f.press(egui::Key::Enter);
+        }
+        assert_eq!(f.scales(face).0, 0.75);
+        assert!(f.state.doc.undo());
+        assert_eq!(f.scales(face).0, 0.5);
+    }
+
+    #[test]
+    fn typing_the_scale_of_the_first_face_gives_it_to_the_others() {
+        let (a, b) = (FaceRef::new(2, 0), FaceRef::new(2, 1));
+        let mut f = ValueFields::new(&[a, b]);
+        f.state.doc.edit_faces(&[b], &FaceEdit { u_scale: Some(0.5), ..FaceEdit::default() }).unwrap();
+        f.frame(vec![]);
+        f.click_u_scale();
+        f.press(egui::Key::Enter);
+        assert_eq!((f.scales(a).0, f.scales(b).0), (0.25, 0.5), "nothing typed, nothing changed");
+        f.click_u_scale();
+        f.write("0.25");
+        f.press(egui::Key::Enter);
+        assert_eq!((f.scales(a).0, f.scales(b).0), (0.25, 0.25));
     }
 
     #[test]

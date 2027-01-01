@@ -6,13 +6,14 @@ use egui::{
 use hp_app::runtime::{AssetKind, AssetPick};
 use hp_app::source_filter::SourceFilter;
 use hp_app::state::{ParticleCatalog, ThumbState};
+use hp_app::widgets::{GridPlace, label_zoom};
 use hp_app::{AppState, Severity, t, tf, theme};
 
 use crate::browse::{BannerAction, Sources, pick_banner, source_chips};
 use crate::edit::{Op, apply};
 use crate::names::WordSearch;
 use crate::view::{SelectionSummary, Target};
-use crate::widgets::{ROW_HEIGHT, RowLook, list_row_look, search_box, thumbnail};
+use crate::widgets::{ROW_HEIGHT, RowLook, list_row_look, search_box, thumbnail, tile_slider, tile_wheel};
 
 pub const TAB_ID: &str = "particles";
 
@@ -31,6 +32,7 @@ pub struct ParticleBrowser {
     selected: Option<String>,
     grid: bool,
     scroll_to_selected: bool,
+    place: GridPlace,
     last_pick: Option<(String, Vec<hp_editor::Id>)>,
 }
 
@@ -53,6 +55,7 @@ impl ParticleBrowser {
             selected: None,
             grid: true,
             scroll_to_selected: false,
+            place: GridPlace::default(),
             last_pick: None,
         }
     }
@@ -132,12 +135,7 @@ impl ParticleBrowser {
                     }
                 }
                 if self.grid {
-                    let mut tile = state.settings.browser.tile();
-                    let slider = egui::Slider::new(&mut tile, 48.0..=256.0).show_value(false).step_by(8.0);
-                    if ui.add(slider).on_hover_text(t!("entities.tile_size")).changed() {
-                        state.settings.browser.tile_size = tile;
-                        state.settings_dirty = true;
-                    }
+                    tile_slider(ui, state);
                 }
             });
         });
@@ -217,8 +215,9 @@ impl ParticleBrowser {
 
     fn grid_ui(&mut self, ui: &mut Ui, state: &mut AppState, height: f32) -> (Option<String>, Option<String>, bool) {
         let tile = state.settings.browser.tile();
+        let text_zoom = label_zoom(tile);
         let gap = 4.0;
-        let label_h = 15.0;
+        let label_h = 15.0 * text_zoom;
         let width = (ui.available_width() - ui.spacing().scroll.allocated_width()).max(tile);
         let cols = (((width + gap) / (tile + gap)).floor() as usize).max(1);
         let rows = self.rows.len().div_ceil(cols);
@@ -227,6 +226,9 @@ impl ParticleBrowser {
             .id_salt("hp_ui_entities.particle_grid")
             .max_height(height)
             .auto_shrink([false, false]);
+        if let Some(y) = self.place.keep(cols, row_h + ui.spacing().item_spacing.y) {
+            area = area.vertical_scroll_offset(y);
+        }
         if std::mem::take(&mut self.scroll_to_selected)
             && let Some(sel) = &self.selected
             && let Some(i) =
@@ -267,7 +269,7 @@ impl ParticleBrowser {
                     paint_thumb(&painter, thumb_rect, thumb);
                     let mut job = egui::text::LayoutJob::simple_singleline(
                         sys.name.clone(),
-                        FontId::proportional(11.0),
+                        FontId::proportional(11.0 * text_zoom),
                         ui.visuals().text_color(),
                     );
                     job.wrap = egui::text::TextWrapping {
@@ -289,6 +291,8 @@ impl ParticleBrowser {
                 }
             }
         });
+        self.place.offset = out.state.clamped_offset().y;
+        tile_wheel(ui, state, out.inner_rect);
         let hovered = ui.rect_contains_pointer(out.inner_rect);
         (clicked, activated, hovered)
     }

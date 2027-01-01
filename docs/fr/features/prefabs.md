@@ -29,7 +29,7 @@ Commandes de l'onglet :
 | **+** | **Créer un prefab à partir de la sélection...** (comme `Ctrl+R`). |
 | Actualiser | **Analyser à nouveau les dossiers de prefabs**. |
 | Dossier | **Ouvrir mon dossier de prefabs**. |
-| Curseur | **Taille des vignettes** (56 à 192 points). |
+| Curseur | **Taille des vignettes** (56 à 192 points). `Ctrl` + molette au-dessus des vignettes fait la même chose. |
 | **Rechercher un prefab...** | Filtre les vignettes par nom. |
 | Liste des catégories | **Tous les prefabs** ou un dossier. |
 | Compteur | « N prefabs sur M » (les très gros dossiers ne listent que leurs premiers fichiers). |

@@ -9,6 +9,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 use egui::{Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui, vec2};
 use hp_app::dnd::DragPayload;
+use hp_app::widgets::{GridPlace, label_zoom, wheel_zoom};
 use hp_app::{Action, AppState, t, tf};
 
 use crate::dialogs::MapDialog;
@@ -33,6 +34,7 @@ pub struct PrefabTab {
     shown: Vec<usize>,
     shown_key: Option<ShownKey>,
     thumbs: Thumbs,
+    place: GridPlace,
 }
 
 impl Default for PrefabTab {
@@ -56,6 +58,7 @@ impl PrefabTab {
             shown: Vec::new(),
             shown_key: None,
             thumbs,
+            place: GridPlace::default(),
         }
     }
 
@@ -245,25 +248,30 @@ impl PrefabTab {
         let width = (ui.available_width() - bar).max(tile);
         let cols = (((width + GAP) / (tile + GAP)).floor() as usize).max(1);
         let rows = self.shown.len().div_ceil(cols);
-        let row_h = tile + LABEL_HEIGHT + GAP;
+        let row_h = tile + LABEL_HEIGHT * label_zoom(tile) + GAP;
         let ctx = ui.ctx().clone();
-        egui::ScrollArea::vertical().id_salt("hp_prefabs_grid").auto_shrink([false, false]).show_rows(
-            ui,
-            row_h,
-            rows,
-            |ui, range| {
-                for row in range {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = GAP;
-                        for col in 0..cols {
-                            let Some(&i) = self.shown.get(row * cols + col) else { break };
-                            let Some(entry) = lib.entries.get(i) else { continue };
-                            self.tile(ui, &ctx, state, lib, entry, tile);
-                        }
-                    });
-                }
-            },
-        );
+        let mut area = egui::ScrollArea::vertical().id_salt("hp_prefabs_grid").auto_shrink([false, false]);
+        if let Some(y) = self.place.keep(cols, row_h + ui.spacing().item_spacing.y) {
+            area = area.vertical_scroll_offset(y);
+        }
+        let out = area.show_rows(ui, row_h, rows, |ui, range| {
+            for row in range {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = GAP;
+                    for col in 0..cols {
+                        let Some(&i) = self.shown.get(row * cols + col) else { break };
+                        let Some(entry) = lib.entries.get(i) else { continue };
+                        self.tile(ui, &ctx, state, lib, entry, tile);
+                    }
+                });
+            }
+        });
+        self.place.offset = out.state.clamped_offset().y;
+        let range = hp_app::settings::PlacementSettings::TILE_RANGE;
+        if let Some(tile) = wheel_zoom(ui, out.inner_rect, tile, range) {
+            state.settings.placement.prefab_tile = tile;
+            state.settings_dirty = true;
+        }
         ui.horizontal(|ui| {
             let mut text = tf!("prefabs.count", self.shown.len(), lib.entries.len());
             if lib.truncated {
@@ -282,7 +290,8 @@ impl PrefabTab {
         e: &PrefabEntry,
         tile: f32,
     ) {
-        let (rect, resp) = ui.allocate_exact_size(vec2(tile, tile + LABEL_HEIGHT), Sense::click_and_drag());
+        let (text_zoom, label_h) = (label_zoom(tile), LABEL_HEIGHT * label_zoom(tile));
+        let (rect, resp) = ui.allocate_exact_size(vec2(tile, tile + label_h), Sense::click_and_drag());
         let rt = &state.runtime.placement;
         let selected = rt.selected_prefab.as_ref() == Some(&e.path);
         let armed = rt.armed_prefab.as_ref() == Some(&e.path);
@@ -318,8 +327,9 @@ impl PrefabTab {
                 Stroke::NONE
             };
             painter.rect_stroke(image_rect, 4.0, stroke, StrokeKind::Inside);
-            let label_rect = Rect::from_min_size(egui::pos2(rect.min.x, rect.min.y + tile), vec2(tile, LABEL_HEIGHT));
-            let galley = painter.layout(e.name.clone(), FontId::proportional(11.5), visuals.text_color(), tile - 2.0);
+            let label_rect = Rect::from_min_size(egui::pos2(rect.min.x, rect.min.y + tile), vec2(tile, label_h));
+            let font = FontId::proportional(11.5 * text_zoom);
+            let galley = painter.layout(e.name.clone(), font, visuals.text_color(), tile - 2.0);
             let pos = egui::pos2(label_rect.center().x - galley.size().x.min(tile) * 0.5, label_rect.min.y + 2.0);
             painter.with_clip_rect(label_rect).galley(pos, galley, visuals.text_color());
         }

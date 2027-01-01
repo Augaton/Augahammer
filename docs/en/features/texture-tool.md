@@ -60,7 +60,7 @@ The material box shows the material of the selected faces. When they use several
 | **Rotation** | Texture rotation in degrees. **-90** and **+90** turn the texture of every face by a quarter turn. |
 | **Lightmap scale** | Luxel size of the faces (1 to 1024, smaller is finer). |
 
-A field that differs between the faces shows **(multiple values)**; typing or dragging sets that value on every face. A continuous drag is one undo step. The number of decimals and the drag steps are set in **Settings > Entities and browsers > Texture application (Face Edit)**:
+A field that differs between the faces shows **(multiple values)**; typing or dragging sets that value on every face. A typed value applies when you press `Enter` or `Tab` or click elsewhere; `Escape` cancels it. A continuous drag is one undo step. The number of decimals and the drag steps are set in **Settings > Entities and browsers > Texture application (Face Edit)**:
 
 | Setting | Key in `[entities]` | Default |
 |---|---|---|

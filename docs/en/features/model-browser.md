@@ -28,7 +28,7 @@ While the game content is mounting, the tab shows a spinner. Without a game fold
 
 In the list, models are grouped under folder headers with their count; click a header to fold or unfold it. Each row shows the file name and, when the content has several sources, a badge telling where the model comes from: **GMod**, **game: cstrike**, **garrysmod folder**, **addon**, **Workshop 123456**, **custom** (a custom content folder). Hover a row for the full path.
 
-In the grid, each tile is a render of the model (or, when it cannot be drawn, the thumbnail of its first material, or a `?`). The tile size is the **Tile size** slider of the [particle browser](particles.md) (48 to 256 points, default 96, `tile_size` in `[browser]`). Hover a tile for the path and the source.
+In the grid, each tile is a render of the model (or, when it cannot be drawn, the thumbnail of its first material, or a `?`). To see them bigger, hold `Ctrl` and turn the mouse wheel over the grid, or move the **Tile size** slider next to **Prop type** (48 to 256 points, default 96, `tile_size` in `[browser]`, shared with the [particle browser](particles.md)). The names grow with the tiles and the grid stays at the same place in the list. Hover a tile for the path and the source.
 
 Keyboard, while the pointer is over the list or grid: `Up` / `Down` move the selection, `Enter` does what a double click does.
 

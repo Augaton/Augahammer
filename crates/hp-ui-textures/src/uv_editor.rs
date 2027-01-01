@@ -1448,6 +1448,7 @@ impl UvEditor {
                                     .speed(0.5)
                                     .range(-180.0..=180.0)
                                     .max_decimals(2)
+                                    .update_while_editing(false)
                                     .suffix("°"),
                             )
                             .on_hover_text(t!("tex.uv.edge_angle_tip"));

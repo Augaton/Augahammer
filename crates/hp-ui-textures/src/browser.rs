@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use egui::{Color32, Event, Key, Modifiers, Pos2, Rect, RichText, Sense, Vec2, pos2, vec2};
 use hp_app::dnd::DragPayload;
+use hp_app::settings::BrowserSettings;
 use hp_app::state::{AssetStatus, MaterialInfo, RightTab, ThumbState};
+use hp_app::widgets::{GridPlace, label_zoom, wheel_zoom};
 use hp_app::{Action, AppState, Severity, ToolId, t, tf, theme};
 use hp_editor::SelectOp;
 use hp_fs::{AssetEntry, CustomLayout, CustomMode, CustomReport};
@@ -259,6 +261,7 @@ pub struct TextureBrowser {
     marked: Vec<String>,
     anchor: Option<usize>,
     scroll_offset: f32,
+    place: GridPlace,
     viewport_height: f32,
     scroll_to: Option<usize>,
     scroll_top: bool,
@@ -298,6 +301,7 @@ impl Default for TextureBrowser {
             marked: Vec::new(),
             anchor: None,
             scroll_offset: 0.0,
+            place: GridPlace::default(),
             viewport_height: 0.0,
             scroll_to: None,
             scroll_top: false,
@@ -1428,10 +1432,15 @@ impl TextureBrowser {
         }
         let thumb = state.settings.ui.thumbnail_size.clamp(48.0, 256.0);
         let width = ui.available_width();
-        let layout = GridLayout::new(width, thumb, LABEL_HEIGHT, GRID_SPACING, self.filtered.len());
+        let text_zoom = label_zoom(thumb);
+        let label_height = LABEL_HEIGHT * text_zoom;
+        let layout = GridLayout::new(width, thumb, label_height, GRID_SPACING, self.filtered.len());
         self.layout = Some(layout);
 
         let mut sa = egui::ScrollArea::vertical().id_salt("hp_texture_grid").auto_shrink([false, false]);
+        if let Some(y) = self.place.keep(layout.columns, layout.row_stride()) {
+            sa = sa.vertical_scroll_offset(y);
+        }
         let viewport = if self.viewport_height > 0.0 { self.viewport_height } else { ui.available_height() };
         if self.scroll_top {
             sa = sa.vertical_scroll_offset(0.0);
@@ -1460,7 +1469,7 @@ impl TextureBrowser {
             ui.set_height(layout.content_height());
             ui.set_width(width);
             let origin = ui.max_rect().min;
-            let font = egui::FontId::proportional(11.0);
+            let font = egui::FontId::proportional(11.0 * text_zoom);
             for row in layout.visible_rows(viewport.min.y, viewport.max.y) {
                 for index in layout.row_items(row) {
                     let Some(entry) = self.filtered.get(&list, index) else { continue };
@@ -1517,7 +1526,7 @@ impl TextureBrowser {
                         crate::icons::paint_star(&painter, star.shrink(1.0), theme::accent());
                     }
                     let label_rect = Rect::from_min_max(
-                        pos2(rect.left() + 2.0, rect.bottom() - LABEL_HEIGHT),
+                        pos2(rect.left() + 2.0, rect.bottom() - label_height),
                         pos2(rect.right() - 2.0, rect.bottom()),
                     );
                     let color = if missing {
@@ -1573,6 +1582,11 @@ impl TextureBrowser {
         });
         self.favorites.1 = favorites;
         self.scroll_offset = out.state.clamped_offset().y;
+        self.place.offset = self.scroll_offset;
+        if let Some(size) = wheel_zoom(ui, out.inner_rect, thumb, BrowserSettings::TILE_RANGE) {
+            state.settings.ui.thumbnail_size = size;
+            state.settings_dirty = true;
+        }
         self.viewport_height = out.inner_rect.height();
         self.grid_rect = Some(out.inner_rect);
         self.grid_hovered = ui.rect_contains_pointer(out.inner_rect);
