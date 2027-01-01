@@ -50,12 +50,18 @@ impl Default for BrowserSettings {
 }
 
 impl BrowserSettings {
+    pub const TILE_RANGE: std::ops::RangeInclusive<f32> = 48.0..=256.0;
+
     pub fn volume(&self) -> f32 {
         if self.sound_volume.is_finite() { self.sound_volume.clamp(0.0, 1.0) } else { 0.8 }
     }
 
     pub fn tile(&self) -> f32 {
-        if self.tile_size.is_finite() { self.tile_size.clamp(48.0, 256.0) } else { 96.0 }
+        if self.tile_size.is_finite() {
+            self.tile_size.clamp(*Self::TILE_RANGE.start(), *Self::TILE_RANGE.end())
+        } else {
+            96.0
+        }
     }
 }
 

@@ -1001,6 +1001,53 @@ fn press(pos: egui::Pos2, pressed: bool) -> egui::Event {
 }
 
 #[test]
+fn ctrl_wheel_over_the_model_grid_makes_the_tiles_bigger() {
+    let mut state = setup();
+    let mut browser = ModelBrowser::new();
+    for _ in 0..50 {
+        run_ui(&mut state, |ui, state| browser.ui(ui, state));
+        if browser.row_count() > 0 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(state.settings.browser.model_grid);
+    assert_eq!(state.settings.browser.tile(), 96.0);
+    let wheel = |modifiers| egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Line,
+        delta: egui::vec2(0.0, 1.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers,
+    };
+    for (modifiers, bigger) in
+        [(egui::Modifiers::NONE, false), (egui::Modifiers::CTRL | egui::Modifiers::COMMAND, true)]
+    {
+        state.settings_dirty = false;
+        let mut tile = None;
+        drive_with_output(
+            &mut state,
+            30,
+            |i, shapes| {
+                if i == 1 {
+                    tile = find_text(shapes, "oildrum001");
+                    assert!(tile.is_some(), "the model is in the grid");
+                }
+                let Some(p) = tile else { return Vec::new() };
+                match i {
+                    1 => vec![egui::Event::PointerMoved(p)],
+                    3 => vec![wheel(modifiers)],
+                    _ => Vec::new(),
+                }
+            },
+            |ui, state| browser.ui(ui, state),
+        );
+        assert_eq!(state.settings.browser.tile() > 100.0, bigger, "{}", state.settings.browser.tile());
+        assert_eq!(state.settings_dirty, bigger, "the size is saved");
+    }
+}
+
+#[test]
 fn model_rows_select_on_click_and_apply_on_double_click() {
     let mut state = setup();
     let mut browser = ModelBrowser::new();

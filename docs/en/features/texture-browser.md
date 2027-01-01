@@ -65,7 +65,7 @@ Below the search box, one row holds the categories and the source; everything el
 | In **Filters and display**: **Shader:** dropdown | **All**, or one shader with its material count (most used first). Writes `shader:name` in the search. | **All** |
 | In **Filters and display**: **Hide VertexLitGeneric** | Hides the model materials (VertexLitGeneric shader): they do not go on brushes. Tool textures stay. Saved in `hidden_shaders` of `[browser]`. | off |
 | In **Filters and display**: **Hide tool textures** | Hides the tool textures (except in the **Tools** category). Saved as `hide_tool_textures`. | off |
-| In **Filters and display**: thumbnail size slider | Thumbnail size, 48 to 256 points by steps of 8. Saved as `thumbnail_size` in `[ui]`. | 96 |
+| In **Filters and display**: thumbnail size slider | Thumbnail size, 48 to 256 points by steps of 8. `Ctrl` + wheel over the thumbnails does the same. Saved as `thumbnail_size` in `[ui]`. | 96 |
 | In **Filters and display**: **Show alpha** | Draws the materials whose alpha is see-through in game over a checkerboard. Saved as `show_alpha`. | off |
 
 The line below the filters shows **N of M materials**, and **N selected** with an `X` to clear the multiple selection.

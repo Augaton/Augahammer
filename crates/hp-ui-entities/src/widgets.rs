@@ -3,7 +3,9 @@ use egui::{
     RichText, ScrollArea, Sense, Stroke, TextEdit, Ui, Vec2, pos2, vec2,
 };
 use hp_app::actions::key_label;
+use hp_app::settings::BrowserSettings;
 use hp_app::state::ThumbState;
+use hp_app::widgets::wheel_zoom;
 use hp_app::{t, tf, theme};
 use hp_editor::Id as EntityId;
 
@@ -746,6 +748,30 @@ pub(crate) fn thumbnail(ui: &mut Ui, state: Option<ThumbState>, size: f32) -> Re
             resp
         }
     }
+}
+
+pub(crate) fn tile_slider(ui: &mut Ui, state: &mut hp_app::AppState) {
+    let mut tile = state.settings.browser.tile();
+    let size = vec2(ui.spacing().slider_width, ui.spacing().interact_size.y);
+    let slider = egui::Slider::new(&mut tile, BrowserSettings::TILE_RANGE).show_value(false).step_by(8.0);
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    let changed = ui
+        .allocate_ui_with_layout(size, layout, |ui| ui.add(slider).on_hover_text(t!("entities.tile_size")).changed())
+        .inner;
+    if changed {
+        set_tile(state, tile);
+    }
+}
+
+pub(crate) fn tile_wheel(ui: &Ui, state: &mut hp_app::AppState, grid: Rect) {
+    if let Some(tile) = wheel_zoom(ui, grid, state.settings.browser.tile(), BrowserSettings::TILE_RANGE) {
+        set_tile(state, tile);
+    }
+}
+
+fn set_tile(state: &mut hp_app::AppState, tile: f32) {
+    state.settings.browser.tile_size = tile;
+    state.settings_dirty = true;
 }
 
 pub(crate) fn content_width(ui: &Ui) -> f32 {

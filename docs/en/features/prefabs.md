@@ -29,7 +29,7 @@ Tab controls:
 | **+** | **Create a prefab from the selection...** (same as `Ctrl+R`). |
 | Refresh | **Scan the prefab folders again**. |
 | Folder | **Open my prefab folder**. |
-| Slider | **Tile size** (56 to 192 points). |
+| Slider | **Tile size** (56 to 192 points). `Ctrl` + wheel over the tiles does the same. |
 | **Search prefabs...** | Filters the tiles by name. |
 | Category list | **All prefabs** or one folder. |
 | Count | "N of M prefabs" (very large folders show only their first files). |

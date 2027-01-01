@@ -18,7 +18,7 @@ Hammer Pro has a particle browser that lists every particle system of the mounte
 | Control | What it does | Default |
 |---|---|---|
 | **Grid** / **List** | Thumbnail grid, or one row per system with a small thumbnail, its particle file and its source badge. Kept for the session. | Grid |
-| Tile size slider (grid only) | **Tile size** of the particle and model grids, 48 to 256 points by steps of 8. `tile_size` in `[browser]`. | 96 |
+| Tile size slider (grid only) | **Tile size** of the particle and model grids, 48 to 256 points by steps of 8. `Ctrl` + wheel over the grid does the same. `tile_size` in `[browser]`. | 96 |
 | **Search particle systems (!word excludes)** | Keeps the systems whose name or file contains every word; `!word` excludes. | |
 | Particle file dropdown | **All particle files**, or the systems of one file. | All |
 | Source chips **All**, **Game**, **Addons**, **Workshop** | Keep the systems of one kind of source (a chip appears only when the content has it). | All |

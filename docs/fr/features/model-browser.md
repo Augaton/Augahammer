@@ -28,7 +28,7 @@ Pendant le montage du contenu du jeu, l'onglet affiche un indicateur de chargeme
 
 Dans la liste, les modèles sont regroupés sous des en-têtes de dossier avec leur nombre ; cliquez un en-tête pour le replier ou le déplier. Chaque ligne montre le nom du fichier et, quand le contenu a plusieurs sources, un badge qui indique d'où vient le modèle : **GMod**, **jeu : cstrike**, **dossier garrysmod**, **addon**, **Workshop 123456**, **perso** (un dossier de contenu personnalisé). Survolez une ligne pour voir le chemin complet.
 
-Dans la grille, chaque vignette est un rendu du modèle (ou, s'il ne peut pas être dessiné, la vignette de son premier matériau, ou un `?`). La taille des vignettes se règle avec le curseur **Taille des vignettes** du [navigateur de particules](particles.md) (48 à 256 points, 96 par défaut, `tile_size` dans `[browser]`). Survolez une vignette pour voir le chemin et la source.
+Dans la grille, chaque vignette est un rendu du modèle (ou, s'il ne peut pas être dessiné, la vignette de son premier matériau, ou un `?`). Pour les voir en plus grand, maintenez `Ctrl` et tournez la molette au-dessus de la grille, ou déplacez le curseur **Taille des vignettes** à côté de **Type de prop** (48 à 256 points, 96 par défaut, `tile_size` dans `[browser]`, commun avec le [navigateur de particules](particles.md)). Les noms grandissent avec les vignettes et la grille reste au même endroit de la liste. Survolez une vignette pour voir le chemin et la source.
 
 Au clavier, pointeur sur la liste ou la grille : `Haut` / `Bas` déplacent la sélection, `Entrée` fait comme un double-clic.
 
