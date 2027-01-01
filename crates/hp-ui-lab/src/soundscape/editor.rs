@@ -73,12 +73,12 @@ fn interval_field(
         ui.add_sized([LABEL_W, ui.spacing().interact_size.y], egui::Label::new(label).truncate());
         let decimals = if speed < 0.1 { 2 } else { 0 };
         changed |= ui
-            .add(egui::DragValue::new(&mut v.min).range(range.0..=range.1).speed(speed).fixed_decimals(decimals))
+            .add(hp_app::number::number(&mut v.min).range(range.0..=range.1).speed(speed).fixed_decimals(decimals))
             .changed();
         if ranged {
             ui.label(t!("soundscape.ed.to"));
             changed |= ui
-                .add(egui::DragValue::new(&mut v.max).range(range.0..=range.1).speed(speed).fixed_decimals(decimals))
+                .add(hp_app::number::number(&mut v.max).range(range.0..=range.1).speed(speed).fixed_decimals(decimals))
                 .changed();
         }
         if ui
@@ -410,7 +410,8 @@ impl SoundscapeEditor {
                 .on_hover_text(t!("soundscape.ed.ambient_tip"))
                 .changed();
             ui.label(t!("soundscape.ed.volume"));
-            dirty |= ui.add(egui::Slider::new(&mut s.volume, 0.0..=1.0).show_value(true).fixed_decimals(2)).changed();
+            dirty |=
+                ui.add(hp_app::number::slider(&mut s.volume, 0.0..=1.0).show_value(true).fixed_decimals(2)).changed();
             dirty |= ui.checkbox(&mut s.mute, t!("soundscape.ed.mute")).changed();
             if dirty {
                 state.settings_dirty = true;
@@ -744,7 +745,7 @@ impl SoundscapeEditor {
                     .on_hover_text(tip);
                 let mut dsp: i32 = block.get(key).and_then(|v| v.trim().parse::<f32>().ok()).map_or(0, |v| v as i32);
                 let present = block.get(key).is_some();
-                if ui.add(egui::DragValue::new(&mut dsp).range(0..=133)).changed() {
+                if ui.add(hp_app::number::number(&mut dsp).range(0..=133)).changed() {
                     block.set(key, dsp.to_string());
                     changed = true;
                 }
@@ -767,7 +768,7 @@ impl SoundscapeEditor {
             .on_hover_text(t!("soundscape.ed.dsp_volume_tip"));
             let present = block.get("dsp_volume").is_some();
             let mut v: f32 = block.get("dsp_volume").and_then(|v| v.trim().parse().ok()).unwrap_or(1.0);
-            if ui.add(egui::DragValue::new(&mut v).range(0.0..=2.0).speed(0.01).fixed_decimals(2)).changed() {
+            if ui.add(hp_app::number::number(&mut v).range(0.0..=2.0).speed(0.01).fixed_decimals(2)).changed() {
                 block.set("dsp_volume", script::num(v));
                 changed = true;
             }

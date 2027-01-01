@@ -1423,7 +1423,7 @@ impl DisplacementTool {
         let (label, opacity_changed) = hp_app::widgets::slider_row(ui, t!("disp.selection_opacity"), |ui| {
             let mut opacity = state.settings.mesh.displacement_selection_opacity() * 100.0;
             let changed = ui
-                .add(egui::Slider::new(&mut opacity, 0.0..=100.0).suffix(" %").max_decimals(1).step_by(0.1))
+                .add(hp_app::number::slider(&mut opacity, 0.0..=100.0).suffix(" %").max_decimals(1).step_by(0.1))
                 .on_hover_text(t!("disp.selection_opacity_tip"))
                 .changed();
             (changed, opacity)
@@ -1436,7 +1436,7 @@ impl DisplacementTool {
         let (grid_label, grid_changed) = hp_app::widgets::slider_row(ui, t!("disp.grid_opacity"), |ui| {
             let mut opacity = state.settings.mesh.displacement_grid_opacity() * 100.0;
             let changed = ui
-                .add(egui::Slider::new(&mut opacity, 0.0..=100.0).suffix(" %").max_decimals(1).step_by(0.1))
+                .add(hp_app::number::slider(&mut opacity, 0.0..=100.0).suffix(" %").max_decimals(1).step_by(0.1))
                 .on_hover_text(t!("disp.grid_opacity_tip"))
                 .changed();
             (changed, opacity)
@@ -1524,19 +1524,21 @@ impl DisplacementTool {
                 });
                 grid_row(ui, t!("disp.elevation"), |ui| {
                     let mut value = elevation.unwrap_or(0.0);
-                    let r = ui
-                        .add(egui::DragValue::new(&mut value).speed(0.5).range(-4096.0..=4096.0).max_decimals(2))
-                        .on_hover_text(t!("disp.elevation_tip"));
-                    if r.changed() {
+                    let (r, edited) = hp_app::number::multi_number(ui, 80.0, elevation.is_none(), &mut value, |dv| {
+                        dv.speed(0.5).range(-4096.0..=4096.0).max_decimals(2)
+                    });
+                    r.on_hover_text(t!("disp.elevation_tip"));
+                    if edited {
                         actions.push(PanelAction::Elevation(value));
                     }
                 });
                 grid_row(ui, t!("disp.lightmap_scale"), |ui| {
                     let mut value = lightmap.unwrap_or(16);
-                    let r = ui
-                        .add(egui::DragValue::new(&mut value).speed(0.25).range(1..=1024))
-                        .on_hover_text(t!("disp.lightmap_scale_tip"));
-                    if r.changed() {
+                    let (r, edited) = hp_app::number::multi_number(ui, 80.0, lightmap.is_none(), &mut value, |dv| {
+                        dv.speed(0.25).range(1..=1024)
+                    });
+                    r.on_hover_text(t!("disp.lightmap_scale_tip"));
+                    if edited {
                         actions.push(PanelAction::Lightmap(value));
                     }
                 });
@@ -1604,7 +1606,7 @@ impl DisplacementTool {
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(t!("disp.scale"));
-            ui.add(egui::DragValue::new(&mut self.scale_factor).speed(0.05).range(-16.0..=16.0).max_decimals(3))
+            ui.add(hp_app::number::number(&mut self.scale_factor).speed(0.05).range(-16.0..=16.0).max_decimals(3))
                 .on_hover_text(t!("disp.scale_tip"));
             if ui
                 .add_enabled(any && self.scale_factor != 1.0, Button::new(t!("common.apply")))
@@ -1617,7 +1619,7 @@ impl DisplacementTool {
         ui.horizontal_wrapped(|ui| {
             ui.label(t!("disp.even")).on_hover_text(t!("disp.even_tip"));
             ui.add(
-                egui::DragValue::new(&mut self.even_spacing)
+                hp_app::number::number(&mut self.even_spacing)
                     .speed(0.5)
                     .range(0.0..=hp_editor::mesh_disp::MAX_DISP_SPACING)
                     .max_decimals(2)
@@ -1650,7 +1652,7 @@ impl DisplacementTool {
                 .on_hover_text(t!("disp.subdivision_shape_tip"));
         });
         hp_app::widgets::slider_row(ui, t!("disp.subdivision_amount"), |ui| {
-            ui.add(egui::Slider::new(&mut self.subdivision_amount, 0.0..=1.0))
+            ui.add(hp_app::number::slider(&mut self.subdivision_amount, 0.0..=1.0))
                 .on_hover_text(t!("disp.subdivision_amount_tip"))
         })
         .0
@@ -1732,18 +1734,20 @@ impl DisplacementTool {
             match self.brush.geo_effect {
                 GeoEffect::Relax => {
                     grid_row(ui, t!("disp.strength"), |ui| {
-                        ui.add(egui::Slider::new(&mut self.brush.sculpt.relax_strength, 0.0..=1.0).max_decimals(2))
-                            .on_hover_text(t!("disp.sculpt.relax_strength_tip"));
+                        ui.add(
+                            hp_app::number::slider(&mut self.brush.sculpt.relax_strength, 0.0..=1.0).max_decimals(2),
+                        )
+                        .on_hover_text(t!("disp.sculpt.relax_strength_tip"));
                     });
                 }
                 GeoEffect::Smooth => {
                     grid_row(ui, t!("disp.strength"), |ui| {
-                        ui.add(egui::Slider::new(&mut self.brush.smooth, 0.0..=1.0).max_decimals(2))
+                        ui.add(hp_app::number::slider(&mut self.brush.smooth, 0.0..=1.0).max_decimals(2))
                             .on_hover_text(t!("disp.smooth_tip"));
                     });
                     grid_row(ui, t!("disp.smooth_boost"), |ui| {
                         ui.add(
-                            egui::Slider::new(&mut self.brush.smooth_boost, 1.0..=paint::MAX_SMOOTH_BOOST)
+                            hp_app::number::slider(&mut self.brush.smooth_boost, 1.0..=paint::MAX_SMOOTH_BOOST)
                                 .logarithmic(true)
                                 .max_decimals(1)
                                 .prefix("x"),
@@ -1754,7 +1758,7 @@ impl DisplacementTool {
                 GeoEffect::Set => {
                     grid_row(ui, t!("disp.target_height"), |ui| {
                         ui.add(
-                            egui::DragValue::new(&mut self.brush.target_height).speed(0.5).range(-16384.0..=16384.0),
+                            hp_app::number::number(&mut self.brush.target_height).speed(0.5).range(-16384.0..=16384.0),
                         )
                         .on_hover_text(t!("disp.target_height_tip"));
                     });
@@ -1762,7 +1766,7 @@ impl DisplacementTool {
                 }
                 GeoEffect::Slope => {
                     grid_row(ui, t!("disp.strength"), |ui| {
-                        ui.add(egui::Slider::new(&mut self.brush.slope_strength, 0.0..=1.0).max_decimals(2))
+                        ui.add(hp_app::number::slider(&mut self.brush.slope_strength, 0.0..=1.0).max_decimals(2))
                             .on_hover_text(t!("disp.slope_brush_strength_tip"));
                     });
                     self.slope_brush_ui(ui, state);
@@ -1770,7 +1774,7 @@ impl DisplacementTool {
                 GeoEffect::Raise | GeoEffect::Lower => {
                     grid_row(ui, t!("disp.strength"), |ui| {
                         ui.add(
-                            egui::Slider::new(&mut self.brush.strength, 1.0..=8192.0)
+                            hp_app::number::slider(&mut self.brush.strength, 1.0..=8192.0)
                                 .logarithmic(true)
                                 .max_decimals(0)
                                 .suffix(t!("disp.per_second")),
@@ -1865,11 +1869,11 @@ impl DisplacementTool {
             SculptOp::Push => {
                 bounds_row(ui, s);
                 grid_row(ui, t!("disp.sculpt.falloff_position"), |ui| {
-                    ui.add(egui::DragValue::new(&mut s.falloff_position).speed(0.5).range(0.0..=100.0).suffix(" %"))
+                    ui.add(hp_app::number::number(&mut s.falloff_position).speed(0.5).range(0.0..=100.0).suffix(" %"))
                         .on_hover_text(t!("disp.sculpt.falloff_position_tip"));
                 });
                 grid_row(ui, t!("disp.sculpt.falloff_final"), |ui| {
-                    ui.add(egui::DragValue::new(&mut s.falloff_final).speed(0.5).range(0.0..=100.0).suffix(" %"))
+                    ui.add(hp_app::number::number(&mut s.falloff_final).speed(0.5).range(0.0..=100.0).suffix(" %"))
                         .on_hover_text(t!("disp.sculpt.falloff_final_tip"));
                 });
                 grid_row(ui, t!("disp.sculpt.offset_mode"), |ui| {
@@ -1880,11 +1884,11 @@ impl DisplacementTool {
                 });
                 match s.push_mode {
                     PushMode::Absolute => grid_row(ui, t!("disp.sculpt.distance"), |ui| {
-                        ui.add(egui::DragValue::new(&mut s.distance).speed(0.5).range(0.0..=4096.0))
+                        ui.add(hp_app::number::number(&mut s.distance).speed(0.5).range(0.0..=4096.0))
                             .on_hover_text(t!("disp.sculpt.distance_tip"));
                     }),
                     PushMode::Adaptive => grid_row(ui, t!("disp.sculpt.percent"), |ui| {
-                        ui.add(egui::DragValue::new(&mut s.percent).speed(0.5).range(0.0..=400.0).suffix(" %"))
+                        ui.add(hp_app::number::number(&mut s.percent).speed(0.5).range(0.0..=400.0).suffix(" %"))
                             .on_hover_text(t!("disp.sculpt.percent_tip"));
                     }),
                 }
@@ -1892,14 +1896,14 @@ impl DisplacementTool {
             SculptOp::Carve => {
                 bounds_row(ui, s);
                 grid_row(ui, t!("disp.sculpt.depth"), |ui| {
-                    ui.add(egui::DragValue::new(&mut s.carve_depth).speed(0.5).range(0.0..=4096.0))
+                    ui.add(hp_app::number::number(&mut s.carve_depth).speed(0.5).range(0.0..=4096.0))
                         .on_hover_text(t!("disp.sculpt.depth_tip"));
                 });
                 grid_row(ui, t!("disp.sculpt.profile"), |ui| {
                     ui.vertical(|ui| {
                         ui.horizontal_wrapped(|ui| {
                             for (i, v) in s.profile.iter_mut().enumerate() {
-                                ui.add(egui::Slider::new(v, 0.0..=1.0).vertical().show_value(false))
+                                ui.add(hp_app::number::slider(v, 0.0..=1.0).vertical().show_value(false))
                                     .on_hover_text(tf!("disp.sculpt.profile_point", i * 25));
                             }
                         });
@@ -1918,7 +1922,7 @@ impl DisplacementTool {
             SculptOp::Pinch | SculptOp::Inflate => {
                 grid_row(ui, t!("disp.strength"), |ui| {
                     ui.add(
-                        egui::Slider::new(&mut self.brush.strength, 1.0..=8192.0)
+                        hp_app::number::slider(&mut self.brush.strength, 1.0..=8192.0)
                             .logarithmic(true)
                             .max_decimals(0)
                             .suffix(t!("disp.per_second")),
@@ -1929,13 +1933,13 @@ impl DisplacementTool {
             SculptOp::Grab => {}
             SculptOp::Relax => {
                 grid_row(ui, t!("disp.strength"), |ui| {
-                    ui.add(egui::Slider::new(&mut s.relax_strength, 0.0..=1.0).max_decimals(2))
+                    ui.add(hp_app::number::slider(&mut s.relax_strength, 0.0..=1.0).max_decimals(2))
                         .on_hover_text(t!("disp.sculpt.relax_strength_tip"));
                 });
             }
             SculptOp::Flatten => {
                 grid_row(ui, t!("disp.strength"), |ui| {
-                    ui.add(egui::Slider::new(&mut s.flatten_strength, 0.0..=1.0).max_decimals(2))
+                    ui.add(hp_app::number::slider(&mut s.flatten_strength, 0.0..=1.0).max_decimals(2))
                         .on_hover_text(t!("disp.sculpt.flatten_strength_tip"));
                 });
                 grid_row(ui, t!("disp.sculpt.flatten_plane"), |ui| {
@@ -1951,7 +1955,7 @@ impl DisplacementTool {
                 if s.flatten_target {
                     grid_row(ui, t!("disp.target_height"), |ui| {
                         ui.add(
-                            egui::DragValue::new(&mut self.brush.target_height).speed(0.5).range(-16384.0..=16384.0),
+                            hp_app::number::number(&mut self.brush.target_height).speed(0.5).range(-16384.0..=16384.0),
                         )
                         .on_hover_text(t!("disp.target_height_tip"));
                     });
@@ -1965,7 +1969,7 @@ impl DisplacementTool {
             }
             SculptOp::Project => {
                 grid_row(ui, t!("disp.sculpt.range"), |ui| {
-                    ui.add(egui::DragValue::new(&mut s.project_range).speed(1.0).range(1.0..=16384.0))
+                    ui.add(hp_app::number::number(&mut s.project_range).speed(1.0).range(1.0..=16384.0))
                         .on_hover_text(t!("disp.sculpt.range_tip"));
                 });
             }
@@ -1975,7 +1979,7 @@ impl DisplacementTool {
                 self.axis_row(ui, false);
             }
             grid_row(ui, t!("disp.sculpt.smoothing"), |ui| {
-                ui.add(egui::Slider::new(&mut self.brush.smooth, 0.0..=1.0).max_decimals(2))
+                ui.add(hp_app::number::slider(&mut self.brush.smooth, 0.0..=1.0).max_decimals(2))
                     .on_hover_text(t!("disp.sculpt.smoothing_tip"));
             });
         });
@@ -2030,18 +2034,18 @@ impl DisplacementTool {
         hp_app::widgets::form(ui, "hp_disp_alpha", |ui| {
             if self.brush.alpha_effect == AlphaEffect::Set {
                 grid_row(ui, t!("disp.alpha_value"), |ui| {
-                    ui.add(egui::Slider::new(&mut self.brush.alpha_value, 0.0..=255.0).max_decimals(0))
+                    ui.add(hp_app::number::slider(&mut self.brush.alpha_value, 0.0..=255.0).max_decimals(0))
                         .on_hover_text(t!("disp.alpha_value_tip"));
                 });
             } else if self.brush.alpha_effect == AlphaEffect::Smooth {
                 grid_row(ui, t!("disp.strength"), |ui| {
-                    ui.add(egui::Slider::new(&mut self.brush.smooth, 0.0..=1.0).max_decimals(2))
+                    ui.add(hp_app::number::slider(&mut self.brush.smooth, 0.0..=1.0).max_decimals(2))
                         .on_hover_text(t!("disp.alpha.smooth_strength_tip"));
                 });
             } else {
                 grid_row(ui, t!("disp.strength"), |ui| {
                     ui.add(
-                        egui::Slider::new(&mut self.brush.alpha_strength, 1.0..=16384.0)
+                        hp_app::number::slider(&mut self.brush.alpha_strength, 1.0..=16384.0)
                             .logarithmic(true)
                             .max_decimals(0)
                             .suffix(t!("disp.per_second")),
@@ -2057,7 +2061,7 @@ impl DisplacementTool {
         hp_app::widgets::form(ui, "hp_disp_brush", |ui| {
             grid_row(ui, t!("disp.radius"), |ui| {
                 ui.add(
-                    egui::Slider::new(&mut self.brush.radius, 1.0..=paint::MAX_RADIUS)
+                    hp_app::number::slider(&mut self.brush.radius, 1.0..=paint::MAX_RADIUS)
                         .logarithmic(true)
                         .max_decimals(0),
                 )

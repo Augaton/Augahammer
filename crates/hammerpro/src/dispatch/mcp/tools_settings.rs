@@ -91,6 +91,7 @@ pub(crate) const RANGES: &[(&str, f64, f64)] = &[
 
 const READ_ONLY: &[&str] = &[
     "recent_files",
+    "workflow.session_maps",
     "language_chosen",
     "keybindings",
     "game",

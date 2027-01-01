@@ -92,7 +92,7 @@ fn defaults(ui: &mut Ui, c: &mut CompileSettings) {
                 c.threads = if auto { None } else { Some(auto_n) };
             }
             if let Some(n) = &mut c.threads {
-                ui.add(egui::DragValue::new(n).range(1..=256));
+                ui.add(hp_app::number::number(n).range(1..=256));
             }
             ui.checkbox(&mut c.low_priority, t!("shell.compile.low_priority"))
                 .on_hover_text(t!("shell.compile.low_priority_tip"));

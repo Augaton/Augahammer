@@ -55,7 +55,7 @@ fn workflow_section(ui: &mut Ui, w: &mut WorkflowSettings) -> bool {
             changed |= ui
                 .add_enabled(
                     w.camera_smoothing,
-                    egui::Slider::new(&mut w.fly_response, 0.0..=FLY_RESPONSE_MAX).fixed_decimals(2).suffix(" s"),
+                    hp_app::number::slider(&mut w.fly_response, 0.0..=FLY_RESPONSE_MAX).fixed_decimals(2).suffix(" s"),
                 )
                 .changed();
             ui.end_row();
@@ -95,7 +95,7 @@ fn workflow_section(ui: &mut Ui, w: &mut WorkflowSettings) -> bool {
             ui.label(t!("shell.view.grid_step")).on_hover_text(t!("shell.view.grid_step_tip"));
             changed |= ui
                 .add(
-                    egui::DragValue::new(&mut w.grid_step_factor)
+                    hp_app::number::number(&mut w.grid_step_factor)
                         .range(GRID_STEP_MIN..=GRID_STEP_MAX)
                         .speed(0.05)
                         .max_decimals(2)
@@ -167,11 +167,12 @@ pub(super) fn page(ui: &mut Ui, state: &mut AppState) {
         .min_col_width(super::label_column(ui))
         .show(ui, |ui| {
             ui.label(t!("shell.view.fov"));
-            changed |= ui.add(egui::Slider::new(&mut v.fov_deg, 40.0..=120.0).suffix("°").fixed_decimals(0)).changed();
+            changed |=
+                ui.add(hp_app::number::slider(&mut v.fov_deg, 40.0..=120.0).suffix("°").fixed_decimals(0)).changed();
             ui.end_row();
             ui.label(t!("shell.view.camera_speed"));
             changed |= ui
-                .add(egui::DragValue::new(&mut v.camera_speed).range(50.0..=20000.0).speed(10.0).suffix(" u/s"))
+                .add(hp_app::number::number(&mut v.camera_speed).range(50.0..=20000.0).speed(10.0).suffix(" u/s"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.view.wheel_camera_speed")).on_hover_text(t!("shell.view.wheel_camera_speed_tip"));
@@ -183,11 +184,11 @@ pub(super) fn page(ui: &mut Ui, state: &mut AppState) {
             ui.label(t!("shell.view.fast_multiplier"))
                 .on_hover_text(tf!("shell.view.fast_multiplier_tip", hp_app::i18n::tr("key.shift")));
             changed |= ui
-                .add(egui::DragValue::new(&mut v.camera_fast_multiplier).range(1.0..=20.0).speed(0.1).suffix("×"))
+                .add(hp_app::number::number(&mut v.camera_fast_multiplier).range(1.0..=20.0).speed(0.1).suffix("×"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.view.mouse_sensitivity"));
-            changed |= ui.add(egui::Slider::new(&mut v.mouse_sensitivity, 0.02..=1.0).fixed_decimals(2)).changed();
+            changed |= ui.add(hp_app::number::slider(&mut v.mouse_sensitivity, 0.02..=1.0).fixed_decimals(2)).changed();
             ui.end_row();
             ui.label(t!("shell.view.invert_y"));
             changed |= ui.checkbox(&mut v.invert_mouse_y, "").changed();
@@ -210,7 +211,7 @@ pub(super) fn page(ui: &mut Ui, state: &mut AppState) {
                 });
             ui.end_row();
             ui.label(t!("shell.view.far_plane"));
-            changed |= ui.add(egui::DragValue::new(&mut v.far_plane).range(2048.0..=262144.0).speed(64.0)).changed();
+            changed |= ui.add(hp_app::number::number(&mut v.far_plane).range(2048.0..=262144.0).speed(64.0)).changed();
             ui.end_row();
             ui.label(t!("shell.view.zoom_to_cursor"));
             changed |= ui.checkbox(&mut v.zoom_to_cursor, "").changed();
@@ -221,12 +222,12 @@ pub(super) fn page(ui: &mut Ui, state: &mut AppState) {
             ui.end_row();
             ui.label(t!("shell.view.label_max_px_2d")).on_hover_text(t!("shell.view.label_max_px_2d_tip"));
             changed |= ui
-                .add(egui::DragValue::new(&mut v.label_max_px_2d).range(6.0..=64.0).speed(0.25).suffix(" px"))
+                .add(hp_app::number::number(&mut v.label_max_px_2d).range(6.0..=64.0).speed(0.25).suffix(" px"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.view.label_min_px_2d")).on_hover_text(t!("shell.view.label_min_px_2d_tip"));
             changed |= ui
-                .add(egui::DragValue::new(&mut v.label_min_px_2d).range(0.0..=64.0).speed(0.25).suffix(" px"))
+                .add(hp_app::number::number(&mut v.label_min_px_2d).range(0.0..=64.0).speed(0.25).suffix(" px"))
                 .changed();
             ui.end_row();
         });
@@ -243,7 +244,7 @@ pub(super) fn page(ui: &mut Ui, state: &mut AppState) {
             changed |= ui.checkbox(&mut v.show_3d_grid, "").changed();
             ui.end_row();
             ui.label(t!("shell.view.grid_highlight"));
-            changed |= ui.add(egui::DragValue::new(&mut v.grid_highlight_every).range(2..=64)).changed();
+            changed |= ui.add(hp_app::number::number(&mut v.grid_highlight_every).range(2..=64)).changed();
             ui.end_row();
             ui.label(t!("shell.view.grid_1024"));
             changed |= ui.checkbox(&mut v.show_1024_grid, "").changed();
@@ -270,7 +271,7 @@ pub(super) fn page(ui: &mut Ui, state: &mut AppState) {
             ui.label(t!("shell.view.selection_fill")).on_hover_text(t!("shell.view.selection_fill_tip"));
             let mut fill = v.selection_fill() * 100.0;
             if ui
-                .add(egui::Slider::new(&mut fill, 0.0..=100.0).suffix(" %").max_decimals(0))
+                .add(hp_app::number::slider(&mut fill, 0.0..=100.0).suffix(" %").max_decimals(0))
                 .on_hover_text(t!("shell.view.selection_fill_tip"))
                 .changed()
             {
@@ -281,7 +282,7 @@ pub(super) fn page(ui: &mut Ui, state: &mut AppState) {
             ui.label(t!("shell.view.face_fill")).on_hover_text(t!("shell.view.face_fill_tip"));
             let mut face = v.face_fill() * 100.0;
             if ui
-                .add(egui::Slider::new(&mut face, 0.0..=100.0).suffix(" %").max_decimals(0))
+                .add(hp_app::number::slider(&mut face, 0.0..=100.0).suffix(" %").max_decimals(0))
                 .on_hover_text(t!("shell.view.face_fill_tip"))
                 .changed()
             {

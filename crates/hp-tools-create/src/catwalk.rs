@@ -349,7 +349,7 @@ impl Tool for CatwalkTool {
         let row = |ui: &mut Ui, label: &str, v: &mut f64, lo: f64, hi: f64| {
             ui.horizontal(|ui| {
                 ui.label(label);
-                ui.add(egui::DragValue::new(v).range(lo..=hi).speed(1.0));
+                ui.add(hp_app::number::number(v).range(lo..=hi).speed(1.0));
             });
         };
         row(ui, t!("create.catwalk.width"), &mut s.width, 8.0, 1024.0);

@@ -511,7 +511,7 @@ fn slider(
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.add_sized([110.0, 18.0], egui::Label::new(label));
-        let r = ui.add(egui::Slider::new(v, range).suffix(suffix).fixed_decimals(2));
+        let r = ui.add(hp_app::number::slider(v, range).suffix(suffix).fixed_decimals(2));
         changed |= r.changed();
         if r.secondary_clicked() && (*v - default).abs() > f32::EPSILON {
             *v = default;

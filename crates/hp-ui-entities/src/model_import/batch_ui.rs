@@ -386,7 +386,7 @@ impl ModelBatchDialog {
             ui.label(t!("entities.mi_scale"));
             ui.horizontal(|ui| {
                 ui.add(
-                    egui::DragValue::new(&mut self.opts.convert.import.scale)
+                    hp_app::number::number(&mut self.opts.convert.import.scale)
                         .range(0.001..=1000.0)
                         .speed(0.01)
                         .max_decimals(3),
@@ -422,11 +422,11 @@ impl ModelBatchDialog {
             ui.end_row();
             if !self.opts.convert.static_prop {
                 ui.label(t!("entities.mass"));
-                ui.add(egui::DragValue::new(&mut self.opts.convert.mass).range(0.1..=50000.0).suffix(" kg"));
+                ui.add(hp_app::number::number(&mut self.opts.convert.mass).range(0.1..=50000.0).suffix(" kg"));
                 ui.end_row();
             }
             ui.label(t!("entities.mb_threads"));
-            ui.add(egui::DragValue::new(&mut self.opts.threads).range(1..=MAX_THREADS));
+            ui.add(hp_app::number::number(&mut self.opts.threads).range(1..=MAX_THREADS));
             ui.end_row();
         });
         if hp_app::widgets::model_lod_ui(ui, &mut state.settings.lab.model_lod) {
@@ -445,9 +445,9 @@ impl ModelBatchDialog {
             ui.checkbox(&mut self.place, t!("entities.mb_place"));
             if self.place {
                 ui.label(t!("entities.mb_columns"));
-                ui.add(egui::DragValue::new(&mut self.grid.columns).range(1..=256));
+                ui.add(hp_app::number::number(&mut self.grid.columns).range(1..=256));
                 ui.label(t!("entities.mb_gap"));
-                ui.add(egui::DragValue::new(&mut self.grid.gap).range(0.0..=16384.0).speed(1.0));
+                ui.add(hp_app::number::number(&mut self.grid.gap).range(0.0..=16384.0).speed(1.0));
             }
         });
     }

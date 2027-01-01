@@ -1,14 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use egui::{Align, ComboBox, DragValue, Id, Label, Layout, Popup, Response, RichText, Shape, Ui, vec2};
+use egui::{Align, ComboBox, Id, Label, Layout, Popup, Response, RichText, Shape, Ui, vec2};
 use hp_app::actions::key_label;
 use hp_app::runtime::AssetKind;
 use hp_app::state::RightTab;
 use hp_app::{Action, Severity, t, tf, theme};
 use hp_fgd::{ClassKind, Property, PropertyType};
 
-use crate::cx::{Cx, ModelPick, push_recent_model, recent_models, set_model_pick};
+use crate::cx::{Cx, ModelPick, push_recent_model, set_model_pick};
 use crate::edit::Op;
 use crate::names::MapNames;
 use crate::pick::{PickPurpose, ViewPicks, entities_matching_target, mark, start_asset_pick};
@@ -539,7 +539,7 @@ impl SmartEdit {
                     let resp = ui
                         .add_sized(
                             vec2(48.0, ui.spacing().interact_size.y),
-                            DragValue::new(&mut b).speed(1.0).max_decimals(2),
+                            hp_app::number::number(&mut b).speed(1.0).max_decimals(2),
                         )
                         .on_hover_text(t!("entities.brightness"));
                     if resp.changed() {
@@ -591,13 +591,13 @@ impl SmartEdit {
                 }
                 crate::widgets::side_menu_button(ui, icon("▾"), |ui| {
                     ui.set_max_width(380.0);
-                    let recent = recent_models(ui.ctx());
+                    let recent = cx.settings.browser.recent_models.clone();
                     if recent.is_empty() {
                         ui.label(RichText::new(t!("entities.no_recent_models")).weak());
                     }
                     for m in recent {
                         if ui.button(&m).clicked() {
-                            push_recent_model(ui.ctx(), &m);
+                            push_recent_model(cx.settings, cx.settings_dirty, &m);
                             push_set(ops, m, false);
                             ui.close();
                         }
@@ -795,7 +795,7 @@ impl SmartEdit {
                         let h = ui.spacing().interact_size.y;
                         let resp = ui.add_sized(
                             vec2(w, h),
-                            DragValue::new(&mut p)
+                            hp_app::number::number(&mut p)
                                 .speed(1.0)
                                 .range(-90.0..=90.0)
                                 .clamp_existing_to_range(false)
@@ -841,7 +841,7 @@ impl SmartEdit {
                         for (i, tip) in tips.iter().enumerate() {
                             let resp = ui.add_sized(
                                 vec2(dv_w, ui.spacing().interact_size.y),
-                                DragValue::new(&mut a[i])
+                                hp_app::number::number(&mut a[i])
                                     .speed(1.0)
                                     .max_decimals(2)
                                     .min_size(vec2(dv_w, ui.spacing().interact_size.y)),
@@ -889,7 +889,7 @@ impl SmartEdit {
                                     let label = format!("{axis}{} ", n + 1);
                                     let resp = ui.add_sized(
                                         vec2(dv_w, h),
-                                        DragValue::new(&mut point[i])
+                                        hp_app::number::number(&mut point[i])
                                             .min_size(vec2(dv_w, h))
                                             .speed(1.0)
                                             .max_decimals(3)
@@ -918,7 +918,7 @@ impl SmartEdit {
                         for (i, (axis, color)) in axes.iter().enumerate() {
                             let resp = ui.add_sized(
                                 vec2(dv_w, ui.spacing().interact_size.y),
-                                DragValue::new(&mut v[i])
+                                hp_app::number::number(&mut v[i])
                                     .min_size(vec2(dv_w, ui.spacing().interact_size.y))
                                     .speed(1.0)
                                     .max_decimals(3)

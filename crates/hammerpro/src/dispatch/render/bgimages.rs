@@ -347,24 +347,25 @@ impl BgImages {
                             ui.label(t!("render.bg_center"));
                             ui.horizontal(|ui| {
                                 for v in &mut e.center {
-                                    if ui.add(egui::DragValue::new(v).speed(4.0)).changed() {
+                                    if ui.add(hp_app::number::number(v).speed(4.0)).changed() {
                                         changed = Some("center");
                                     }
                                 }
                             });
                             ui.end_row();
                             ui.label(t!("render.bg_scale"));
-                            if ui.add(egui::DragValue::new(&mut e.scale).speed(0.01).range(0.001..=1000.0)).changed() {
+                            if ui.add(hp_app::number::number(&mut e.scale).speed(0.01).range(0.001..=1000.0)).changed()
+                            {
                                 changed = Some("scale");
                             }
                             ui.end_row();
                             ui.label(t!("render.bg_rotation"));
-                            if ui.add(egui::DragValue::new(&mut e.rotation).speed(0.5).suffix("°")).changed() {
+                            if ui.add(hp_app::number::number(&mut e.rotation).speed(0.5).suffix("°")).changed() {
                                 changed = Some("rotation");
                             }
                             ui.end_row();
                             ui.label(t!("render.bg_opacity"));
-                            if ui.add(egui::Slider::new(&mut e.opacity, 0.0..=1.0)).changed() {
+                            if ui.add(hp_app::number::slider(&mut e.opacity, 0.0..=1.0)).changed() {
                                 changed = Some("opacity");
                             }
                             ui.end_row();

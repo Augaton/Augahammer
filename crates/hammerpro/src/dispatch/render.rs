@@ -478,10 +478,10 @@ fn contour_menu(ui: &mut egui::Ui, state: &mut AppState) {
     let mut interval = r.contour_interval() as f32;
     let mut major = r.contour_major_every.clamp(0, 100);
     let changed = ui
-        .add(egui::Slider::new(&mut interval, 1.0..=1024.0).logarithmic(true).text(t!("render.contour_interval")))
+        .add(hp_app::number::slider(&mut interval, 1.0..=1024.0).logarithmic(true).text(t!("render.contour_interval")))
         .on_hover_text(t!("render.contour_interval_tip"))
         .changed()
-        | ui.add(egui::Slider::new(&mut major, 0..=50).text(t!("render.contour_major")))
+        | ui.add(hp_app::number::slider(&mut major, 0..=50).text(t!("render.contour_major")))
             .on_hover_text(t!("render.contour_major_tip"))
             .changed();
     if changed {
@@ -503,12 +503,14 @@ fn time_of_day_menu(ui: &mut egui::Ui, state: &mut AppState) {
         let mut hour = r.time_of_day_hour();
         let mut speed = r.time_of_day_speed();
         let changed = ui
-            .add(egui::Slider::new(&mut hour, 0.0..=24.0).text(t!("render.time_of_day_hour")).max_decimals(1))
+            .add(hp_app::number::slider(&mut hour, 0.0..=24.0).text(t!("render.time_of_day_hour")).max_decimals(1))
             .on_hover_text(t!("render.time_of_day_tip"))
             .changed()
-            | ui.add(egui::Slider::new(&mut speed, 0.0..=120.0).text(t!("render.time_of_day_speed")).max_decimals(1))
-                .on_hover_text(t!("render.time_of_day_speed_tip"))
-                .changed();
+            | ui.add(
+                hp_app::number::slider(&mut speed, 0.0..=120.0).text(t!("render.time_of_day_speed")).max_decimals(1),
+            )
+            .on_hover_text(t!("render.time_of_day_speed_tip"))
+            .changed();
         if changed {
             r.time_of_day_hour = hour.rem_euclid(24.0);
             r.time_of_day_speed = speed;

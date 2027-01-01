@@ -240,7 +240,7 @@ fn vector(ui: &mut Ui, label: &str, value: &mut DVec3) -> bool {
     ui.horizontal(|ui| {
         for (axis, prefix) in ["X ", "Y ", "Z "].into_iter().enumerate() {
             changed |=
-                ui.add(egui::DragValue::new(&mut value[axis]).prefix(prefix).speed(0.25).max_decimals(4)).changed();
+                ui.add(hp_app::number::number(&mut value[axis]).prefix(prefix).speed(0.25).max_decimals(4)).changed();
         }
     });
     changed
@@ -753,7 +753,7 @@ impl Draft {
                     ui.horizontal(|ui| {
                         ui.label(t!("propper.mass"));
                         changed |= ui
-                            .add(egui::DragValue::new(&mut settings.propper_mass).speed(0.5).range(0.1..=50_000.0))
+                            .add(hp_app::number::number(&mut settings.propper_mass).speed(0.5).range(0.1..=50_000.0))
                             .changed();
                     });
                 }
@@ -823,7 +823,7 @@ impl Draft {
                                 ui.label(t!("propper.max_pieces"));
                                 changed |= ui
                                     .add(
-                                        egui::DragValue::new(&mut lab.collision_max_pieces)
+                                        hp_app::number::number(&mut lab.collision_max_pieces)
                                             .range(1..=hp_app::settings::LabSettings::MAX_COLLISION_PIECES),
                                     )
                                     .on_hover_text(t!("propper.max_pieces_tip"))
@@ -833,7 +833,7 @@ impl Draft {
                         ui.horizontal(|ui| {
                             ui.label(t!("propper.max_vertices"));
                             changed |= ui
-                                .add(egui::DragValue::new(&mut lab.collision_max_hull_vertices).range(
+                                .add(hp_app::number::number(&mut lab.collision_max_hull_vertices).range(
                                     hp_app::settings::LabSettings::MIN_HULL_VERTICES
                                         ..=hp_app::settings::LabSettings::MAX_HULL_VERTICES,
                                 ))

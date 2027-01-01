@@ -1557,7 +1557,7 @@ impl Tool for VertexTool {
             ui.checkbox(&mut self.selected_only, t!("vertex.selected_only"))
                 .on_hover_text(t!("vertex.selected_only_tip"));
             ui.label(t!("vertex.merge")).on_hover_text(t!("vertex.merge_tip"));
-            ui.add(egui::DragValue::new(&mut self.merge_tolerance).range(0.0..=16.0).speed(0.05).max_decimals(2))
+            ui.add(hp_app::number::number(&mut self.merge_tolerance).range(0.0..=16.0).speed(0.05).max_decimals(2))
                 .on_hover_text(t!("vertex.merge_tip"));
             ui.separator();
             let cache = self.cache.get_mut();
@@ -1831,7 +1831,7 @@ impl VertexTool {
             ui.separator();
             ui.label(t!("vertex.weld_distance")).on_hover_text(t!("vertex.weld_distance_tip"));
             ui.add(
-                egui::DragValue::new(&mut self.weld_distance)
+                hp_app::number::number(&mut self.weld_distance)
                     .range(0.001..=weld::MAX_WELD_DISTANCE)
                     .speed(0.05)
                     .max_decimals(3),
@@ -1876,7 +1876,7 @@ impl VertexTool {
             if ui.small_button("-").on_hover_text(format!("-{SCALE_STEP}")).clicked() {
                 factor -= SCALE_STEP;
             }
-            ui.add(egui::DragValue::new(&mut factor).range(SCALE_RANGE).speed(0.01).max_decimals(3))
+            ui.add(hp_app::number::number(&mut factor).range(SCALE_RANGE).speed(0.01).max_decimals(3))
                 .on_hover_text(t!("vertex.scale_factor_tip"));
             if ui.small_button("+").on_hover_text(format!("+{SCALE_STEP}")).clicked() {
                 factor += SCALE_STEP;

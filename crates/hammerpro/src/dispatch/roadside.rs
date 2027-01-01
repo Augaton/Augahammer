@@ -350,7 +350,7 @@ fn roads_ui(ui: &mut egui::Ui, st: &mut State, selected_has_roads: bool, act: &m
 
 fn num(ui: &mut egui::Ui, key: &str, value: &mut f64, range: std::ops::RangeInclusive<f64>, speed: f64) {
     ui.label(t!(key));
-    ui.add(egui::DragValue::new(value).speed(speed).range(range).max_decimals(2)).on_hover_text(tip(key));
+    ui.add(hp_app::number::number(value).speed(speed).range(range).max_decimals(2)).on_hover_text(tip(key));
     ui.end_row();
 }
 
@@ -437,7 +437,7 @@ fn curb_ui(ui: &mut egui::Ui, m: &mut RoadsideMeta, current: &str) {
                 num(ui, "roadside.slot_width", &mut m.gutter.slot_width, 0.5..=512.0, 0.25);
                 num(ui, "roadside.slot_depth", &mut m.gutter.slot_depth, 1.0..=256.0, 0.5);
                 ui.label(t!("roadside.slot_every"));
-                ui.add(egui::DragValue::new(&mut m.gutter.slot_every).range(1..=1024))
+                ui.add(hp_app::number::number(&mut m.gutter.slot_every).range(1..=1024))
                     .on_hover_text(t!("roadside.slot_every_tip"));
                 ui.end_row();
             });
@@ -527,7 +527,8 @@ fn terrain_ui(ui: &mut egui::Ui, s: &mut BlendShape) {
             ui.label(t!("roadside.channel"));
             let top = if s.alpha == AlphaMode::TwoWay { 1 } else { 3 };
             s.road_channel = s.road_channel.min(top);
-            ui.add(egui::DragValue::new(&mut s.road_channel).range(0..=top)).on_hover_text(t!("roadside.channel_tip"));
+            ui.add(hp_app::number::number(&mut s.road_channel).range(0..=top))
+                .on_hover_text(t!("roadside.channel_tip"));
             ui.end_row();
         });
     }

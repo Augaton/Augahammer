@@ -162,12 +162,14 @@ impl HammerProApp {
                 ui.horizontal(|ui| {
                     ui.label(t!("inset.distance")).on_hover_text(t!("inset.distance_tip"));
                     ui.add(
-                        egui::DragValue::new(&mut p.distance).speed(1.0).range(MIN_INSET..=MAX_INSET).max_decimals(3),
+                        hp_app::number::number(&mut p.distance).speed(1.0).range(MIN_INSET..=MAX_INSET).max_decimals(3),
                     );
                 });
                 ui.horizontal(|ui| {
                     ui.label(t!("inset.depth")).on_hover_text(t!("inset.depth_tip"));
-                    ui.add(egui::DragValue::new(&mut p.depth).speed(1.0).range(-MAX_INSET..=MAX_INSET).max_decimals(3));
+                    ui.add(
+                        hp_app::number::number(&mut p.depth).speed(1.0).range(-MAX_INSET..=MAX_INSET).max_decimals(3),
+                    );
                 });
                 ui.checkbox(&mut p.snap, t!("inset.snap"));
                 ui.label(egui::RichText::new(t!("inset.hint")).weak());

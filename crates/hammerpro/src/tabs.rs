@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use glam::DVec3;
 use hp_app::runtime::{MapTabInfo, TabRequest};
@@ -202,6 +202,11 @@ impl Tabs {
             };
             doc.path().is_some_and(|p| same_file(p, path)).then_some(t.id)
         })
+    }
+
+    fn session_maps(&self, state: &AppState) -> Vec<PathBuf> {
+        let ids = self.tabs.iter().map(|t| t.id).chain([self.active]);
+        ids.filter_map(|id| self.doc(state, id)?.path().map(Path::to_path_buf)).collect()
     }
 
     pub fn first_dirty(&self, state: &AppState, skip: &HashSet<TabId>) -> Option<TabId> {
@@ -559,6 +564,19 @@ impl HammerProApp {
             self.tab_action(ctx, action);
         }
         self.publish_tabs();
+        self.remember_session();
+    }
+
+    fn remember_session(&mut self) {
+        if !self.persist_settings || !self.open_queue.is_empty() || self.opener.is_loading() {
+            return;
+        }
+        let maps = self.tabs.session_maps(&self.state);
+        self.session_started |= !maps.is_empty();
+        if self.session_started && self.state.settings.workflow.session_maps != maps {
+            self.state.settings.workflow.session_maps = maps;
+            self.state.settings_dirty = true;
+        }
     }
 
     pub(crate) fn publish_tabs(&mut self) {
@@ -725,6 +743,22 @@ mod tests {
         assert!(!state.doc.scene().solids().is_empty(), "the test map is shown again");
         assert!(tabs.close_active(&mut state).is_none(), "the only tab stays");
         assert_eq!(tabs.neighbor(1), None);
+    }
+
+    #[test]
+    fn the_session_lists_the_saved_maps_then_the_one_shown() {
+        let mut state = state();
+        let mut tabs = Tabs::default();
+        assert!(tabs.session_maps(&state).is_empty(), "a map without a file cannot be opened again");
+        let (a, b) = (PathBuf::from("a.vmf"), PathBuf::from("b.vmf"));
+        state.doc.set_path(Some(a.clone()));
+        let first = tabs.active_id();
+        tabs.open_new(&mut state, Sidecar::in_memory());
+        assert_eq!(tabs.session_maps(&state), [a.clone()]);
+        state.doc.set_path(Some(b.clone()));
+        assert_eq!(tabs.session_maps(&state), [a.clone(), b.clone(), b.clone()]);
+        assert!(tabs.activate(&mut state, first));
+        assert_eq!(tabs.session_maps(&state), [a.clone(), b, a]);
     }
 
     #[test]

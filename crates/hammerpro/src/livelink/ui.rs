@@ -257,7 +257,7 @@ pub fn fire_dialog(state: &mut AppState, ctx: &egui::Context) {
                 ui.add(egui::TextEdit::singleline(&mut form.param).desired_width(180.0));
                 ui.end_row();
                 ui.label(t!("livelink.fire_delay"));
-                ui.add(egui::DragValue::new(&mut form.delay).range(0.0..=3600.0).speed(0.1));
+                ui.add(hp_app::number::number(&mut form.delay).range(0.0..=3600.0).speed(0.1));
                 ui.end_row();
             });
             ui.label(RichText::new(t!("livelink.fire_hint")).small().weak());

@@ -280,13 +280,15 @@ impl TransformDialog {
             ui.label(t!("transform.random_range"));
             ui.horizontal(|ui| {
                 changed |= ui
-                    .add(egui::DragValue::new(&mut s.random_yaw_min).range(-360.0..=360.0).speed(1.0).suffix("\u{b0}"))
+                    .add(
+                        hp_app::number::number(&mut s.random_yaw_min).range(-360.0..=360.0).speed(1.0).suffix("\u{b0}"),
+                    )
                     .changed();
                 ui.label(t!("transform.random_to"));
                 let lo = s.random_yaw_min;
                 changed |= ui
                     .add(
-                        egui::DragValue::new(&mut s.random_yaw_max)
+                        hp_app::number::number(&mut s.random_yaw_max)
                             .range(lo..=(lo + 360.0))
                             .speed(1.0)
                             .suffix("\u{b0}"),
@@ -305,7 +307,7 @@ impl TransformDialog {
                     }
                 }
                 changed |= ui
-                    .add(egui::DragValue::new(&mut s.random_yaw_snap).range(0.0..=180.0).speed(0.5).suffix("\u{b0}"))
+                    .add(hp_app::number::number(&mut s.random_yaw_snap).range(0.0..=180.0).speed(0.5).suffix("\u{b0}"))
                     .on_hover_text(t!("transform.random_snap_tip"))
                     .changed();
             });
@@ -316,7 +318,7 @@ impl TransformDialog {
                 ui.add_enabled_ui(s.random_tilt, |ui| {
                     changed |= ui
                         .add(
-                            egui::DragValue::new(&mut s.random_tilt_deg)
+                            hp_app::number::number(&mut s.random_tilt_deg)
                                 .range(0.0..=hp_editor::MAX_JITTER_DEG)
                                 .speed(0.25)
                                 .prefix("\u{b1} ")
@@ -376,7 +378,7 @@ fn vec3_fields(ui: &mut Ui, v: &mut DVec3, speed: f64) -> egui::Id {
         let mut first = None;
         for (i, label) in ["X", "Y", "Z"].iter().enumerate() {
             ui.label(RichText::new(*label).color(theme::text_weak()).strong());
-            let r = ui.add(egui::DragValue::new(&mut v[i]).speed(speed).max_decimals(3));
+            let r = ui.add(hp_app::number::number(&mut v[i]).speed(speed).max_decimals(3));
             first.get_or_insert(r.id);
         }
         first.unwrap_or(egui::Id::NULL)

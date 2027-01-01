@@ -33,7 +33,7 @@ fn options_menu(ui: &mut egui::Ui, state: &mut AppState) {
         }
         ui.horizontal(|ui| {
             ui.label(t!("soundscape.ed.volume"));
-            ui.add(egui::Slider::new(&mut next.volume, 0.0..=1.0).fixed_decimals(2));
+            ui.add(hp_app::number::slider(&mut next.volume, 0.0..=1.0).fixed_decimals(2));
         });
         if next != s {
             state.settings.lab.soundscape = next;

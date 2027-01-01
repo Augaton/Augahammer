@@ -19,18 +19,26 @@ While the game content is mounting, the tab shows a spinner. Without a game fold
 | **Search models** | Keeps the models whose path contains every word you type (any case). A word starting with `!` excludes the models that contain it: `vent office !dynamic`. |
 | Source chips **All**, **Game**, **Addons**, **Workshop** | Keep only the models of that kind of source. A chip appears only when the mounted content has that kind of source. |
 | **Garry's Mod content only** | Lists only what every Garry's Mod player has (no mounted games, addons or Workshop items). Shared with the sound and particle browsers and saved (`gmod_only` in `[browser]`, default off). |
+| **Favorites**, **Physics**, **Static** | Keep only the models marked with a star, those with a physics file (`.phy`, needed by `prop_physics`), or those compiled with `$staticprop`. They add up. |
+| Size list | **Any size**, or the models whose largest dimension is under 32 units, 32 to 128, 128 to 512, or over 512. |
 | Folder dropdown | **All folders**, or one top level folder under `models/` (for example `props_c17`). |
 | **Models: N** | Number of models listed. |
 | Grid / list button (`⊞` / `☰`) | Switches between the thumbnail grid and the list. Saved (`model_grid_view` in `[browser]`, default: grid). |
 | **+** | **File > Import > Import a model (FBX, OBJ, glTF)...**, see [Model import](model-import.md). |
 | **++** | **File > Import > Import models (batch)...**: many files or folders at once, see [Batch import](model-import.md#batch-import). |
-| **Recent (N)** | The last models you used (up to 8 shown, 16 remembered for the session), above the list. Click to select, double click to use. |
+| **Recent (N)** | The last models you used (up to 8 shown, 16 remembered, kept after closing), above the list. Click to select, double click to use. |
 
-In the list, models are grouped under folder headers with their count; click a header to fold or unfold it. Each row shows the file name and, when the content has several sources, a badge telling where the model comes from: **GMod**, **game: cstrike**, **garrysmod folder**, **addon**, **Workshop 123456**, **custom** (a custom content folder). Hover a row for the full path.
+The physics, static and size filters read every model once, in the background: a bar shows the progress and the list fills as it goes. These filters are not saved.
 
-In the grid, each tile is a render of the model (or, when it cannot be drawn, the thumbnail of its first material, or a `?`). To see them bigger, hold `Ctrl` and turn the mouse wheel over the grid, or move the **Tile size** slider next to **Prop type** (48 to 256 points, default 96, `tile_size` in `[browser]`, shared with the [particle browser](particles.md)). The names grow with the tiles and the grid stays at the same place in the list. Hover a tile for the path and the source.
+In the list, models are grouped under folder headers with their count; click a header to fold or unfold it. Each row shows the file name and, when the content has several sources, a badge telling where the model comes from: **GMod**, **game: cstrike**, **garrysmod folder**, **addon**, **Workshop 123456**, **custom** (a custom content folder). Hover a row for a large render of the model, its full path and its source.
+
+In the grid, each tile is a render of the model (or, when it cannot be drawn, the thumbnail of its first material, or a `?`). To see them bigger, hold `Ctrl` and turn the mouse wheel over the grid, or move the **Tile size** slider next to **Prop type** (48 to 256 points, default 96, `tile_size` in `[browser]`, shared with the [particle browser](particles.md)). The names grow with the tiles and the grid stays at the same place in the list. Hover a tile for a large, sharp render (320 points) with the path and the source: no need to select the model.
 
 Keyboard, while the pointer is over the list or grid: `Up` / `Down` move the selection, `Enter` does what a double click does.
+
+## Favorites
+
+The star before the model name in the details marks the model as a favorite; a right click on a tile or a row does the same (**Add to favorites**, **Remove from favorites**) and can copy the path. Favorites show a star in the grid and in the list, and the **Favorites** filter lists only them. They are saved (`favorite_models` in `[browser]`).
 
 ## Using a model
 
@@ -137,6 +145,8 @@ Two toggles of **View > Display options** show the collisions of props:
 | `[ui] show_model_browser` | The Models tab is in the dock. | `false` |
 | `[browser] model_grid_view` | Grid instead of list. | `true` |
 | `[browser] tile_size` | Grid tile size (48 to 256). | `96` |
+| `[browser] favorite_models` | Favorite models. | empty |
+| `[browser] recent_models` | Recently used models. | empty |
 | `[browser] gmod_only` | Garry's Mod content only (models, sounds, particles). | `false` |
 | `[browser] model_prop_class` | Prop type of placed models: empty (Default), `prop_static`, `prop_physics`, `prop_physics_multiplayer` or `prop_dynamic`. | empty |
 | `[entities] crowbar_exe` | Crowbar chosen from the inspector. | none |

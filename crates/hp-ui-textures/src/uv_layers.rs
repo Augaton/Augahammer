@@ -695,31 +695,31 @@ impl LayerEditor {
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut self.show_base, t!("tex.uvl.show_base"));
             if self.show_base {
-                ui.add(egui::Slider::new(&mut self.opacity, 0.1..=1.0).show_value(false))
+                ui.add(hp_app::number::slider(&mut self.opacity, 0.1..=1.0).show_value(false))
                     .on_hover_text(t!("tex.uvl.opacity"));
             }
         });
         let mut v = p.edit;
         egui::Grid::new("hp_uv_layer_grid").num_columns(3).show(ui, |ui| {
             ui.label(t!("tex.uvl.scale"));
-            ui.add(egui::DragValue::new(&mut v.tr.scale[0]).speed(0.01).prefix("U "));
-            ui.add(egui::DragValue::new(&mut v.tr.scale[1]).speed(0.01).prefix("V "));
+            ui.add(hp_app::number::number(&mut v.tr.scale[0]).speed(0.01).prefix("U "));
+            ui.add(hp_app::number::number(&mut v.tr.scale[1]).speed(0.01).prefix("V "));
             ui.end_row();
             ui.label(t!("tex.uvl.shift"));
-            ui.add(egui::DragValue::new(&mut v.tr.translate[0]).speed(0.005).prefix("U "));
-            ui.add(egui::DragValue::new(&mut v.tr.translate[1]).speed(0.005).prefix("V "));
+            ui.add(hp_app::number::number(&mut v.tr.translate[0]).speed(0.005).prefix("U "));
+            ui.add(hp_app::number::number(&mut v.tr.translate[1]).speed(0.005).prefix("V "));
             ui.end_row();
             ui.label(t!("tex.uvl.rotate"));
-            ui.add(egui::DragValue::new(&mut v.tr.rotate).speed(1.0).suffix(" deg"));
+            ui.add(hp_app::number::number(&mut v.tr.rotate).speed(1.0).suffix(" deg"));
             ui.end_row();
             ui.label(t!("tex.uvl.center"));
-            ui.add(egui::DragValue::new(&mut v.tr.center[0]).speed(0.005).prefix("U "));
-            ui.add(egui::DragValue::new(&mut v.tr.center[1]).speed(0.005).prefix("V "));
+            ui.add(hp_app::number::number(&mut v.tr.center[0]).speed(0.005).prefix("U "));
+            ui.add(hp_app::number::number(&mut v.tr.center[1]).speed(0.005).prefix("V "));
             ui.end_row();
             if layer == Layer::Detail {
                 ui.label(t!("tex.uvl.detail_scale")).on_hover_text(t!("tex.uvl.detail_scale_tip"));
-                ui.add(egui::DragValue::new(&mut v.detail_scale[0]).speed(0.05).prefix("U "));
-                ui.add(egui::DragValue::new(&mut v.detail_scale[1]).speed(0.05).prefix("V "));
+                ui.add(hp_app::number::number(&mut v.detail_scale[0]).speed(0.05).prefix("U "));
+                ui.add(hp_app::number::number(&mut v.detail_scale[1]).speed(0.05).prefix("V "));
                 ui.end_row();
             }
         });

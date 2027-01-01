@@ -264,7 +264,7 @@ fn creation_options(ui: &mut egui::Ui, state: &mut AppState) {
         ui.label(RichText::new(t!("propper.physics_collision")).small().weak());
         ui.horizontal(|ui| {
             ui.label(t!("propper.mass"));
-            changed |= ui.add(egui::DragValue::new(&mut s.propper_mass).speed(0.5).range(0.1..=50_000.0)).changed();
+            changed |= ui.add(hp_app::number::number(&mut s.propper_mass).speed(0.5).range(0.1..=50_000.0)).changed();
         });
     }
     ui.separator();

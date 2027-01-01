@@ -649,7 +649,7 @@ impl ParticleEditorWindow {
             });
             ui.horizontal(|ui| {
                 ui.label(t!("pe.delay"));
-                ui.add(egui::DragValue::new(&mut self.child_delay).speed(0.05).range(0.0..=3600.0).suffix(" s"));
+                ui.add(hp_app::number::number(&mut self.child_delay).speed(0.05).range(0.0..=3600.0).suffix(" s"));
             });
             if ui.add_enabled(self.child.is_some(), egui::Button::new(t!("pe.add_child"))).clicked()
                 && let Some(child) = self.child

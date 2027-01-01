@@ -245,7 +245,7 @@ fn policy_controls(ui: &mut egui::Ui, policy: &mut AccessPolicy) {
     ui.checkbox(&mut policy.locked, tr("team.access.lock")).on_hover_text(tr("team.access.lock_hint"));
     ui.horizontal(|ui| {
         ui.label(tr("team.access.lifetime"));
-        ui.add(egui::DragValue::new(&mut policy.invitation_minutes).range(0..=MAX_INVITATION_MINUTES));
+        ui.add(hp_app::number::number(&mut policy.invitation_minutes).range(0..=MAX_INVITATION_MINUTES));
     });
 }
 

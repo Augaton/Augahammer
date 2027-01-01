@@ -82,7 +82,7 @@ impl HollowPrompt {
                     let id = ui.next_auto_id();
                     ui.memory_mut(|m| m.request_focus(id));
                 }
-                let r = ui.add(egui::DragValue::new(&mut self.thickness).speed(1.0).range(-4096.0..=4096.0));
+                let r = ui.add(hp_app::number::number(&mut self.thickness).speed(1.0).range(-4096.0..=4096.0));
                 if r.has_focus() {
                     self.focused = true;
                 }
@@ -154,7 +154,10 @@ impl NodrawPrompt {
                 ui.horizontal(|ui| {
                     ui.label(t!("brush.nodraw_size"));
                     ui.add(
-                        egui::Slider::new(&mut self.cell, 8.0..=512.0).logarithmic(true).suffix(" u").max_decimals(0),
+                        hp_app::number::slider(&mut self.cell, 8.0..=512.0)
+                            .logarithmic(true)
+                            .suffix(" u")
+                            .max_decimals(0),
                     );
                 });
                 let mut text = tf!("brush.nodraw_count", count);
@@ -228,7 +231,7 @@ impl TrimPrompt {
                 egui::Grid::new("hp_trim_grid").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
                     ui.label(t!("brush.trim_width"));
                     ui.add(
-                        egui::Slider::new(&mut self.opts.width, 1.0..=128.0)
+                        hp_app::number::slider(&mut self.opts.width, 1.0..=128.0)
                             .logarithmic(true)
                             .suffix(" u")
                             .max_decimals(1),
@@ -236,7 +239,7 @@ impl TrimPrompt {
                     ui.end_row();
                     ui.label(t!("brush.trim_thickness"));
                     ui.add(
-                        egui::Slider::new(&mut self.opts.thickness, 0.25..=32.0)
+                        hp_app::number::slider(&mut self.opts.thickness, 0.25..=32.0)
                             .logarithmic(true)
                             .suffix(" u")
                             .max_decimals(2),

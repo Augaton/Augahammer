@@ -878,13 +878,13 @@ impl Tool for BevelTool {
             let limit = self.op.as_ref().map_or(MAX_BEVEL_RADIUS, |o| o.limit);
             ui.label(t!("bevel.radius")).on_hover_text(t!("bevel.radius_tip"));
             let mut radius = self.options.radius;
-            let drag = egui::DragValue::new(&mut radius).speed(1.0).range(MIN_BEVEL_RADIUS..=limit).max_decimals(3);
+            let drag = hp_app::number::number(&mut radius).speed(1.0).range(MIN_BEVEL_RADIUS..=limit).max_decimals(3);
             if ui.add(drag).on_hover_text(t!("bevel.radius_tip")).changed() {
                 self.set_radius(radius);
             }
             ui.label(t!("bevel.segments")).on_hover_text(t!("bevel.segments_tip"));
             let mut segments = self.options.segments;
-            let drag = egui::DragValue::new(&mut segments).speed(0.1).range(1..=MAX_BEVEL_SEGMENTS);
+            let drag = hp_app::number::number(&mut segments).speed(0.1).range(1..=MAX_BEVEL_SEGMENTS);
             if ui.add(drag).on_hover_text(t!("bevel.segments_tip")).changed() {
                 self.options.segments = segments.clamp(1, MAX_BEVEL_SEGMENTS);
             }

@@ -217,6 +217,16 @@ pub struct UiSettings {
     pub collapsed_dock: std::collections::BTreeSet<String>,
 }
 
+impl UiSettings {
+    pub const SCALE_RANGE: std::ops::RangeInclusive<f32> = 0.75..=2.0;
+
+    /// The interface scale `steps` steps of 10 % away from the current one.
+    pub fn stepped_scale(&self, steps: f32) -> f32 {
+        let scale = ((self.ui_scale + steps * 0.1) * 20.0).round() / 20.0;
+        scale.clamp(*Self::SCALE_RANGE.start(), *Self::SCALE_RANGE.end())
+    }
+}
+
 impl Default for UiSettings {
     fn default() -> Self {
         Self {
@@ -247,6 +257,32 @@ impl Default for UiSettings {
             portals_window: None,
             floating_panels: ["entity", "models", "tool"].map(str::to_owned).into(),
             collapsed_dock: std::collections::BTreeSet::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_interface_scale_goes_by_even_steps_within_its_range() {
+        let mut ui = UiSettings::default();
+        let mut up = Vec::new();
+        for _ in 0..3 {
+            ui.ui_scale = ui.stepped_scale(1.0);
+            up.push(ui.ui_scale);
+        }
+        assert_eq!(up, [1.1, 1.2, 1.3]);
+        for _ in 0..3 {
+            ui.ui_scale = ui.stepped_scale(-1.0);
+        }
+        assert_eq!(ui.ui_scale, 1.0, "the way back leads to the same value");
+        for (steps, end) in [(1.0, 2.0), (-1.0, 0.75)] {
+            for _ in 0..40 {
+                ui.ui_scale = ui.stepped_scale(steps);
+            }
+            assert_eq!(ui.ui_scale, end);
         }
     }
 }

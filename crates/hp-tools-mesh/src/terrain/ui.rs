@@ -53,14 +53,14 @@ impl TerrainUi {
 fn drag(ui: &mut egui::Ui, label: &str, tip: &str, v: &mut f64, range: RangeInclusive<f64>, speed: f64) -> bool {
     ui.label(label);
     let changed =
-        ui.add(egui::DragValue::new(v).speed(speed).range(range).max_decimals(3)).on_hover_text(tip).changed();
+        ui.add(hp_app::number::number(v).speed(speed).range(range).max_decimals(3)).on_hover_text(tip).changed();
     ui.end_row();
     changed
 }
 
 fn whole(ui: &mut egui::Ui, label: &str, tip: &str, v: &mut u32, range: RangeInclusive<u32>) -> bool {
     ui.label(label);
-    let changed = ui.add(egui::DragValue::new(v).range(range)).on_hover_text(tip).changed();
+    let changed = ui.add(hp_app::number::number(v).range(range)).on_hover_text(tip).changed();
     ui.end_row();
     changed
 }
@@ -322,7 +322,7 @@ fn import_window(ctx: &egui::Context, tui: &mut TerrainUi, state: &mut AppState)
                             o.tiles.extend(names);
                         }
                         ui.label(t!("terrain.tile_columns"));
-                        ui.add(egui::DragValue::new(&mut o.tile_columns).range(0..=64))
+                        ui.add(hp_app::number::number(&mut o.tile_columns).range(0..=64))
                             .on_hover_text(t!("terrain.tile_columns_tip"));
                     });
                 });
@@ -520,7 +520,7 @@ fn generate_ui(ui: &mut egui::Ui, g: &mut GenOptions, selected: usize) -> bool {
     ui.horizontal(|ui| {
         let mut seed = g.params.seed.min(u64::from(u32::MAX)) as u32;
         ui.label(t!("terrain.seed"));
-        if ui.add(egui::DragValue::new(&mut seed)).on_hover_text(t!("terrain.seed_tip")).changed() {
+        if ui.add(hp_app::number::number(&mut seed)).on_hover_text(t!("terrain.seed_tip")).changed() {
             g.params.seed = u64::from(seed);
         }
         if ui.button(t!("terrain.randomize")).on_hover_text(t!("terrain.randomize_tip")).clicked() {
@@ -735,7 +735,7 @@ fn export_window(ctx: &egui::Context, tui: &mut TerrainUi, state: &mut AppState)
                             *field = on.then_some(0.0);
                         }
                         if let Some(v) = field {
-                            ui.add(egui::DragValue::new(v).speed(4.0).range(-16384.0..=16384.0));
+                            ui.add(hp_app::number::number(v).speed(4.0).range(-16384.0..=16384.0));
                         }
                     });
                     ui.end_row();
@@ -760,7 +760,7 @@ fn export_window(ctx: &egui::Context, tui: &mut TerrainUi, state: &mut AppState)
                 ui.horizontal(|ui| {
                     ui.label(t!("terrain.value_scale"));
                     ui.add(
-                        egui::DragValue::new(&mut o.value_scale).speed(0.01).range(0.0001..=10000.0).max_decimals(4),
+                        hp_app::number::number(&mut o.value_scale).speed(0.01).range(0.0001..=10000.0).max_decimals(4),
                     )
                     .on_hover_text(t!("terrain.value_scale_tip"));
                 });

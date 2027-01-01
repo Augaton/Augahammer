@@ -60,13 +60,13 @@ impl SettingsPage for MeshPage {
         super::form_grid(ui, "hp_shell_mesh_noise").show(ui, |ui| {
             ui.label(t!("shell.mesh.noise_min"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.noise_min).range(-1024.0..=1024.0).speed(0.25))
+                .add(hp_app::number::number(&mut s.noise_min).range(-1024.0..=1024.0).speed(0.25))
                 .on_hover_text(t!("shell.mesh.noise_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.mesh.noise_max"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.noise_max).range(-1024.0..=1024.0).speed(0.25))
+                .add(hp_app::number::number(&mut s.noise_max).range(-1024.0..=1024.0).speed(0.25))
                 .on_hover_text(t!("shell.mesh.noise_tip"))
                 .changed();
             ui.end_row();

@@ -33,7 +33,7 @@ pub(crate) fn apply(o: &BlockOptions, p: &mut PrimitiveParams) {
 }
 
 fn units(v: &mut f64, max: f64) -> egui::DragValue<'_> {
-    egui::DragValue::new(v).range(0.0..=max).speed(1.0)
+    hp_app::number::number(v).range(0.0..=max).speed(1.0)
 }
 
 fn flag(ui: &mut Ui, grid: bool, label: &str, tip: &str, value: &mut bool) {
@@ -80,7 +80,7 @@ pub(crate) fn params_ui(ui: &mut Ui, o: &mut BlockOptions, grid: bool) {
     };
     match o.kind {
         Primitive::Stairs | Primitive::SpiralStairs => {
-            let steps = egui::DragValue::new(&mut o.stair_steps).range(1..=MAX_STAIR_STEPS).speed(0.1);
+            let steps = hp_app::number::number(&mut o.stair_steps).range(1..=MAX_STAIR_STEPS).speed(0.1);
             row(ui, "create.struct.steps", "create.struct.steps_tip", steps);
             row(
                 ui,
@@ -90,12 +90,12 @@ pub(crate) fn params_ui(ui: &mut Ui, o: &mut BlockOptions, grid: bool) {
             );
             if o.kind == Primitive::SpiralStairs {
                 row(ui, "create.struct.inner", "create.struct.inner_tip", units(&mut o.spiral_inner, 16384.0));
-                let turn = egui::DragValue::new(&mut o.spiral_angle)
+                let turn = hp_app::number::number(&mut o.spiral_angle)
                     .range(-MAX_STAIR_ANGLE..=MAX_STAIR_ANGLE)
                     .speed(1.0)
                     .suffix("°");
                 row(ui, "create.struct.turn", "create.struct.turn_tip", turn);
-                let start = egui::DragValue::new(&mut o.spiral_start).range(-360.0..=360.0).speed(1.0).suffix("°");
+                let start = hp_app::number::number(&mut o.spiral_start).range(-360.0..=360.0).speed(1.0).suffix("°");
                 row(ui, "create.block.start_angle", "create.block.start_angle_tip", start);
             }
             direction_ui(ui, o, grid);
@@ -105,7 +105,7 @@ pub(crate) fn params_ui(ui: &mut Ui, o: &mut BlockOptions, grid: bool) {
             }
         }
         Primitive::Ramp => {
-            let slope = egui::DragValue::new(&mut o.ramp_angle).range(1.0..=89.0).speed(0.5).suffix("°");
+            let slope = hp_app::number::number(&mut o.ramp_angle).range(1.0..=89.0).speed(0.5).suffix("°");
             row(ui, "create.struct.slope", "create.struct.slope_tip", slope);
             direction_ui(ui, o, grid);
         }
@@ -122,7 +122,8 @@ pub(crate) fn params_ui(ui: &mut Ui, o: &mut BlockOptions, grid: bool) {
             if o.door_arch {
                 let radius = units(&mut o.door_arch_radius, 65536.0);
                 row(ui, "create.struct.arch_radius", "create.struct.arch_radius_tip", radius);
-                let segs = egui::DragValue::new(&mut o.door_arch_segments).range(2..=MAX_DOOR_ARCH_SEGMENTS).speed(0.1);
+                let segs =
+                    hp_app::number::number(&mut o.door_arch_segments).range(2..=MAX_DOOR_ARCH_SEGMENTS).speed(0.1);
                 row(ui, "create.struct.arch_segments", "create.struct.arch_segments_tip", segs);
             }
         }

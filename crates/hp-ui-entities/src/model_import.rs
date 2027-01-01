@@ -180,7 +180,7 @@ pub fn limits_ui(ui: &mut Ui, lab: &mut LabSettings, pieces: bool) -> bool {
         ui.horizontal(|ui| {
             ui.label(t!("entities.mi_max_pieces"));
             changed |= ui
-                .add(egui::DragValue::new(&mut lab.collision_max_pieces).range(1..=LabSettings::MAX_COLLISION_PIECES))
+                .add(hp_app::number::number(&mut lab.collision_max_pieces).range(1..=LabSettings::MAX_COLLISION_PIECES))
                 .on_hover_text(t!("entities.mi_max_pieces_tip"))
                 .changed();
         });
@@ -189,7 +189,7 @@ pub fn limits_ui(ui: &mut Ui, lab: &mut LabSettings, pieces: bool) -> bool {
         ui.label(t!("entities.mi_max_vertices"));
         changed |= ui
             .add(
-                egui::DragValue::new(&mut lab.collision_max_hull_vertices)
+                hp_app::number::number(&mut lab.collision_max_hull_vertices)
                     .range(LabSettings::MIN_HULL_VERTICES..=LabSettings::MAX_HULL_VERTICES),
             )
             .on_hover_text(t!("entities.mi_max_vertices_tip"))
@@ -414,7 +414,7 @@ impl ModelImportDialog {
             ui.end_row();
             ui.label(t!("entities.mi_scale"));
             ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut self.scale).range(0.001..=1000.0).speed(0.01).max_decimals(3));
+                ui.add(hp_app::number::number(&mut self.scale).range(0.001..=1000.0).speed(0.01).max_decimals(3));
                 ui.checkbox(&mut self.convert_units, t!("entities.mi_units"))
                     .on_hover_text(t!("entities.mi_units_tip"));
             });
@@ -446,7 +446,7 @@ impl ModelImportDialog {
             ui.end_row();
             if !self.static_prop {
                 ui.label(t!("entities.mass"));
-                ui.add(egui::DragValue::new(&mut self.mass).range(0.1..=50000.0).suffix(" kg"));
+                ui.add(hp_app::number::number(&mut self.mass).range(0.1..=50000.0).suffix(" kg"));
                 ui.end_row();
             }
         });

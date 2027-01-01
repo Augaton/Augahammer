@@ -19,18 +19,26 @@ Pendant le montage du contenu du jeu, l'onglet affiche un indicateur de chargeme
 | **Rechercher des modèles** | Garde les modèles dont le chemin contient tous les mots tapés (sans tenir compte de la casse). Un mot qui commence par `!` exclut les modèles qui le contiennent : `vent office !dynamic`. |
 | Pastilles de source **Tout**, **Jeu**, **Addons**, **Workshop** | Ne gardent que les modèles de ce type de source. Une pastille n'apparaît que si le contenu monté a ce type de source. |
 | **Contenu de Garry's Mod uniquement** | Ne liste que ce que tous les joueurs de Garry's Mod possèdent (ni jeux montés, ni addons, ni Workshop). Partagé avec les navigateurs de sons et de particules, et enregistré (`gmod_only` dans `[browser]`, désactivé par défaut). |
+| **Favoris**, **Physique**, **Statique** | Ne gardent que les modèles marqués d'une étoile, ceux qui ont un fichier de physique (`.phy`, nécessaire à `prop_physics`), ou ceux compilés avec `$staticprop`. Ils se cumulent. |
+| Liste des tailles | **Toutes tailles**, ou les modèles dont la plus grande dimension fait moins de 32 unités, de 32 à 128, de 128 à 512, ou plus de 512. |
 | Liste des dossiers | **Tous les dossiers**, ou un dossier de premier niveau sous `models/` (par exemple `props_c17`). |
 | **Modèles : N** | Nombre de modèles listés. |
 | Bouton grille / liste (`⊞` / `☰`) | Bascule entre la grille de vignettes et la liste. Enregistré (`model_grid_view` dans `[browser]`, grille par défaut). |
 | **+** | **Fichier > Importer > Importer un modèle (FBX, OBJ, glTF)...**, voir [Import de modèles](model-import.md). |
 | **++** | **Fichier > Importer > Importer des modèles (lot)...** : beaucoup de fichiers ou de dossiers d'un coup, voir [Import par lot](model-import.md#import-par-lot). |
-| **Récents (N)** | Les derniers modèles utilisés (8 affichés, 16 mémorisés pendant la session), au-dessus de la liste. Clic pour sélectionner, double-clic pour utiliser. |
+| **Récents (N)** | Les derniers modèles utilisés (8 affichés, 16 mémorisés, conservés après la fermeture), au-dessus de la liste. Clic pour sélectionner, double-clic pour utiliser. |
 
-Dans la liste, les modèles sont regroupés sous des en-têtes de dossier avec leur nombre ; cliquez un en-tête pour le replier ou le déplier. Chaque ligne montre le nom du fichier et, quand le contenu a plusieurs sources, un badge qui indique d'où vient le modèle : **GMod**, **jeu : cstrike**, **dossier garrysmod**, **addon**, **Workshop 123456**, **perso** (un dossier de contenu personnalisé). Survolez une ligne pour voir le chemin complet.
+Les filtres de physique, de prop statique et de taille lisent chaque modèle une fois, en arrière-plan : une barre montre l'avancement et la liste se remplit au fur et à mesure. Ces filtres ne sont pas enregistrés.
 
-Dans la grille, chaque vignette est un rendu du modèle (ou, s'il ne peut pas être dessiné, la vignette de son premier matériau, ou un `?`). Pour les voir en plus grand, maintenez `Ctrl` et tournez la molette au-dessus de la grille, ou déplacez le curseur **Taille des vignettes** à côté de **Type de prop** (48 à 256 points, 96 par défaut, `tile_size` dans `[browser]`, commun avec le [navigateur de particules](particles.md)). Les noms grandissent avec les vignettes et la grille reste au même endroit de la liste. Survolez une vignette pour voir le chemin et la source.
+Dans la liste, les modèles sont regroupés sous des en-têtes de dossier avec leur nombre ; cliquez un en-tête pour le replier ou le déplier. Chaque ligne montre le nom du fichier et, quand le contenu a plusieurs sources, un badge qui indique d'où vient le modèle : **GMod**, **jeu : cstrike**, **dossier garrysmod**, **addon**, **Workshop 123456**, **perso** (un dossier de contenu personnalisé). Survolez une ligne pour voir le modèle en grand, avec son chemin complet et sa source.
+
+Dans la grille, chaque vignette est un rendu du modèle (ou, s'il ne peut pas être dessiné, la vignette de son premier matériau, ou un `?`). Pour les voir en plus grand, maintenez `Ctrl` et tournez la molette au-dessus de la grille, ou déplacez le curseur **Taille des vignettes** à côté de **Type de prop** (48 à 256 points, 96 par défaut, `tile_size` dans `[browser]`, commun avec le [navigateur de particules](particles.md)). Les noms grandissent avec les vignettes et la grille reste au même endroit de la liste. Survolez une vignette pour voir le modèle en grand et net (320 points), avec son chemin et sa source, sans avoir à le sélectionner.
 
 Au clavier, pointeur sur la liste ou la grille : `Haut` / `Bas` déplacent la sélection, `Entrée` fait comme un double-clic.
+
+## Favoris
+
+L'étoile devant le nom du modèle, dans les détails, en fait un favori ; un clic droit sur une vignette ou une ligne fait de même (**Ajouter aux favoris**, **Retirer des favoris**) et permet de copier le chemin. Les favoris portent une étoile dans la grille et dans la liste, et le filtre **Favoris** n'affiche qu'eux. Ils sont enregistrés (`favorite_models` dans `[browser]`).
 
 ## Utiliser un modèle
 
@@ -137,6 +145,8 @@ Deux options de **Affichage > Options d'affichage** montrent les collisions des 
 | `[ui] show_model_browser` | L'onglet Modèles est dans le panneau. | `false` |
 | `[browser] model_grid_view` | Grille au lieu de liste. | `true` |
 | `[browser] tile_size` | Taille des vignettes de la grille (48 à 256). | `96` |
+| `[browser] favorite_models` | Modèles favoris. | vide |
+| `[browser] recent_models` | Modèles utilisés récemment. | vide |
 | `[browser] gmod_only` | Contenu de Garry's Mod uniquement (modèles, sons, particules). | `false` |
 | `[browser] model_prop_class` | Type de prop des modèles posés : vide (Par défaut), `prop_static`, `prop_physics`, `prop_physics_multiplayer` ou `prop_dynamic`. | vide |
 | `[entities] crowbar_exe` | Crowbar choisi depuis l'inspecteur. | aucun |

@@ -466,7 +466,7 @@ impl CombineDialog {
             if ui
                 .add_enabled(
                     s.collision,
-                    egui::DragValue::new(&mut pieces).range(1..=hp_app::settings::LabSettings::MAX_COMBINE_PIECES),
+                    hp_app::number::number(&mut pieces).range(1..=hp_app::settings::LabSettings::MAX_COMBINE_PIECES),
                 )
                 .on_hover_text(t!("propper.combine_pieces_tip"))
                 .changed()

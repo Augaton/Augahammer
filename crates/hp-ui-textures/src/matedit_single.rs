@@ -345,15 +345,15 @@ fn widget(
         Kind::Float { min, max } => {
             let mut v: f32 = shown.trim().parse().unwrap_or(0.0);
             let r = if max - min <= 2.0 {
-                ui.add(egui::Slider::new(&mut v, min..=max).max_decimals(3))
+                ui.add(hp_app::number::slider(&mut v, min..=max).max_decimals(3))
             } else {
-                ui.add(egui::DragValue::new(&mut v).range(min..=max).speed(f64::from((max - min) / 500.0).max(0.01)))
+                ui.add(hp_app::number::number(&mut v).range(min..=max).speed(f64::from((max - min) / 500.0).max(0.01)))
             };
             r.changed().then(|| vmt_params::format_number(v))
         }
         Kind::Int { min, max } => {
             let mut v: i32 = shown.trim().parse().unwrap_or(0);
-            ui.add(egui::DragValue::new(&mut v).range(min..=max)).changed().then(|| v.to_string())
+            ui.add(hp_app::number::number(&mut v).range(min..=max)).changed().then(|| v.to_string())
         }
         Kind::Color => {
             let c = vmt_params::parse_color(shown).unwrap_or([1.0, 1.0, 1.0]);

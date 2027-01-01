@@ -68,7 +68,7 @@ impl SettingsPage for HealthPage {
             ui.label(t!("shell.health.check_delay"));
             changed |= ui
                 .add(
-                    egui::DragValue::new(&mut s.check_delay_ms)
+                    hp_app::number::number(&mut s.check_delay_ms)
                         .range(hp_app::settings::HealthSettings::DELAY_RANGE)
                         .suffix(" ms"),
                 )
@@ -108,7 +108,7 @@ impl SettingsPage for HealthPage {
         let mut width = s.portal_width_px();
         ui.horizontal(|ui| {
             ui.label(t!("shell.health.portal_width"));
-            if ui.add(egui::Slider::new(&mut width, 1.0..=4.0).step_by(1.0).suffix(" px")).changed() {
+            if ui.add(hp_app::number::slider(&mut width, 1.0..=4.0).step_by(1.0).suffix(" px")).changed() {
                 s.portal_width = width;
                 changed = true;
             }

@@ -1,7 +1,7 @@
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use egui::{DragValue, RichText, Ui};
+use egui::{RichText, Ui};
 use glam::DVec3;
 use hp_app::runtime::instances::{InstanceCache, key_fixup};
 use hp_app::{AppState, Severity, t, tf, theme};
@@ -239,7 +239,7 @@ impl CreateInstanceDialog {
                 ui.horizontal(|ui| {
                     for (axis, v) in ["X", "Y", "Z"].iter().zip(self.origin.iter_mut()) {
                         ui.label(*axis);
-                        ui.add(DragValue::new(v).speed(1.0).max_decimals(3));
+                        ui.add(hp_app::number::number(v).speed(1.0).max_decimals(3));
                     }
                 });
                 ui.end_row();

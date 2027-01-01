@@ -537,7 +537,7 @@ impl SelectTool {
                 let mut step = state.settings.selection.rotation_step();
                 let r = ui
                     .add(
-                        egui::DragValue::new(&mut step)
+                        hp_app::number::number(&mut step)
                             .range(hp_app::settings::MIN_ROTATION_STEP..=180.0)
                             .speed(0.25)
                             .max_decimals(3)

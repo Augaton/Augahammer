@@ -532,7 +532,11 @@ impl hp_app::AssetsApi for AssetManager {
     }
 
     fn model_thumbnail(&mut self, ctx: &egui::Context, path: &str) -> ThumbState {
-        self.model_thumbnail_impl(ctx, path)
+        self.model_thumbnail_impl(ctx, path, false)
+    }
+
+    fn model_thumbnail_large(&mut self, ctx: &egui::Context, path: &str) -> ThumbState {
+        self.model_thumbnail_impl(ctx, path, true)
     }
 
     fn editor_marks(&self) -> Vec<u32> {

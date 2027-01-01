@@ -51,7 +51,7 @@ impl SettingsPage for BrushPage {
             ui.label(t!("shell.brush.hover_opacity")).on_hover_text(t!("shell.brush.hover_opacity_tip"));
             let mut opacity = b.hover_alpha() * 100.0;
             if ui
-                .add(egui::Slider::new(&mut opacity, 0.0..=100.0).suffix(" %").max_decimals(0))
+                .add(hp_app::number::slider(&mut opacity, 0.0..=100.0).suffix(" %").max_decimals(0))
                 .on_hover_text(t!("shell.brush.hover_opacity_tip"))
                 .changed()
             {

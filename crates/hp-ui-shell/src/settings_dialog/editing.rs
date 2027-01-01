@@ -38,7 +38,7 @@ pub(super) fn page(ui: &mut Ui, state: &mut AppState) {
         ui.end_row();
         ui.label(t!("shell.edit.texture_scale"));
         changed |= ui
-            .add(egui::DragValue::new(&mut e.default_texture_scale).range(0.01..=16.0).speed(0.01).max_decimals(3))
+            .add(hp_app::number::number(&mut e.default_texture_scale).range(0.01..=16.0).speed(0.01).max_decimals(3))
             .changed();
         ui.end_row();
         ui.label(t!("shell.edit.lightmap_scale"));
@@ -87,7 +87,7 @@ pub(super) fn page(ui: &mut Ui, state: &mut AppState) {
     heading(ui, t!("shell.edit.behavior"));
     super::form_grid(ui, "hp_shell_edit_behavior").show(ui, |ui| {
         ui.label(t!("shell.edit.undo_levels"));
-        if ui.add(egui::DragValue::new(&mut e.undo_levels).range(10..=10000).speed(5.0)).changed() {
+        if ui.add(hp_app::number::number(&mut e.undo_levels).range(10..=10000).speed(5.0)).changed() {
             changed = true;
             sync = true;
         }

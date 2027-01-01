@@ -602,7 +602,7 @@ impl Tool for PolygonTool {
         self.ensure_init(state);
         ui.horizontal_wrapped(|ui| {
             let scale =
-                egui::DragValue::new(&mut self.options.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3);
+                hp_app::number::number(&mut self.options.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3);
             let tip = t!("create.block.tex_scale_tip");
             ui.label(t!("create.block.tex_scale")).on_hover_text(tip);
             ui.add(scale).on_hover_text(tip);

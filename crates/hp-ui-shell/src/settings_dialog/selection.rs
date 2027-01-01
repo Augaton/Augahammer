@@ -35,7 +35,7 @@ impl SettingsPage for SelectionPage {
         egui::Grid::new("hp_shell_selection_transforms").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
             ui.label(t!("shell.selection.rotation_step"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.rotation_snap_deg).range(1.0..=90.0).speed(0.5).suffix("°"))
+                .add(hp_app::number::number(&mut s.rotation_snap_deg).range(1.0..=90.0).speed(0.5).suffix("°"))
                 .on_hover_text(t!("shell.selection.rotation_step_tip"))
                 .changed();
             ui.end_row();
@@ -48,7 +48,7 @@ impl SettingsPage for SelectionPage {
             ui.end_row();
             ui.label(t!("shell.selection.handle_size"));
             changed |= ui
-                .add(egui::Slider::new(&mut s.handle_size, 4.0..=16.0).step_by(1.0))
+                .add(hp_app::number::slider(&mut s.handle_size, 4.0..=16.0).step_by(1.0))
                 .on_hover_text(t!("shell.selection.handle_size_tip"))
                 .changed();
             ui.end_row();
@@ -100,7 +100,7 @@ impl SettingsPage for SelectionPage {
                 ui.label(t!("shell.selection.live_limit"));
                 changed |= ui
                     .add(
-                        egui::DragValue::new(&mut s.live_transform_limit)
+                        hp_app::number::number(&mut s.live_transform_limit)
                             .range(1..=hp_app::settings::MAX_LIVE_LIMIT)
                             .speed(10.0),
                     )

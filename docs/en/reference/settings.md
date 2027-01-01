@@ -196,6 +196,8 @@ Texture, model, sound and particle browsers, and **Settings > Entities and brows
 | --- | --- | --- |
 | `favorites` | `[]` | Favorite materials. |
 | `recent_materials` | `[]` | Recently used materials (64 at most). |
+| `favorite_models` | `[]` | Favorite models, with a star in the model browser. |
+| `recent_models` | `[]` | Recently used models (16 at most). |
 | `hide_tool_textures` | `false` | Hide tool textures in the texture browser. |
 | `hidden_shaders` | `[]` | Shaders whose materials are hidden (`vertexlitgeneric` hides model materials). |
 | `only_used_in_map` | `false` | Show only the materials used in the map. |
@@ -284,6 +286,8 @@ Texture, model, sound and particle browsers, and **Settings > Entities and brows
 | `show_history` | `false` | Undo history tab. |
 | `layouts` | `{}` | Saved layouts (**Window > Layout > Save layout...**), 32 at most: `quadrants`, `split_x`, `split_y`, `maximized`, `panels`. |
 | `open_in_new_tab` | `true` | Opened maps get their own tab (off: they replace the current map). |
+| `reopen_maps` | `true` | Opens the maps of the last session at start. |
+| `session_maps` | `[]` | Maps of the last session: the tabs in their order, then the one shown. Written by Hammer Pro. |
 | `team_live_edits` | `true` | Team Mapping: send strokes and drags to the other participants while they happen (off: only when they end). See [Team Mapping](../features/team-mapping.md). |
 | `team_share_scripts` | `true` | Team Mapping host: share script and command entities and inputs (`lua_run`, `logic_script`, `point_servercommand`, `point_clientcommand`, `Command`, `RunScriptCode`, `RunScriptFile`, `RunPassedCode`). Off: the host keeps its own on its PC and refuses the ones the others add or change. See [Team Mapping](../features/team-mapping.md). |
 

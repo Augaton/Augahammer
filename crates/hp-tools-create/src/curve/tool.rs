@@ -915,7 +915,7 @@ impl CurveTool {
     fn sizes_ui(&mut self, ui: &mut Ui) {
         ui.label(t!("curve.subdivisions")).on_hover_text(t!("curve.subdivisions_tip"));
         let mut n = self.options.subdivisions;
-        ui.add(egui::DragValue::new(&mut n).speed(0.25).range(MIN_SUBDIVISIONS..=MAX_SUBDIVISIONS))
+        ui.add(hp_app::number::number(&mut n).speed(0.25).range(MIN_SUBDIVISIONS..=MAX_SUBDIVISIONS))
             .on_hover_text(t!("curve.subdivisions_tip"));
         if ui.small_button("÷2").on_hover_text(t!("curve.halve_tip")).clicked() {
             n /= 2;
@@ -926,14 +926,14 @@ impl CurveTool {
         self.set_subdivisions(i64::from(n));
         ui.label(t!("curve.thickness")).on_hover_text(t!("curve.thickness_tip"));
         let mut th = self.options.thickness;
-        ui.add(egui::DragValue::new(&mut th).speed(0.5).range(MIN_THICKNESS..=MAX_THICKNESS).max_decimals(2))
+        ui.add(hp_app::number::number(&mut th).speed(0.5).range(MIN_THICKNESS..=MAX_THICKNESS).max_decimals(2))
             .on_hover_text(t!("curve.thickness_tip"));
         self.set_thickness(th);
         if let Some((lo, hi)) = self.depth() {
             ui.label(t!("curve.height")).on_hover_text(t!("curve.height_tip"));
             let mut h = hi - lo;
             let resp = ui
-                .add(egui::DragValue::new(&mut h).speed(0.5).range(MIN_HEIGHT..=MAX_HEIGHT).max_decimals(2))
+                .add(hp_app::number::number(&mut h).speed(0.5).range(MIN_HEIGHT..=MAX_HEIGHT).max_decimals(2))
                 .on_hover_text(t!("curve.height_tip"));
             if resp.changed() {
                 self.set_height(h);
@@ -1058,7 +1058,7 @@ impl CurveTool {
             }
         };
         let number = |ui: &mut Ui, v: &mut f64, range: std::ops::RangeInclusive<f64>, tip: &str| {
-            ui.add(egui::DragValue::new(v).speed(0.25).range(range).max_decimals(2)).on_hover_text(tip);
+            ui.add(hp_app::number::number(v).speed(0.25).range(range).max_decimals(2)).on_hover_text(tip);
         };
         let sec = &mut self.options.section;
         row(ui, t!("curve.profile"), t!("curve.profile_tip"), &mut |ui| {
@@ -1152,7 +1152,7 @@ impl CurveTool {
                     ui.label(t!("curve.subdivisions")).on_hover_text(t!("curve.subdivisions_tip"));
                     ui.horizontal(|ui| {
                         let mut n = self.options.subdivisions;
-                        ui.add(egui::DragValue::new(&mut n).speed(0.25).range(MIN_SUBDIVISIONS..=MAX_SUBDIVISIONS));
+                        ui.add(hp_app::number::number(&mut n).speed(0.25).range(MIN_SUBDIVISIONS..=MAX_SUBDIVISIONS));
                         if ui.small_button("÷2").on_hover_text(t!("curve.halve_tip")).clicked() {
                             n /= 2;
                         }
@@ -1165,7 +1165,7 @@ impl CurveTool {
                     ui.label(t!("curve.thickness")).on_hover_text(t!("curve.thickness_tip"));
                     let mut th = self.options.thickness;
                     ui.add(
-                        egui::DragValue::new(&mut th).speed(0.5).range(MIN_THICKNESS..=MAX_THICKNESS).max_decimals(2),
+                        hp_app::number::number(&mut th).speed(0.5).range(MIN_THICKNESS..=MAX_THICKNESS).max_decimals(2),
                     );
                     self.set_thickness(th);
                     ui.end_row();
@@ -1173,7 +1173,7 @@ impl CurveTool {
                         ui.label(t!("curve.height")).on_hover_text(t!("curve.height_tip"));
                         let mut h = hi - lo;
                         let resp = ui.add(
-                            egui::DragValue::new(&mut h).speed(0.5).range(MIN_HEIGHT..=MAX_HEIGHT).max_decimals(2),
+                            hp_app::number::number(&mut h).speed(0.5).range(MIN_HEIGHT..=MAX_HEIGHT).max_decimals(2),
                         );
                         if resp.changed() {
                             self.set_height(h);
@@ -1428,7 +1428,7 @@ impl Tool for CurveTool {
             self.section_ui(ui, false);
             ui.separator();
             let scale =
-                egui::DragValue::new(&mut self.options.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3);
+                hp_app::number::number(&mut self.options.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3);
             let tip = t!("create.block.tex_scale_tip");
             ui.label(t!("create.block.tex_scale")).on_hover_text(tip);
             ui.add(scale).on_hover_text(tip);

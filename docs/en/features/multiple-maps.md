@@ -44,6 +44,10 @@ Off, an opened map replaces the current one, after asking to save its changes, l
 
 Everything that belongs to a map follows its tab: cameras, selection, undo history, pointfile, rotation pivot and the per map data of its sidecar file (release options, ignored problems...). Autosave saves every modified open map, not only the one shown (see [Autosave and crash recovery](autosave-crash.md)).
 
+## Reopening the last maps
+
+At start, Hammer Pro opens the maps that were open when you last left it, in the same tabs, and shows the same one. Maps that were never saved and files that no longer exist are left out. Nothing is opened again when you start Hammer Pro on a map, when it is already running, or after a crash (the [recovery](autosave-crash.md) window comes instead). Turn it off with **Open the last maps again at start** (**Settings > General**, section **Maps**, key `workflow.reopen_maps`).
+
 ## Layouts
 
 A layout is the arrangement of the views and panels: the view in each quadrant, the split positions, the maximized view, and which dock panels are shown (textures, entity properties, visgroups, outliner, models, console).

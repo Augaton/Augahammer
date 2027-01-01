@@ -461,7 +461,7 @@ impl FoliageTool {
                 let short = item.model.rsplit('/').next().unwrap_or(&item.model).to_owned();
                 ui.label(short).on_hover_text(item.model.as_str());
                 changed |= ui
-                    .add(egui::DragValue::new(&mut item.weight).range(0.0..=1000.0).speed(0.05).max_decimals(2))
+                    .add(hp_app::number::number(&mut item.weight).range(0.0..=1000.0).speed(0.05).max_decimals(2))
                     .on_hover_text(t!("foliage.weight"))
                     .changed();
                 egui::ComboBox::from_id_salt(("hp_foliage_class", i))
@@ -511,7 +511,7 @@ impl FoliageTool {
         ui.horizontal_wrapped(|ui| {
             ui.label(t!("foliage.radius"));
             changed |= ui
-                .add(egui::DragValue::new(&mut f.radius).range(RADIUS_RANGE).speed(2.0))
+                .add(hp_app::number::number(&mut f.radius).range(RADIUS_RANGE).speed(2.0))
                 .on_hover_text(t!("foliage.radius_tip"))
                 .changed();
         });
@@ -520,29 +520,33 @@ impl FoliageTool {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(t!("foliage.density"));
                     changed |= ui
-                        .add(egui::DragValue::new(&mut f.density).range(DENSITY_RANGE).speed(0.1).max_decimals(2))
+                        .add(hp_app::number::number(&mut f.density).range(DENSITY_RANGE).speed(0.1).max_decimals(2))
                         .on_hover_text(t!("foliage.density_tip"))
                         .changed();
                     ui.label(t!("foliage.spacing"));
                     changed |= ui
-                        .add(egui::DragValue::new(&mut f.spacing).range(0.0..=4096.0).speed(1.0))
+                        .add(hp_app::number::number(&mut f.spacing).range(0.0..=4096.0).speed(1.0))
                         .on_hover_text(t!("foliage.spacing_tip"))
                         .changed();
                 });
                 ui.horizontal_wrapped(|ui| {
                     ui.label(t!("foliage.scale")).on_hover_text(t!("foliage.scale_tip"));
-                    changed |= ui.add(egui::DragValue::new(&mut f.scale_min).range(0.01..=100.0).speed(0.01)).changed();
-                    changed |= ui.add(egui::DragValue::new(&mut f.scale_max).range(0.01..=100.0).speed(0.01)).changed();
+                    changed |=
+                        ui.add(hp_app::number::number(&mut f.scale_min).range(0.01..=100.0).speed(0.01)).changed();
+                    changed |=
+                        ui.add(hp_app::number::number(&mut f.scale_max).range(0.01..=100.0).speed(0.01)).changed();
                 });
                 let (label, moved) = hp_app::widgets::slider_row(ui, t!("foliage.align"), |ui| {
-                    ui.add(egui::Slider::new(&mut f.align, 0.0..=1.0)).changed()
+                    ui.add(hp_app::number::slider(&mut f.align, 0.0..=1.0)).changed()
                 });
                 label.on_hover_text(t!("foliage.align_tip"));
                 changed |= moved;
                 ui.horizontal_wrapped(|ui| {
                     ui.label(t!("foliage.slope")).on_hover_text(t!("foliage.slope_tip"));
-                    changed |= ui.add(egui::DragValue::new(&mut f.slope_min).range(0.0..=180.0).suffix("°")).changed();
-                    changed |= ui.add(egui::DragValue::new(&mut f.slope_max).range(0.0..=180.0).suffix("°")).changed();
+                    changed |=
+                        ui.add(hp_app::number::number(&mut f.slope_min).range(0.0..=180.0).suffix("°")).changed();
+                    changed |=
+                        ui.add(hp_app::number::number(&mut f.slope_max).range(0.0..=180.0).suffix("°")).changed();
                 });
                 ui.horizontal_wrapped(|ui| {
                     changed |= ui
@@ -550,8 +554,8 @@ impl FoliageTool {
                         .on_hover_text(t!("foliage.height_tip"))
                         .changed();
                     let on = f.height_limit;
-                    changed |= ui.add_enabled(on, egui::DragValue::new(&mut f.height_min).speed(4.0)).changed();
-                    changed |= ui.add_enabled(on, egui::DragValue::new(&mut f.height_max).speed(4.0)).changed();
+                    changed |= ui.add_enabled(on, hp_app::number::number(&mut f.height_min).speed(4.0)).changed();
+                    changed |= ui.add_enabled(on, hp_app::number::number(&mut f.height_max).speed(4.0)).changed();
                 });
                 changed |= ui.checkbox(&mut f.random_yaw, t!("foliage.random_yaw")).changed();
                 changed |= ui.checkbox(&mut f.random_skin, t!("foliage.random_skin")).changed();
@@ -569,13 +573,13 @@ impl FoliageTool {
                     .changed();
                 ui.horizontal_wrapped(|ui| {
                     ui.label(t!("foliage.sink")).on_hover_text(t!("foliage.sink_tip"));
-                    changed |= ui.add(egui::DragValue::new(&mut f.sink).range(-4096.0..=4096.0).speed(0.5)).changed();
+                    changed |= ui.add(hp_app::number::number(&mut f.sink).range(-4096.0..=4096.0).speed(0.5)).changed();
                 });
             }
             FoliageMode::DetailAlpha | FoliageMode::DetailFace => {
                 if f.mode == FoliageMode::DetailAlpha {
                     let (_, moved) = hp_app::widgets::slider_row(ui, t!("foliage.strength"), |ui| {
-                        ui.add(egui::Slider::new(&mut f.detail_strength, 1.0..=255.0).integer())
+                        ui.add(hp_app::number::slider(&mut f.detail_strength, 1.0..=255.0).integer())
                             .on_hover_text(t!("foliage.strength_tip"))
                             .changed()
                     });

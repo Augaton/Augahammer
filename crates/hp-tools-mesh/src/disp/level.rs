@@ -573,7 +573,7 @@ impl DisplacementTool {
                         Some(v) => {
                             for c in [&mut v.x, &mut v.y, &mut v.z] {
                                 ui.add(
-                                    egui::DragValue::new(c).speed(1.0).range(-131_072.0..=131_072.0).max_decimals(1),
+                                    hp_app::number::number(c).speed(1.0).range(-131_072.0..=131_072.0).max_decimals(1),
                                 );
                             }
                             if ui.small_button("x").on_hover_text(t!("disp.slope_clear_point")).clicked() {

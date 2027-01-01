@@ -585,7 +585,7 @@ the status `Planned`:
 |---|---|
 | selection (1) | MoveToFloor (Alt+N), MoveToCeiling (Alt+U), SnapToGridIndividually (Ctrl+Shift+B), CenterOrigins, TogglePivot, FlipHorizontal (Ctrl+L), FlipVertical, AlignCenterHorizontal, AlignCenterVertical, ToggleGizmoLocal (Ctrl+J) |
 | brush (2) | ToolPolygon (Shift+N), MergeBrushes (Ctrl+Shift+M), MakeHintBrush, NodrawHiddenFaces, TieEachToEntity (Ctrl+Shift+T), ConvertToDetail |
-| workflow (2) | CloseMap (Ctrl+F4), ToggleIgnoreGroups (Ctrl+W), Zoom2dIn (+), Zoom2dOut (-), ResetViewSplits, ViewTop (F2), ViewSide (F3), ViewFront (F4), View3dTextured (F5), View3dFlat (Shift+F5), CycleView2d (Tab), ToggleViewInfo (O), ToggleBoundsOverlay, ShowHistory, ShowToolbar, ShowToolPalette, ShowStatusBar, ToolPaletteTwoColumns, ToolbarTwoRows, ResetToolbar, SaveLayout, ResetLayout |
+| workflow (2) | CloseMap (Ctrl+F4), ToggleIgnoreGroups (Ctrl+W), Zoom2dIn (+), Zoom2dOut (-), UiScaleUp (Ctrl+Plus), UiScaleDown (Ctrl+Minus), UiScaleReset (Ctrl+0), ResetViewSplits, ViewTop (F2), ViewSide (F3), ViewFront (F4), View3dTextured (F5), View3dFlat (Shift+F5), CycleView2d (Tab), ToggleViewInfo (O), ToggleBoundsOverlay, ShowHistory, ShowToolbar, ShowToolPalette, ShowStatusBar, ToolPaletteTwoColumns, ToolbarTwoRows, ResetToolbar, SaveLayout, ResetLayout |
 | instances (4) | CreateInstance (Alt+S), EditInstance, CollapseInstances, CollapseAllInstances, InstancesHidden, InstancesTinted, InstancesNormal |
 | visibility (5) | ToolCordon, ToggleCordon, MoveToVisgroup, HiddenToVisgroup |
 | helpers (6) | ToggleOverlays, ToggleConnections, ToggleEditorObjects, TogglePointEntities, ToggleEntityNames, SimulateRopes |
@@ -998,7 +998,7 @@ impl SettingsPage for SelectionPage {
     }
     fn ui(&mut self, ui: &mut egui::Ui, state: &mut AppState) {
         let s = &mut state.settings.selection;
-        if ui.add(egui::DragValue::new(&mut s.rotation_snap_deg).range(1.0..=90.0).suffix("°")).changed() {
+        if ui.add(hp_app::number::number(&mut s.rotation_snap_deg).range(1.0..=90.0).suffix("°")).changed() {
             state.settings_dirty = true;
         }
     }

@@ -127,7 +127,7 @@ fn levels_ui(ui: &mut egui::Ui, id: &str, l: &mut Levels) {
                     (t!("masks.contrast"), t!("masks.contrast_tip"), &mut l.contrast, 0.0, 20.0),
                 ] {
                     ui.label(label);
-                    ui.add(egui::DragValue::new(v).speed(0.01).range(lo..=hi).max_decimals(3)).on_hover_text(tip);
+                    ui.add(hp_app::number::number(v).speed(0.01).range(lo..=hi).max_decimals(3)).on_hover_text(tip);
                     ui.end_row();
                 }
             });
@@ -330,7 +330,7 @@ fn import_window(ctx: &egui::Context, mui: &mut MasksUi, state: &mut AppState, h
                             (t!("masks.size_y"), &mut mui.extent_size.y, 1.0, 32768.0),
                         ] {
                             ui.label(label);
-                            ui.add(egui::DragValue::new(v).speed(8.0).range(lo..=hi));
+                            ui.add(hp_app::number::number(v).speed(8.0).range(lo..=hi));
                             ui.end_row();
                         }
                     });

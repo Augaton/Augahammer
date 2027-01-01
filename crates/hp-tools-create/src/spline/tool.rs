@@ -622,12 +622,12 @@ impl SplineTool {
                 match m.profile {
                     Profile::Pipe | Profile::RailTube => {
                         ui.label(t!("spline.sides"));
-                        ui.add(egui::DragValue::new(&mut m.sides).range(3..=32));
+                        ui.add(hp_app::number::number(&mut m.sides).range(3..=32));
                         ui.label(t!("spline.radius"));
-                        ui.add(egui::DragValue::new(&mut m.radius).speed(0.5).range(0.5..=2048.0));
+                        ui.add(hp_app::number::number(&mut m.radius).speed(0.5).range(0.5..=2048.0));
                         if m.profile == Profile::RailTube {
                             ui.label(t!("spline.height"));
-                            ui.add(egui::DragValue::new(&mut m.size_h).speed(0.5).range(0.5..=2048.0));
+                            ui.add(hp_app::number::number(&mut m.size_h).speed(0.5).range(0.5..=2048.0));
                         }
                     }
                     Profile::Custom => {
@@ -639,17 +639,17 @@ impl SplineTool {
                             m.custom = c;
                         }
                         ui.label(t!("spline.width"));
-                        ui.add(egui::DragValue::new(&mut m.size_w).speed(0.5).range(0.5..=2048.0));
+                        ui.add(hp_app::number::number(&mut m.size_w).speed(0.5).range(0.5..=2048.0));
                     }
                     _ => {
                         ui.label(t!("spline.width"));
-                        ui.add(egui::DragValue::new(&mut m.size_w).speed(0.5).range(0.5..=2048.0));
+                        ui.add(hp_app::number::number(&mut m.size_w).speed(0.5).range(0.5..=2048.0));
                         ui.label(t!("spline.height"));
-                        ui.add(egui::DragValue::new(&mut m.size_h).speed(0.5).range(0.5..=2048.0));
+                        ui.add(hp_app::number::number(&mut m.size_h).speed(0.5).range(0.5..=2048.0));
                     }
                 }
                 ui.label(t!("spline.segment")).on_hover_text(t!("spline.segment_tip"));
-                ui.add(egui::DragValue::new(&mut m.segment).speed(1.0).range(4.0..=2048.0));
+                ui.add(hp_app::number::number(&mut m.segment).speed(1.0).range(4.0..=2048.0));
                 ui.checkbox(&mut m.detail, t!("spline.detail"));
             }
             Mode::Fence => {
@@ -659,7 +659,7 @@ impl SplineTool {
                     FenceStyle::Model => {
                         model_field(ui, t!("spline.model"), &mut m.model);
                         ui.label(t!("spline.spacing")).on_hover_text(t!("spline.spacing_tip"));
-                        ui.add(egui::DragValue::new(&mut m.spacing).speed(1.0).range(0.0..=8192.0));
+                        ui.add(hp_app::number::number(&mut m.spacing).speed(1.0).range(0.0..=8192.0));
                         ui.checkbox(&mut m.fit_spacing, t!("spline.fit_spacing"));
                         egui::ComboBox::from_id_salt("spline_axis").selected_text(m.model_axis.name()).show_ui(
                             ui,
@@ -679,15 +679,15 @@ impl SplineTool {
                     }
                     FenceStyle::Rails => {
                         ui.label(t!("spline.rail_count"));
-                        ui.add(egui::DragValue::new(&mut m.rail_count).range(1..=8));
+                        ui.add(hp_app::number::number(&mut m.rail_count).range(1..=8));
                         ui.label(t!("spline.post_height"));
-                        ui.add(egui::DragValue::new(&mut m.post_height).speed(1.0).range(1.0..=2048.0));
+                        ui.add(hp_app::number::number(&mut m.post_height).speed(1.0).range(1.0..=2048.0));
                         ui.label(t!("spline.post_size"));
-                        ui.add(egui::DragValue::new(&mut m.post_size).speed(0.5).range(0.5..=2048.0));
+                        ui.add(hp_app::number::number(&mut m.post_size).speed(0.5).range(0.5..=2048.0));
                         ui.label(t!("spline.rail_size"));
-                        ui.add(egui::DragValue::new(&mut m.rail_size).speed(0.5).range(0.5..=2048.0));
+                        ui.add(hp_app::number::number(&mut m.rail_size).speed(0.5).range(0.5..=2048.0));
                         ui.label(t!("spline.post_spacing"));
-                        ui.add(egui::DragValue::new(&mut m.post_spacing).speed(1.0).range(4.0..=8192.0));
+                        ui.add(hp_app::number::number(&mut m.post_spacing).speed(1.0).range(4.0..=8192.0));
                         ui.checkbox(&mut m.detail, t!("spline.detail"));
                     }
                 }
@@ -696,25 +696,25 @@ impl SplineTool {
                 ui.selectable_value(&mut m.cable, CableStyle::Rope, t!("spline.cable_rope"));
                 ui.selectable_value(&mut m.cable, CableStyle::Brush, t!("spline.cable_brush"));
                 ui.label(t!("spline.slack")).on_hover_text(t!("spline.slack_tip"));
-                ui.add(egui::DragValue::new(&mut m.slack).speed(1.0).range(0.0..=4096.0));
+                ui.add(hp_app::number::number(&mut m.slack).speed(1.0).range(0.0..=4096.0));
                 ui.label(t!("spline.rope_every")).on_hover_text(t!("spline.rope_every_tip"));
-                ui.add(egui::DragValue::new(&mut m.rope_every).speed(1.0).range(0.0..=8192.0));
+                ui.add(hp_app::number::number(&mut m.rope_every).speed(1.0).range(0.0..=8192.0));
                 match m.cable {
                     CableStyle::Rope => {
                         ui.label(t!("spline.rope_width"));
-                        ui.add(egui::DragValue::new(&mut m.rope_width).speed(0.1).range(0.1..=64.0));
+                        ui.add(hp_app::number::number(&mut m.rope_width).speed(0.1).range(0.1..=64.0));
                         ui.label(t!("spline.subdiv"));
-                        ui.add(egui::DragValue::new(&mut m.subdiv).range(0..=8));
+                        ui.add(hp_app::number::number(&mut m.subdiv).range(0..=8));
                         ui.label(t!("spline.rope_material"));
                         ui.add(egui::TextEdit::singleline(&mut m.rope_material).desired_width(140.0));
                     }
                     CableStyle::Brush => {
                         ui.label(t!("spline.sides"));
-                        ui.add(egui::DragValue::new(&mut m.sides).range(3..=32));
+                        ui.add(hp_app::number::number(&mut m.sides).range(3..=32));
                         ui.label(t!("spline.radius"));
-                        ui.add(egui::DragValue::new(&mut m.radius).speed(0.5).range(0.5..=2048.0));
+                        ui.add(hp_app::number::number(&mut m.radius).speed(0.5).range(0.5..=2048.0));
                         ui.label(t!("spline.segment"));
-                        ui.add(egui::DragValue::new(&mut m.segment).speed(1.0).range(4.0..=2048.0));
+                        ui.add(hp_app::number::number(&mut m.segment).speed(1.0).range(4.0..=2048.0));
                         ui.checkbox(&mut m.detail, t!("spline.detail"));
                     }
                 }
@@ -729,21 +729,21 @@ impl SplineTool {
                     }
                 }
                 ui.label(t!("spline.spacing")).on_hover_text(t!("spline.spacing_tip"));
-                ui.add(egui::DragValue::new(&mut m.spacing).speed(1.0).range(0.0..=8192.0));
+                ui.add(hp_app::number::number(&mut m.spacing).speed(1.0).range(0.0..=8192.0));
                 egui::ComboBox::from_id_salt("spline_side").selected_text(side_label(m.sides_mode)).show_ui(ui, |ui| {
                     for s in Sides::ALL {
                         ui.selectable_value(&mut m.sides_mode, *s, side_label(*s));
                     }
                 });
                 ui.label(t!("spline.jitter"));
-                ui.add(egui::DragValue::new(&mut m.jitter).speed(0.5).range(0.0..=4096.0));
+                ui.add(hp_app::number::number(&mut m.jitter).speed(0.5).range(0.0..=4096.0));
                 ui.label(t!("spline.yaw_jitter"));
-                ui.add(egui::DragValue::new(&mut m.yaw_jitter).speed(1.0).range(0.0..=180.0));
+                ui.add(hp_app::number::number(&mut m.yaw_jitter).speed(1.0).range(0.0..=180.0));
                 ui.label(t!("spline.scale"));
-                ui.add(egui::DragValue::new(&mut m.scale_min).speed(0.01).range(0.05..=100.0));
-                ui.add(egui::DragValue::new(&mut m.scale_max).speed(0.01).range(0.05..=100.0));
+                ui.add(hp_app::number::number(&mut m.scale_min).speed(0.01).range(0.05..=100.0));
+                ui.add(hp_app::number::number(&mut m.scale_max).speed(0.01).range(0.05..=100.0));
                 ui.label(t!("spline.seed"));
-                ui.add(egui::DragValue::new(&mut m.seed));
+                ui.add(hp_app::number::number(&mut m.seed));
                 ui.checkbox(&mut m.face_path, t!("spline.face_path"));
                 ui.checkbox(&mut m.drop, t!("spline.drop")).on_hover_text(t!("spline.drop_tip"));
                 ui.checkbox(&mut m.avoid_overlap, t!("spline.avoid_overlap")).on_hover_text(t!("spline.avoid_tip"));
@@ -753,13 +753,13 @@ impl SplineTool {
         if m.mode != Mode::Path {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t!("spline.offset")).on_hover_text(t!("spline.offset_tip"));
-                ui.add(egui::DragValue::new(&mut m.offset_x).speed(1.0).range(-4096.0..=4096.0).prefix("x "));
-                ui.add(egui::DragValue::new(&mut m.offset_z).speed(1.0).range(-4096.0..=4096.0).prefix("z "));
+                ui.add(hp_app::number::number(&mut m.offset_x).speed(1.0).range(-4096.0..=4096.0).prefix("x "));
+                ui.add(hp_app::number::number(&mut m.offset_z).speed(1.0).range(-4096.0..=4096.0).prefix("z "));
                 if matches!(m.mode, Mode::Sweep | Mode::Cable)
                     || (m.mode == Mode::Fence && m.fence == FenceStyle::Rails)
                 {
                     ui.label(t!("create.block.tex_scale"));
-                    ui.add(egui::DragValue::new(&mut m.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3));
+                    ui.add(hp_app::number::number(&mut m.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3));
                     ui.label(t!("spline.material"));
                     ui.add(egui::TextEdit::singleline(&mut m.material).desired_width(200.0));
                 }
@@ -777,13 +777,13 @@ impl SplineTool {
         let mut auto = false;
         ui.horizontal_wrapped(|ui| {
             ui.label(tf!("spline.point_n", i + 1));
-            ui.add(egui::DragValue::new(&mut p.pos.x).speed(1.0).prefix("x "));
-            ui.add(egui::DragValue::new(&mut p.pos.y).speed(1.0).prefix("y "));
-            ui.add(egui::DragValue::new(&mut p.pos.z).speed(1.0).prefix("z "));
+            ui.add(hp_app::number::number(&mut p.pos.x).speed(1.0).prefix("x "));
+            ui.add(hp_app::number::number(&mut p.pos.y).speed(1.0).prefix("y "));
+            ui.add(hp_app::number::number(&mut p.pos.z).speed(1.0).prefix("z "));
             ui.label(t!("spline.roll")).on_hover_text(t!("spline.roll_tip"));
-            ui.add(egui::DragValue::new(&mut p.roll).speed(1.0).range(-MAX_ROLL..=MAX_ROLL).suffix("°"));
+            ui.add(hp_app::number::number(&mut p.roll).speed(1.0).range(-MAX_ROLL..=MAX_ROLL).suffix("°"));
             ui.label(t!("spline.point_width")).on_hover_text(t!("spline.point_width_tip"));
-            ui.add(egui::DragValue::new(&mut p.width).speed(0.01).range(MIN_WIDTH..=MAX_WIDTH));
+            ui.add(hp_app::number::number(&mut p.width).speed(0.01).range(MIN_WIDTH..=MAX_WIDTH));
             if bezier && (p.handle_in.is_some() || p.handle_out.is_some()) {
                 auto = ui.button(t!("spline.auto_handles")).clicked();
             }
@@ -1136,7 +1136,7 @@ impl Tool for SplineTool {
                 .changed();
             if self.meta.follow_terrain {
                 changed |= ui
-                    .add(egui::DragValue::new(&mut self.meta.terrain_offset).speed(0.5).range(-4096.0..=4096.0))
+                    .add(hp_app::number::number(&mut self.meta.terrain_offset).speed(0.5).range(-4096.0..=4096.0))
                     .on_hover_text(t!("spline.terrain_offset_tip"))
                     .changed();
             }

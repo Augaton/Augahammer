@@ -66,7 +66,7 @@ impl SettingsPage for VisibilityPage {
                 changed |= ui
                     .add_enabled(
                         s.shade_outside_2d,
-                        egui::Slider::new(&mut s.shade_opacity, 0.05..=0.9).show_value(true).fixed_decimals(2),
+                        hp_app::number::slider(&mut s.shade_opacity, 0.05..=0.9).show_value(true).fixed_decimals(2),
                     )
                     .on_hover_text(t!("shell.visibility.shade_opacity"))
                     .changed();

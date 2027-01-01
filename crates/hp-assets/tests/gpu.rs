@@ -448,6 +448,19 @@ fn preview_follows_normal_maps(gfx: &mut Gfx, am: &mut AssetManager) {
         differing_pixels(&on.2, &again.2)
     );
     thumb_ready(am, gfx);
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let large = loop {
+        am.begin_frame(&ctx, Some(gfx));
+        if let ThumbState::Ready { size, .. } = am.model_thumbnail_large(&ctx, BUMPED_PROP) {
+            break size;
+        }
+        assert!(Instant::now() < deadline, "the large thumbnail of {BUMPED_PROP} was not drawn");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let ThumbState::Ready { size: small, .. } = am.model_thumbnail(&ctx, BUMPED_PROP) else {
+        panic!("the small thumbnail stays")
+    };
+    assert!(large[0] > 2 * small[0], "{large:?} {small:?}");
     publish_render_display(saved);
 }
 

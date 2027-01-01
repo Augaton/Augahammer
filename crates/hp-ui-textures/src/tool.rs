@@ -512,8 +512,12 @@ impl TextureTool {
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(t!("tex.face.fit_repeats"));
-            ui.add(egui::DragValue::new(&mut self.fit_u).speed(0.05).range(0.01..=256.0).max_decimals(2).prefix("U "));
-            ui.add(egui::DragValue::new(&mut self.fit_v).speed(0.05).range(0.01..=256.0).max_decimals(2).prefix("V "));
+            ui.add(
+                hp_app::number::number(&mut self.fit_u).speed(0.05).range(0.01..=256.0).max_decimals(2).prefix("U "),
+            );
+            ui.add(
+                hp_app::number::number(&mut self.fit_v).speed(0.05).range(0.01..=256.0).max_decimals(2).prefix("V "),
+            );
             if ui.button(t!("tex.face.fit")).clicked() {
                 let faces = Arc::clone(&self.cache.faces);
                 let mats = Arc::clone(&self.cache.summary);
@@ -625,47 +629,16 @@ fn multi_f64(
     decimals: usize,
 ) -> Option<(f64, egui::Response)> {
     let mut v = m.value()?;
-    let (r, edited) = value_field(ui, width, m.is_mixed(), &mut v, |dv| dv.speed(speed).max_decimals(decimals));
+    let (r, edited) =
+        hp_app::number::multi_number(ui, width, m.is_mixed(), &mut v, |dv| dv.speed(speed).max_decimals(decimals));
     (edited && v.is_finite()).then_some((v, r))
-}
-
-fn value_field<N: egui::emath::Numeric>(
-    ui: &mut egui::Ui,
-    width: f32,
-    mixed: bool,
-    v: &mut N,
-    setup: impl for<'a> FnOnce(egui::DragValue<'a>) -> egui::DragValue<'a>,
-) -> (egui::Response, bool) {
-    let mut written = false;
-    let value = egui::DragValue::from_get_set(|new| {
-        if let Some(new) = new {
-            *v = N::from_f64(new);
-            written = true;
-        }
-        v.to_f64()
-    });
-    let mut dv = setup(value).update_while_editing(false);
-    if mixed {
-        let text = mixed_text(ui, width);
-        dv = dv.custom_formatter(move |_, _| text.clone());
-    }
-    let r = ui.add_sized([width, ui.spacing().interact_size.y], dv);
-    let edited = r.changed() || (mixed && written);
-    (if mixed { r.on_hover_text(t!("common.multiple_values")) } else { r }, edited)
-}
-
-fn mixed_text(ui: &egui::Ui, width: f32) -> String {
-    let full = t!("common.multiple_values");
-    let text_w = egui::WidgetText::from(full)
-        .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button)
-        .size()
-        .x;
-    if text_w + 2.0 * ui.spacing().button_padding.x <= width { full.to_owned() } else { "...".to_owned() }
 }
 
 fn multi_i32(ui: &mut egui::Ui, width: f32, m: &Multi<i32>) -> Option<(i32, egui::Response)> {
     let mut v = m.value()?;
-    let (r, edited) = value_field(ui, width, m.is_mixed(), &mut v, |dv| dv.speed(0.25).range(1..=1024).max_decimals(0));
+    let (r, edited) = hp_app::number::multi_number(ui, width, m.is_mixed(), &mut v, |dv| {
+        dv.speed(0.25).range(1..=1024).max_decimals(0)
+    });
     edited.then_some((v, r))
 }
 

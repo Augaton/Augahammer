@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -166,6 +167,9 @@ pub struct WorkflowSettings {
     pub show_history: bool,
     pub layouts: BTreeMap<String, SavedLayout>,
     pub open_in_new_tab: bool,
+    pub reopen_maps: bool,
+    /// The maps of the tabs, in their order, then the map shown.
+    pub session_maps: Vec<PathBuf>,
     pub team_live_edits: bool,
     pub team_share_scripts: bool,
 }
@@ -197,6 +201,8 @@ impl Default for WorkflowSettings {
             show_history: false,
             layouts: BTreeMap::new(),
             open_in_new_tab: true,
+            reopen_maps: true,
+            session_maps: Vec::new(),
             team_live_edits: true,
             team_share_scripts: true,
         }

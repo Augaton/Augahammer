@@ -121,7 +121,7 @@ impl RadEditor {
                 let mut edited =
                     ui.color_edit_button_srgb(&mut rgb).on_hover_text(t!("lighting.radedit_color_tip")).changed();
                 edited |= ui
-                    .add(egui::DragValue::new(&mut l.brightness).range(0.0..=100_000.0).speed(1.0))
+                    .add(hp_app::number::number(&mut l.brightness).range(0.0..=100_000.0).speed(1.0))
                     .on_hover_text(t!("lighting.radedit_brightness_tip"))
                     .changed();
                 ui.horizontal(|ui| {

@@ -34,6 +34,9 @@ const HANDLED: &[Action] = &[
     Action::ToggleIgnoreGroups,
     Action::Zoom2dIn,
     Action::Zoom2dOut,
+    Action::UiScaleUp,
+    Action::UiScaleDown,
+    Action::UiScaleReset,
     Action::ResetViewSplits,
     Action::ViewTop,
     Action::ViewSide,
@@ -76,7 +79,7 @@ impl Package for Workflow {
         HANDLED
     }
 
-    fn handle(&self, app: &mut HammerProApp, _ctx: &egui::Context, action: Action) -> bool {
+    fn handle(&self, app: &mut HammerProApp, ctx: &egui::Context, action: Action) -> bool {
         match action {
             Action::CloseMap => {
                 let id = app.tabs.active_id();
@@ -106,6 +109,9 @@ impl Package for Workflow {
             Action::ToggleIgnoreGroups => toggle_ignore_groups(state),
             Action::Zoom2dIn => hp_ui_viewports::zoom_all_2d(state, hp_ui_viewports::camera::ZOOM_STEP),
             Action::Zoom2dOut => hp_ui_viewports::zoom_all_2d(state, 1.0 / hp_ui_viewports::camera::ZOOM_STEP),
+            Action::UiScaleUp => step_ui_scale(state, ctx, 1.0),
+            Action::UiScaleDown => step_ui_scale(state, ctx, -1.0),
+            Action::UiScaleReset => set_ui_scale(state, ctx, 1.0),
             Action::ResetViewSplits => {
                 state.settings.ui.split_x = 0.5;
                 state.settings.ui.split_y = 0.5;
@@ -224,6 +230,17 @@ impl Package for Workflow {
     fn translations(&self) -> TrTable {
         TR
     }
+}
+
+fn step_ui_scale(state: &mut AppState, ctx: &egui::Context, steps: f32) {
+    let scale = state.settings.ui.stepped_scale(steps);
+    set_ui_scale(state, ctx, scale);
+}
+
+fn set_ui_scale(state: &mut AppState, ctx: &egui::Context, scale: f32) {
+    state.settings.ui.ui_scale = scale;
+    state.settings_dirty = true;
+    hp_app::theme::apply(ctx, state.settings.ui.theme, scale);
 }
 
 fn toggle_ignore_groups(state: &mut AppState) {

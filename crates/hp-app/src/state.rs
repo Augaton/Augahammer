@@ -426,6 +426,10 @@ pub trait AssetsApi {
     fn model_thumbnail(&mut self, _ctx: &egui::Context, _path: &str) -> ThumbState {
         ThumbState::Missing
     }
+    /// A sharper thumbnail for the one model under the pointer: only the last few are kept.
+    fn model_thumbnail_large(&mut self, ctx: &egui::Context, path: &str) -> ThumbState {
+        self.model_thumbnail(ctx, path)
+    }
     /// The scene objects of the entities that only the editor draws: icons, boxes, models of the editor.
     fn editor_marks(&self) -> Vec<u32> {
         Vec::new()

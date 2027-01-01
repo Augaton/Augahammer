@@ -279,7 +279,7 @@ pub fn vec3_edit(ui: &mut Ui, v: &mut DVec3, speed: f64) -> bool {
     ui.horizontal(|ui| {
         for (i, label) in ["X", "Y", "Z"].iter().enumerate() {
             ui.label(RichText::new(*label).color(crate::theme::text_weak()).strong());
-            changed |= ui.add(egui::DragValue::new(&mut v[i]).speed(speed).max_decimals(3)).changed();
+            changed |= ui.add(crate::number::number(&mut v[i]).speed(speed).max_decimals(3)).changed();
         }
     });
     changed
@@ -310,6 +310,31 @@ impl GridPlace {
         }
         Some(old.offset / old.pitch * old.columns as f32 / columns as f32 * pitch)
     }
+}
+
+pub fn star_points(c: egui::Pos2, outer: f32, inner: f32) -> Vec<egui::Pos2> {
+    (0..10)
+        .map(|i| {
+            let r = if i % 2 == 0 { outer } else { inner };
+            let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;
+            egui::pos2(c.x + r * a.cos(), c.y + r * a.sin())
+        })
+        .collect()
+}
+
+pub fn paint_star(painter: &egui::Painter, rect: egui::Rect, color: egui::Color32) {
+    let c = rect.center();
+    let outer = rect.width().min(rect.height()) * 0.5;
+    let pts = star_points(c, outer, outer * 0.45);
+    let mut mesh = egui::epaint::Mesh::default();
+    mesh.colored_vertex(c, color);
+    for p in &pts {
+        mesh.colored_vertex(*p, color);
+    }
+    for i in 0..10u32 {
+        mesh.add_triangle(0, 1 + i, 1 + (i + 1) % 10);
+    }
+    painter.add(egui::Shape::mesh(mesh));
 }
 
 pub fn hammer_polygons() -> Vec<Vec<egui::Pos2>> {
@@ -522,13 +547,13 @@ pub fn model_lod_ui(ui: &mut Ui, lod: &mut crate::settings::ModelLodSettings) ->
         ui.horizontal(|ui| {
             ui.label(t!("lab.lod.levels"));
             changed |= ui
-                .add(egui::DragValue::new(&mut lod.levels).range(L::MIN_LEVELS..=L::MAX_LEVELS))
+                .add(crate::number::number(&mut lod.levels).range(L::MIN_LEVELS..=L::MAX_LEVELS))
                 .on_hover_text(t!("lab.lod.levels_tip"))
                 .changed();
             ui.label(t!("lab.lod.reduction"));
             let mut percent = (lod.reduction * 100.0).round();
             if ui
-                .add(egui::DragValue::new(&mut percent).range(20.0..=90.0).suffix(" %"))
+                .add(crate::number::number(&mut percent).range(20.0..=90.0).suffix(" %"))
                 .on_hover_text(t!("lab.lod.reduction_tip"))
                 .changed()
             {
@@ -547,7 +572,7 @@ pub fn model_lod_ui(ui: &mut Ui, lod: &mut crate::settings::ModelLodSettings) ->
                 }
                 if let Some(value) = distance {
                     changed |= ui
-                        .add(egui::DragValue::new(value).speed(1.0).range(0.01..=1_000_000.0))
+                        .add(crate::number::number(value).speed(1.0).range(0.01..=1_000_000.0))
                         .on_hover_text(t!("lab.lod.metric_tip"))
                         .changed();
                 }
@@ -802,7 +827,7 @@ mod tests {
                     let top = ui.cursor().top();
                     let (label, _) = slider_row(ui, "Selection opacity", |ui| {
                         let mut v = 30.0;
-                        ui.add(egui::Slider::new(&mut v, 0.0..=100.0));
+                        ui.add(crate::number::slider(&mut v, 0.0..=100.0));
                     });
                     heights = (ui.cursor().top() - top, label.rect.top() - top);
                 });

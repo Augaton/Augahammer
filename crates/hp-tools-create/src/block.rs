@@ -1408,7 +1408,7 @@ impl Tool for BlockTool {
                 state.settings_dirty = true;
             }
             let scale =
-                egui::DragValue::new(&mut self.options.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3);
+                hp_app::number::number(&mut self.options.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3);
             param(ui, "create.block.tex_scale", "create.block.tex_scale_tip", scale);
             ui.separator();
             self.create_as_ui(ui, state);
@@ -1737,18 +1737,18 @@ impl BlockTool {
             param(ui, "create.block.ring_width", "create.block.ring_width_tip", length(&mut o.torus_ring_width));
         }
         if o.kind == Primitive::Arch {
-            let arc = egui::DragValue::new(&mut o.arch_arc).range(1.0..=360.0).speed(1.0).suffix("°");
+            let arc = hp_app::number::number(&mut o.arch_arc).range(1.0..=360.0).speed(1.0).suffix("°");
             param(ui, "create.block.arc", "create.block.arc_tip", arc);
-            let start = egui::DragValue::new(&mut o.arch_start_angle).range(-360.0..=360.0).speed(1.0).suffix("°");
+            let start = hp_app::number::number(&mut o.arch_start_angle).range(-360.0..=360.0).speed(1.0).suffix("°");
             param(ui, "create.block.start_angle", "create.block.start_angle_tip", start);
         }
         if o.kind == Primitive::Torus {
             let max_arc = if o.torus_height == 0.0 { 360.0 } else { hp_geom::MAX_SPIRAL_ARC };
-            let arc = egui::DragValue::new(&mut o.torus_arc).range(1.0..=max_arc).speed(1.0).suffix("°");
+            let arc = hp_app::number::number(&mut o.torus_arc).range(1.0..=max_arc).speed(1.0).suffix("°");
             param(ui, "create.block.arc", "create.block.torus_arc_tip", arc);
-            let start = egui::DragValue::new(&mut o.torus_start_angle).range(-360.0..=360.0).speed(1.0).suffix("°");
+            let start = hp_app::number::number(&mut o.torus_start_angle).range(-360.0..=360.0).speed(1.0).suffix("°");
             param(ui, "create.block.start_angle", "create.block.start_angle_tip", start);
-            let rise = egui::DragValue::new(&mut o.torus_height).range(-16384.0..=16384.0).speed(1.0);
+            let rise = hp_app::number::number(&mut o.torus_height).range(-16384.0..=16384.0).speed(1.0);
             param(ui, "create.block.torus_height", "create.block.torus_height_tip", rise);
             if o.torus_height == 0.0 {
                 o.torus_arc = o.torus_arc.min(360.0);
@@ -1756,7 +1756,7 @@ impl BlockTool {
         }
         crate::block_structures::params_ui(ui, o, grid);
         if o.kind == Primitive::Arch {
-            let rise = egui::DragValue::new(&mut o.arch_add_height).range(-4096.0..=4096.0).speed(1.0);
+            let rise = hp_app::number::number(&mut o.arch_add_height).range(-4096.0..=4096.0).speed(1.0);
             param(ui, "create.block.add_height", "create.block.add_height_tip", rise);
         }
     }
@@ -1827,11 +1827,11 @@ const PREVIEW_SIZE: f32 = 220.0;
 const PREVIEW_SIDE_WIDTH: f32 = 150.0;
 
 fn sides(v: &mut u32) -> egui::DragValue<'_> {
-    egui::DragValue::new(v).range(3..=MAX_PRIMITIVE_SIDES).speed(0.1)
+    hp_app::number::number(v).range(3..=MAX_PRIMITIVE_SIDES).speed(0.1)
 }
 
 fn length(v: &mut f64) -> egui::DragValue<'_> {
-    egui::DragValue::new(v).range(1.0..=16384.0).speed(1.0)
+    hp_app::number::number(v).range(1.0..=16384.0).speed(1.0)
 }
 
 pub(crate) fn param(ui: &mut Ui, label: &str, tip: &str, value: impl egui::Widget) {

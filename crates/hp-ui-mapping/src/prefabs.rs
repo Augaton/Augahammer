@@ -186,7 +186,7 @@ impl PrefabTab {
             let mut tile = state.settings.placement.tile_size();
             let r = ui
                 .add(
-                    egui::Slider::new(&mut tile, hp_app::settings::PlacementSettings::TILE_RANGE)
+                    hp_app::number::slider(&mut tile, hp_app::settings::PlacementSettings::TILE_RANGE)
                         .show_value(false)
                         .step_by(8.0),
                 )

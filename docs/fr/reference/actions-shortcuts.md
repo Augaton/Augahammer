@@ -239,6 +239,9 @@ Les touches qui ne sont pas des actions (voler dans la vue 3D avec `Z Q S D`, le
 | Agrandir la fenêtre | `toggle_fullscreen` | `F11` |  |  |
 | Zoom avant des vues 2D | `zoom_2d_in` | `+` |  |  |
 | Zoom arrière des vues 2D | `zoom_2d_out` | `-` |  |  |
+| Interface plus grande | `ui_scale_up` | `Ctrl++` |  |  |
+| Interface plus petite | `ui_scale_down` | `Ctrl+-` |  |  |
+| Interface à sa taille normale | `ui_scale_reset` | `Ctrl+0` |  |  |
 | Réinitialiser le partage des vues | `reset_view_splits` |  | `Ctrl+A` | `Ctrl+A` |
 | Distance d'affichage plus courte | `far_plane_closer` |  |  |  |
 | Distance d'affichage plus longue | `far_plane_farther` |  |  |  |

@@ -374,12 +374,12 @@ impl VtfEditor {
             let max = l.doc.frame_count().saturating_sub(1) as u16;
             let locked = l.doc.face_count() == 6 && l.doc.version_minor < 5;
             let mut start = l.doc.first_frame.min(max);
-            ui.add_enabled(!locked && max > 0, egui::DragValue::new(&mut start).range(0..=max));
+            ui.add_enabled(!locked && max > 0, hp_app::number::number(&mut start).range(0..=max));
             l.doc.first_frame = start;
             ui.end_row();
 
             ui.label(t!("vtf.info.bump_scale"));
-            ui.add(egui::DragValue::new(&mut l.doc.bumpmap_scale).range(0.0..=1000.0).speed(0.05));
+            ui.add(hp_app::number::number(&mut l.doc.bumpmap_scale).range(0.0..=1000.0).speed(0.05));
             ui.end_row();
 
             ui.label(t!("vtf.info.reflectivity"));
@@ -387,7 +387,7 @@ impl VtfEditor {
                 ui.horizontal(|ui| {
                     ui.add_enabled_ui(!l.doc.auto_reflectivity, |ui| {
                         for c in &mut l.doc.reflectivity {
-                            ui.add(egui::DragValue::new(c).range(0.0..=1.0).speed(0.005).fixed_decimals(3));
+                            ui.add(hp_app::number::number(c).range(0.0..=1.0).speed(0.005).fixed_decimals(3));
                         }
                     });
                 });
@@ -604,7 +604,7 @@ impl VtfEditor {
                 });
             ui.end_row();
             ui.label(t!("vtf.normal.scale"));
-            ui.add(egui::Slider::new(&mut n.scale, 0.1..=20.0).logarithmic(true));
+            ui.add(hp_app::number::slider(&mut n.scale, 0.1..=20.0).logarithmic(true));
             ui.end_row();
             ui.label(t!("vtf.normal.alpha"));
             egui::ComboBox::from_id_salt("hp_vtf_n_alpha")
@@ -649,7 +649,7 @@ impl VtfEditor {
                 });
         });
         if mode == "constant" {
-            ui.add(egui::Slider::new(&mut self.ops.alpha_value, 0..=255).text(t!("vtf.alpha.value")));
+            ui.add(hp_app::number::slider(&mut self.ops.alpha_value, 0..=255).text(t!("vtf.alpha.value")));
         }
         if ui.button(t!("vtf.ops.apply")).clicked() {
             if mode == "image" {
@@ -890,7 +890,7 @@ impl VtfEditor {
             if frames > 1 {
                 ui.label(t!("vtf.view.frame"));
                 let mut f = self.view.frame;
-                ui.add(egui::DragValue::new(&mut f).range(0..=frames - 1));
+                ui.add(hp_app::number::number(&mut f).range(0..=frames - 1));
                 self.view.frame = f;
                 ui.label(format!("/ {}", frames - 1));
                 ui.toggle_value(&mut self.view.playing, t!("vtf.view.play"));
@@ -908,7 +908,7 @@ impl VtfEditor {
             if depth > 1 {
                 ui.label(t!("vtf.view.slice"));
                 let mut s = self.view.slice;
-                ui.add(egui::DragValue::new(&mut s).range(0..=depth - 1));
+                ui.add(hp_app::number::number(&mut s).range(0..=depth - 1));
                 self.view.slice = s;
             }
             ui.separator();
@@ -1003,7 +1003,7 @@ fn size_combo(ui: &mut Ui, id: &str, value: &mut u32) {
             ui.selectable_value(value, p, p.to_string());
         }
     });
-    ui.add(egui::DragValue::new(value).range(1..=hp_vtf::MAX_POW2_SIZE).speed(1.0));
+    ui.add(hp_app::number::number(value).range(1..=hp_vtf::MAX_POW2_SIZE).speed(1.0));
 }
 
 fn filter_combo(ui: &mut Ui, id: &str, value: &mut ResizeFilter) {

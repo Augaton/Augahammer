@@ -101,6 +101,10 @@ Les onglets présents dépendent de **Affichage > Panneaux** et des panneaux que
 
 La barre d'objets et la ligne d'onglets se terminent chacune par un fin séparateur. La petite flèche à son extrémité droite replie cette section en une fine barre, un second clic la déplie. Chaque section garde son état d'une session à l'autre, et replier l'une ne change pas les autres.
 
+## Saisir des nombres
+
+Cliquez sur un champ de nombre pour y écrire, ou faites-le glisser sur le côté. Tous les champs de nombre acceptent le point ou la virgule (`0.5` ou `0,5`) et les calculs avec `+`, `-`, `*`, `/` et des parenthèses : `128/3`, `64*2+8`, `(256-16)/2`. La valeur est appliquée avec `Entrée`, `Tab` ou un clic ailleurs ; `Échap` annule. Un texte qui n'est pas un nombre laisse la valeur comme elle était.
+
 ## Barre d'état
 
 La barre du bas (masquable avec **Affichage > Panneaux > Barre d'état**) est composée de segments. Les segments ne se chevauchent jamais : la position du curseur garde la place de sa plus longue valeur jusque là (coordonnées à 5 chiffres, négatives et décimales comprises), et quand la fenêtre est étroite l'indication de l'outil et la sélection se raccourcissent (terminées par ...) puis, si cela ne suffit pas, les dimensions réelles, puis l'indication de l'outil, puis la sélection sont retirées, la position du curseur en dernier.

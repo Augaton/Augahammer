@@ -295,13 +295,13 @@ pub(crate) fn noise_range_ui(ui: &mut egui::Ui, state: &mut AppState) -> bool {
     hp_app::widgets::form(ui, "hp_disp_noise_range", |ui| {
         ui.label(t!("disp.noise_min"));
         changed |= ui
-            .add(egui::DragValue::new(&mut s.noise_min).speed(0.25).range(-1024.0..=1024.0).max_decimals(2))
+            .add(hp_app::number::number(&mut s.noise_min).speed(0.25).range(-1024.0..=1024.0).max_decimals(2))
             .on_hover_text(t!("disp.noise_tip"))
             .changed();
         ui.end_row();
         ui.label(t!("disp.noise_max"));
         changed |= ui
-            .add(egui::DragValue::new(&mut s.noise_max).speed(0.25).range(-1024.0..=1024.0).max_decimals(2))
+            .add(hp_app::number::number(&mut s.noise_max).speed(0.25).range(-1024.0..=1024.0).max_decimals(2))
             .on_hover_text(t!("disp.noise_tip"))
             .changed();
         ui.end_row();

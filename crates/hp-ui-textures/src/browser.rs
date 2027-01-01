@@ -1120,7 +1120,7 @@ impl TextureBrowser {
             .allocate_ui_with_layout(unit, layout, |ui| {
                 let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(side), Sense::hover());
                 paint_icon(ui.painter(), icon_rect.shrink(3.0), Icon::Image, ui.visuals().weak_text_color());
-                ui.add(egui::Slider::new(&mut size, 48.0..=256.0).show_value(false).step_by(8.0))
+                ui.add(hp_app::number::slider(&mut size, 48.0..=256.0).show_value(false).step_by(8.0))
                     .on_hover_text(t!("tex.browser.size"))
                     .changed()
             })
@@ -1523,7 +1523,7 @@ impl TextureBrowser {
                     if favorites.contains(&entry.name) {
                         let star = Rect::from_min_size(thumb_rect.right_top() + vec2(-14.0, 2.0), Vec2::splat(12.0));
                         painter.circle_filled(star.center(), 7.5, Color32::from_black_alpha(160));
-                        crate::icons::paint_star(&painter, star.shrink(1.0), theme::accent());
+                        hp_app::widgets::paint_star(&painter, star.shrink(1.0), theme::accent());
                     }
                     let label_rect = Rect::from_min_max(
                         pos2(rect.left() + 2.0, rect.bottom() - label_height),

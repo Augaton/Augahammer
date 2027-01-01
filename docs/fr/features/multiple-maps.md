@@ -44,6 +44,10 @@ Désactivé, une map ouverte remplace la map actuelle, après avoir proposé d'e
 
 Tout ce qui appartient à une map suit son onglet : caméras, sélection, historique d'annulation, pointfile, pivot de rotation et les données propres à la map de son fichier annexe (options de publication, problèmes ignorés...). La sauvegarde automatique enregistre toutes les maps ouvertes modifiées, pas seulement celle affichée (voir [Sauvegarde automatique et plantages](autosave-crash.md)).
 
+## Rouvrir les dernières maps
+
+Au démarrage, Hammer Pro rouvre les maps qui étaient ouvertes quand vous l'avez quitté, dans les mêmes onglets, et affiche la même. Les maps jamais enregistrées et les fichiers qui n'existent plus sont laissés de côté. Rien n'est rouvert quand vous lancez Hammer Pro sur une map, quand il est déjà lancé, ou après un plantage (la fenêtre de [récupération](autosave-crash.md) s'affiche à la place). Pour l'éviter, décochez **Rouvrir les dernières maps au démarrage** (**Paramètres > Général**, section **Maps**, clé `workflow.reopen_maps`).
+
 ## Dispositions
 
 Une disposition est l'arrangement des vues et des panneaux : la vue de chaque quart d'écran, la position des séparations, la vue agrandie, et les panneaux du dock affichés (textures, propriétés de l'entité, visgroups, arborescence, modèles, console).

@@ -188,7 +188,8 @@ fn window_ui(ui: &mut egui::Ui, state: &mut AppState) {
     let mut width = s.portal_width_px();
     ui.horizontal(|ui| {
         ui.label(t!("portals.width"));
-        if ui.add(egui::Slider::new(&mut width, 1.0..=6.0).step_by(0.1).fixed_decimals(1).suffix(" px")).changed() {
+        if ui.add(hp_app::number::slider(&mut width, 1.0..=6.0).step_by(0.1).fixed_decimals(1).suffix(" px")).changed()
+        {
             s.portal_width = width;
             state.settings_dirty = true;
         }
@@ -218,7 +219,8 @@ fn window_ui(ui: &mut egui::Ui, state: &mut AppState) {
             ui.add_space(18.0);
             ui.label(t!("portals.leaf_width"));
             let mut w = state.settings.health.leaf_width_px();
-            if ui.add(egui::Slider::new(&mut w, 1.0..=6.0).step_by(0.1).fixed_decimals(1).suffix(" px")).changed() {
+            if ui.add(hp_app::number::slider(&mut w, 1.0..=6.0).step_by(0.1).fixed_decimals(1).suffix(" px")).changed()
+            {
                 state.settings.health.leaf_width = w;
                 state.settings_dirty = true;
             }

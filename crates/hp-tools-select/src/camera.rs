@@ -506,11 +506,13 @@ impl Tool for CameraTool {
             hp_app::widgets::vec3_edit(ui, &mut cam.pos, 1.0);
             ui.separator();
             ui.label(t!("camtool.yaw"));
-            if ui.add(egui::DragValue::new(&mut cam.yaw_deg).speed(0.5).suffix("°").max_decimals(1)).changed() {
+            if ui.add(hp_app::number::number(&mut cam.yaw_deg).speed(0.5).suffix("°").max_decimals(1)).changed() {
                 cam.yaw_deg = normalize_deg(cam.yaw_deg);
             }
             ui.label(t!("camtool.pitch"));
-            ui.add(egui::DragValue::new(&mut cam.pitch_deg).speed(0.5).range(-89.0..=89.0).suffix("°").max_decimals(1));
+            ui.add(
+                hp_app::number::number(&mut cam.pitch_deg).speed(0.5).range(-89.0..=89.0).suffix("°").max_decimals(1),
+            );
             ui.separator();
             let has_selection = !state.doc.selection().objects.is_empty();
             if ui

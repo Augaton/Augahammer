@@ -278,13 +278,13 @@ impl GridManager {
                 let mut g = state.settings.grid.per_view.get(kind).clone();
                 let before = g.clone();
                 ui.label(view_name(kind));
-                ui.add(egui::DragValue::new(&mut g.size).range(GRID_MIN..=GRID_MAX).speed(0.25).max_decimals(4));
+                ui.add(hp_app::number::number(&mut g.size).range(GRID_MIN..=GRID_MAX).speed(0.25).max_decimals(4));
                 ui.horizontal(|ui| {
                     for v in &mut g.origin {
                         ui.add(coord_value(v));
                     }
                 });
-                ui.add(egui::DragValue::new(&mut g.major_every).range(0..=MAX_MAJOR_EVERY));
+                ui.add(hp_app::number::number(&mut g.major_every).range(0..=MAX_MAJOR_EVERY));
                 ui.end_row();
                 if g != before {
                     *state.settings.grid.per_view.get_mut(kind) = g.sanitized();
@@ -378,7 +378,10 @@ impl GridManager {
                     ui.weak(*axis);
                     let before = edit.step[i];
                     ui.add(
-                        egui::DragValue::new(&mut edit.step[i]).range(GRID_MIN..=GRID_MAX).speed(0.25).max_decimals(4),
+                        hp_app::number::number(&mut edit.step[i])
+                            .range(GRID_MIN..=GRID_MAX)
+                            .speed(0.25)
+                            .max_decimals(4),
                     );
                     if uniform && edit.step[i] != before && ui.input(|inp| !inp.modifiers.shift) {
                         edit.step = [edit.step[i]; 3];
@@ -396,12 +399,12 @@ impl GridManager {
             ui.label(t!("shell.grid.angles")).on_hover_text(t!("shell.grid.angles_tip"));
             ui.horizontal(|ui| {
                 for v in &mut edit.angles {
-                    ui.add(egui::DragValue::new(v).range(-360.0..=360.0).speed(0.5).max_decimals(3).suffix("°"));
+                    ui.add(hp_app::number::number(v).range(-360.0..=360.0).speed(0.5).max_decimals(3).suffix("°"));
                 }
             });
             ui.end_row();
             ui.label(t!("shell.grid.major"));
-            ui.add(egui::DragValue::new(&mut edit.major_every).range(0..=MAX_MAJOR_EVERY))
+            ui.add(hp_app::number::number(&mut edit.major_every).range(0..=MAX_MAJOR_EVERY))
                 .on_hover_text(t!("shell.grid.major_tip"));
             ui.end_row();
             let mut limited = edit.bounds.is_some();
@@ -494,7 +497,7 @@ impl GridManager {
 }
 
 fn coord_value(v: &mut f64) -> egui::DragValue<'_> {
-    egui::DragValue::new(v).range(-GRID_COORD_LIMIT..=GRID_COORD_LIMIT).speed(1.0).max_decimals(4)
+    hp_app::number::number(v).range(-GRID_COORD_LIMIT..=GRID_COORD_LIMIT).speed(1.0).max_decimals(4)
 }
 
 pub(crate) const TR: TrTable = &[

@@ -226,9 +226,9 @@ impl ScatterDialog {
                         }
                     });
                     ui.label(t!("scatter.min_blend")).on_hover_text(t!("scatter.min_blend_tip"));
-                    ui.add(egui::Slider::new(&mut row.min_blend, 0.0..=1.0).fixed_decimals(2));
+                    ui.add(hp_app::number::slider(&mut row.min_blend, 0.0..=1.0).fixed_decimals(2));
                     ui.label(t!("scatter.weight"));
-                    ui.add(egui::DragValue::new(&mut row.weight).speed(0.1).range(0.001..=1000.0));
+                    ui.add(hp_app::number::number(&mut row.weight).speed(0.1).range(0.001..=1000.0));
                 });
                 ui.separator();
             });
@@ -286,32 +286,32 @@ impl ScatterDialog {
         ui.separator();
         egui::Grid::new("scatter_params").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
             ui.label(t!("scatter.count"));
-            ui.add(egui::DragValue::new(&mut self.count).range(1..=MAX_COUNT as u32));
+            ui.add(hp_app::number::number(&mut self.count).range(1..=MAX_COUNT as u32));
             ui.end_row();
             ui.label(t!("scatter.spacing")).on_hover_text(t!("scatter.spacing_tip"));
-            ui.add(egui::DragValue::new(&mut self.spacing).speed(1.0).range(0.0..=4096.0));
+            ui.add(hp_app::number::number(&mut self.spacing).speed(1.0).range(0.0..=4096.0));
             ui.end_row();
             ui.label(t!("scatter.seed"));
             ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut self.seed));
+                ui.add(hp_app::number::number(&mut self.seed));
                 if ui.button(t!("scatter.reroll")).clicked() {
                     self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 }
             });
             ui.end_row();
             ui.label(t!("scatter.slope"));
-            ui.add(egui::DragValue::new(&mut self.max_slope).range(0.0..=90.0).suffix(" deg"));
+            ui.add(hp_app::number::number(&mut self.max_slope).range(0.0..=90.0).suffix(" deg"));
             ui.end_row();
             ui.label(t!("scatter.scale")).on_hover_text(t!("scatter.scale_tip"));
             ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut self.scale.0).speed(0.01).range(0.01..=100.0));
-                ui.add(egui::DragValue::new(&mut self.scale.1).speed(0.01).range(0.01..=100.0));
+                ui.add(hp_app::number::number(&mut self.scale.0).speed(0.01).range(0.01..=100.0));
+                ui.add(hp_app::number::number(&mut self.scale.1).speed(0.01).range(0.01..=100.0));
             });
             ui.end_row();
             ui.label(t!("scatter.offset")).on_hover_text(t!("scatter.offset_tip"));
             ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut self.offset.0).speed(0.5).range(-4096.0..=4096.0));
-                ui.add(egui::DragValue::new(&mut self.offset.1).speed(0.5).range(-4096.0..=4096.0));
+                ui.add(hp_app::number::number(&mut self.offset.0).speed(0.5).range(-4096.0..=4096.0));
+                ui.add(hp_app::number::number(&mut self.offset.1).speed(0.5).range(-4096.0..=4096.0));
             });
             ui.end_row();
         });

@@ -441,29 +441,29 @@ impl Tool for PipeTool {
             s.shape = shape;
             if s.shape == Shape::Round {
                 ui.label(t!("pipe.sides"));
-                ui.add(egui::DragValue::new(&mut s.sides).range(MIN_SIDES..=MAX_SIDES));
+                ui.add(hp_app::number::number(&mut s.sides).range(MIN_SIDES..=MAX_SIDES));
             }
             ui.label(t!("pipe.radius")).on_hover_text(t!("pipe.radius_tip"));
-            ui.add(egui::DragValue::new(&mut s.radius).speed(1.0).range(1.0..=MAX_RADIUS));
+            ui.add(hp_app::number::number(&mut s.radius).speed(1.0).range(1.0..=MAX_RADIUS));
             ui.checkbox(&mut s.hollow, t!("pipe.hollow"));
             if s.hollow {
                 ui.label(t!("pipe.wall"));
-                ui.add(egui::DragValue::new(&mut s.wall).speed(0.5).range(0.5..=MAX_RADIUS));
+                ui.add(hp_app::number::number(&mut s.wall).speed(0.5).range(0.5..=MAX_RADIUS));
             }
             ui.separator();
             ui.label(t!("pipe.segments")).on_hover_text(t!("pipe.segments_tip"));
-            ui.add(egui::DragValue::new(&mut s.segments).range(1..=MAX_SEGMENTS));
+            ui.add(hp_app::number::number(&mut s.segments).range(1..=MAX_SEGMENTS));
             ui.label(t!("pipe.bend_radius")).on_hover_text(t!("pipe.bend_radius_tip"));
-            ui.add(egui::DragValue::new(&mut s.bend_radius).speed(1.0).range(1.0..=MAX_RADIUS * 4.0));
+            ui.add(hp_app::number::number(&mut s.bend_radius).speed(1.0).range(1.0..=MAX_RADIUS * 4.0));
             ui.label(t!("pipe.bend_slices"));
-            ui.add(egui::DragValue::new(&mut s.bend_slices).range(1..=MAX_SLICES));
+            ui.add(hp_app::number::number(&mut s.bend_slices).range(1..=MAX_SLICES));
             ui.separator();
             ui.label(t!("pipe.collar_every")).on_hover_text(t!("pipe.collar_every_tip"));
-            ui.add(egui::DragValue::new(&mut s.collar_every).range(0..=MAX_COLLAR_EVERY));
+            ui.add(hp_app::number::number(&mut s.collar_every).range(0..=MAX_COLLAR_EVERY));
             ui.label(t!("pipe.collar_size"));
-            ui.add(egui::DragValue::new(&mut s.collar_size).speed(0.5).range(0.0..=MAX_RADIUS));
+            ui.add(hp_app::number::number(&mut s.collar_size).speed(0.5).range(0.0..=MAX_RADIUS));
             ui.label(t!("pipe.collar_length"));
-            ui.add(egui::DragValue::new(&mut s.collar_length).speed(0.5).range(0.5..=MAX_RADIUS));
+            ui.add(hp_app::number::number(&mut s.collar_length).speed(0.5).range(0.5..=MAX_RADIUS));
             ui.checkbox(&mut s.collar_ends, t!("pipe.collar_ends"));
             ui.checkbox(&mut s.collar_bends, t!("pipe.collar_bends"));
         });
@@ -487,7 +487,7 @@ impl Tool for PipeTool {
             ui.separator();
             ui.label(t!("create.block.tex_scale"));
             ui.add(
-                egui::DragValue::new(&mut self.options.spec.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3),
+                hp_app::number::number(&mut self.options.spec.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3),
             );
             material_chip(ui, state);
             ui.separator();

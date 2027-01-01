@@ -1,4 +1,4 @@
-use egui::{DragValue, Grid, RichText, Ui};
+use egui::{Grid, RichText, Ui};
 use hp_app::i18n::TrTable;
 use hp_app::runtime::instances::{InstanceCache, selected_instances};
 use hp_app::{Action, AppState, Severity, t, tf, theme};
@@ -263,14 +263,14 @@ fn parm_row(
         }
         PropertyType::Integer => {
             let mut n = numbers(&value).first().copied().unwrap_or(0.0).round() as i64;
-            let r = ui.add(DragValue::new(&mut n).speed(1.0));
+            let r = ui.add(hp_app::number::number(&mut n).speed(1.0));
             if r.changed() {
                 edit = Some((n.to_string(), true));
             }
         }
         PropertyType::Float => {
             let mut n = numbers(&value).first().copied().filter(|v| v.is_finite()).unwrap_or(0.0);
-            let r = ui.add(DragValue::new(&mut n).speed(0.1).max_decimals(4));
+            let r = ui.add(hp_app::number::number(&mut n).speed(0.1).max_decimals(4));
             if r.changed() && n.is_finite() {
                 edit = Some((crate::values::fmt_num_rounded(n, 4), true));
             }

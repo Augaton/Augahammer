@@ -481,7 +481,7 @@ impl HammerProApp {
                 ui.horizontal(|ui| {
                     ui.label(t!("brush.detail.cand_max_size"));
                     changed |= ui
-                        .add(egui::DragValue::new(&mut s.max_size).range(16.0..=16384.0).speed(8.0).suffix(" u"))
+                        .add(hp_app::number::number(&mut s.max_size).range(16.0..=16384.0).speed(8.0).suffix(" u"))
                         .on_hover_text(t!("brush.detail.cand_max_size_tip"))
                         .changed();
                 });
