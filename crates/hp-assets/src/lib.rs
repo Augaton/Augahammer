@@ -511,6 +511,14 @@ impl hp_app::AssetsApi for AssetManager {
         self.material_info_impl(name)
     }
 
+    fn material_info_now(&mut self, name: &str) -> Option<Arc<MaterialInfo>> {
+        self.material_info_impl(name).or_else(|| {
+            let key = crate::util::material_key(name);
+            let fresh = self.fresh.contains(&key);
+            Some(crate::material::material_job(self.fs.as_ref()?, &key, fresh, self.mats.hdr).info)
+        })
+    }
+
     fn material_hdr(&self) -> bool {
         self.mats.hdr
     }
@@ -525,6 +533,18 @@ impl hp_app::AssetsApi for AssetManager {
 
     fn model_thumbnail(&mut self, ctx: &egui::Context, path: &str) -> ThumbState {
         self.model_thumbnail_impl(ctx, path)
+    }
+
+    fn editor_marks(&self) -> Vec<u32> {
+        let in_game = |s: &scene::EntState| {
+            s.desc.model.as_ref().is_some_and(|(m, _)| !m.to_ascii_lowercase().contains("/editor/"))
+                || (s.sprite.is_some() && !s.desc.sprite_is_icon)
+        };
+        self.scene.ents.iter().filter(|(_, s)| !in_game(s)).map(|(id, _)| entities::entity_object(*id)).collect()
+    }
+
+    fn model_thumbnail_pixels(&self, path: &str) -> Option<wgpu::Texture> {
+        self.model_thumbnail_texture(path)
     }
 
     fn set_player_model(&mut self, pose: Option<hp_app::state::PlayerModelPose>) {

@@ -21,7 +21,7 @@ const TEXTURE_WAIT: Duration = Duration::from_secs(4);
 const STALE_FRAMES: u64 = 3;
 
 enum Entry {
-    Ready { texture: egui::TextureId, _gpu: wgpu::Texture, used: u64 },
+    Ready { texture: egui::TextureId, gpu: wgpu::Texture, used: u64 },
     Missing,
 }
 
@@ -61,6 +61,13 @@ impl AssetManager {
                 ctx.request_repaint_after(Duration::from_millis(60));
                 ThumbState::Loading
             }
+        }
+    }
+
+    pub(crate) fn model_thumbnail_texture(&self, path: &str) -> Option<wgpu::Texture> {
+        match self.model_thumbs.map.get(&model_key(path))? {
+            Entry::Ready { gpu, .. } => Some(gpu.clone()),
+            Entry::Missing => None,
         }
     }
 
@@ -262,7 +269,7 @@ impl AssetManager {
         let entry = match snapshot {
             Some((tex, view)) => {
                 let texture = gfx.register_texture(&view);
-                Entry::Ready { texture, _gpu: tex, used: self.model_thumbs.frame }
+                Entry::Ready { texture, gpu: tex, used: self.model_thumbs.frame }
             }
             None => Entry::Missing,
         };

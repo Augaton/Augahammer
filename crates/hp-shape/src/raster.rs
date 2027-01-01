@@ -397,3 +397,29 @@ pub fn render_sheet(layers: &[Layer], markers: &[Marker], opts: &SheetOptions) -
     }
     Image { width: w as u32, height: h as u32, rgba: cv.rgba }
 }
+
+/// Pictures side by side in one image, each with its number and a caption: one picture to look at instead of many.
+pub fn contact_sheet(cells: &[(Image, String)], columns: u32) -> Image {
+    let cols = (columns.max(1) as usize).min(cells.len().max(1));
+    let rows = cells.len().div_ceil(cols).max(1);
+    let cw = cells.iter().map(|(i, _)| i.width).max().unwrap_or(64) as i32;
+    let ch = cells.iter().map(|(i, _)| i.height).max().unwrap_or(64) as i32;
+    let strip = font::HEIGHT + 4;
+    let (w, h) = (cols as i32 * (cw + 2), rows as i32 * (ch + strip + 2));
+    let mut cv = Canvas { w, h, rgba: vec![0; (w * h * 4) as usize] };
+    cv.rect(0, 0, w, h, BG);
+    for (n, (img, caption)) in cells.iter().enumerate() {
+        let (x, y) = ((n % cols) as i32 * (cw + 2), (n / cols) as i32 * (ch + strip + 2));
+        let (dx, dy) = ((cw - img.width as i32) / 2, (ch - img.height as i32) / 2);
+        for (i, p) in img.rgba.as_chunks::<4>().0.iter().enumerate() {
+            let i = i as i32;
+            cv.put(x + dx + i % img.width as i32, y + dy + i / img.width as i32, [p[0], p[1], p[2]]);
+        }
+        cv.text_boxed(x + 4, y + 4, &format!("{}", n + 1), DIM, 2);
+        let room = ((cw - 4) / font::WIDTH).max(0) as usize;
+        // The end of a path says more than its start.
+        let skip = caption.chars().count().saturating_sub(room);
+        cv.text(x + 2, y + ch + 3, &caption.chars().skip(skip).collect::<String>(), TEXT, 1);
+    }
+    Image { width: w as u32, height: h as u32, rgba: cv.rgba }
+}

@@ -165,6 +165,13 @@ fn scene_lists_are_kept_until_the_camera_or_the_scene_changes() {
     r.set_object_flags(12, ObjectFlags::SELECTED);
     let selected = pixels(&mut r, 1, &moved, &none);
     assert_eq!(selected, uncached(&mut r, 1, &moved, &none), "selection draws the same with kept lists");
+    let flags = r.hide_for_picture(&[]);
+    assert_eq!(pixels(&mut r, 1, &moved, &none), hidden, "no mark is left");
+    r.restore_flags(flags);
+    let flags = r.hide_for_picture(&[14]);
+    assert_eq!(flags.len(), 2);
+    r.restore_flags(flags);
+    assert_eq!(pixels(&mut r, 1, &moved, &none), selected, "everything is back");
 
     r.remove_object(13);
     let removed = pixels(&mut r, 1, &moved, &none);

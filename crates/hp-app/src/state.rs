@@ -355,6 +355,11 @@ pub trait AssetsApi {
     fn sounds(&self) -> Arc<Vec<hp_fs::AssetEntry>>;
     fn source_label(&self, source: u32) -> String;
     fn material_info(&mut self, name: &str) -> Option<Arc<MaterialInfo>>;
+    /// Like `material_info`, but reads the material at once when it is not loaded yet, for an answer that cannot
+    /// wait for the next frames. `None` only while the content is being mounted.
+    fn material_info_now(&mut self, name: &str) -> Option<Arc<MaterialInfo>> {
+        self.material_info(name)
+    }
     fn material_hdr(&self) -> bool {
         false
     }
@@ -418,6 +423,14 @@ pub trait AssetsApi {
     }
     fn model_thumbnail(&mut self, _ctx: &egui::Context, _path: &str) -> ThumbState {
         ThumbState::Missing
+    }
+    /// The scene objects of the entities that only the editor draws: icons, boxes, models of the editor.
+    fn editor_marks(&self) -> Vec<u32> {
+        Vec::new()
+    }
+    /// The texture behind a thumbnail that is ready.
+    fn model_thumbnail_pixels(&self, _path: &str) -> Option<wgpu::Texture> {
+        None
     }
     fn model_preview(
         &mut self,

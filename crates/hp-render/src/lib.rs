@@ -3933,7 +3933,7 @@ impl Renderer {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: LDR_FORMAT,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[DISPLAY_FORMAT],
         });
         let mut enc =
@@ -3946,8 +3946,12 @@ impl Renderer {
     }
 
     pub fn read_view_rgba8(&self, view_id: u32) -> Result<(u32, u32, Vec<u8>), RenderError> {
-        let view = self.views.get(&view_id).ok_or(RenderError::UnknownView(view_id))?;
-        let [w, h] = view.size;
+        self.read_texture_rgba8(&self.views.get(&view_id).ok_or(RenderError::UnknownView(view_id))?.display)
+    }
+
+    /// Reads back a texture of four bytes a pixel, like the ones `snapshot_view` makes.
+    pub fn read_texture_rgba8(&self, texture: &wgpu::Texture) -> Result<(u32, u32, Vec<u8>), RenderError> {
+        let (w, h) = (texture.width(), texture.height());
         let row = w * 4;
         let padded = row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
@@ -3960,7 +3964,7 @@ impl Renderer {
             self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("hp-render readback") });
         enc.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
-                texture: &view.display,
+                texture,
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
@@ -4009,6 +4013,29 @@ impl Renderer {
                 self.content_gen += 1;
             }
         }
+    }
+
+    /// Takes the selection marks off, and `left_out` out of the 3D views, for a picture of the map alone.
+    /// `restore_flags` puts back what this returns.
+    pub fn hide_for_picture(&mut self, left_out: &[ObjectId]) -> Vec<(ObjectId, ObjectFlags)> {
+        let left_out: ahash::HashSet<ObjectId> = left_out.iter().copied().collect();
+        let ids: Vec<ObjectId> = self.scene.selected.union(&left_out).copied().collect();
+        let mut changed = Vec::with_capacity(ids.len());
+        for id in ids {
+            let Some(old) = self.scene.flags(id) else { continue };
+            let hide = if left_out.contains(&id) { ObjectFlags::NO_3D.0 } else { 0 };
+            self.scene.set_flags(id, ObjectFlags(old.0 & !ObjectFlags::SELECTED.0 | hide));
+            changed.push((id, old));
+        }
+        self.content_gen += 1;
+        changed
+    }
+
+    pub fn restore_flags(&mut self, flags: Vec<(ObjectId, ObjectFlags)>) {
+        for (id, old) in flags {
+            self.scene.set_flags(id, old);
+        }
+        self.content_gen += 1;
     }
 
     pub fn set_play_hidden(&mut self, ids: ahash::AHashSet<ObjectId>) {

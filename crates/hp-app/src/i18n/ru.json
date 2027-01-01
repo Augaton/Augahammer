@@ -9584,6 +9584,7 @@
   "shell.undo.mcp_edit_spline": "MCP: изменение сплайна",
   "shell.undo.mcp_generate_along_spline": "MCP: генерация вдоль сплайна",
   "shell.undo.mcp_bake_spline": "MCP: запекание сплайна",
+  "shell.undo.mcp_build_layout": "MCP: построить план",
   "spline.align_slope": "Следовать уклону",
   "spline.apply": "Применить",
   "spline.auto_handles": "Автоматические маркеры",

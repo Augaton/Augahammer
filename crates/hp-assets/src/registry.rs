@@ -1152,6 +1152,23 @@ mod cache_tests {
     use super::*;
 
     #[test]
+    fn a_material_can_be_read_without_waiting() {
+        use hp_app::state::AssetsApi;
+        let dir = std::env::temp_dir().join(format!("hp-material-now-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("materials/now")).unwrap();
+        std::fs::write(dir.join("materials/now/wall.vmt"), "LightmappedGeneric { $basetexture now/wall }").unwrap();
+        let fs = hp_fs::GameFs::empty();
+        fs.add_game_dir(&dir).unwrap();
+        let mut am = AssetManager::new(&hp_app::settings::Settings::default());
+        am.fs = Some(fs);
+        assert!(am.material_info("Now/Wall").is_none(), "still to load");
+        let now = am.material_info_now("Now/Wall").unwrap();
+        assert_eq!((now.missing, now.base_texture.as_deref()), (false, Some("now/wall")));
+        assert!(am.material_info_now("now/nothing").unwrap().missing);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn browsed_material_analyses_are_bounded_and_used_ones_stay() {
         let mut am = AssetManager::new(&hp_app::settings::Settings::default());
         let used = am.asset_material("used/wall", crate::material::MatKind::World);

@@ -161,6 +161,8 @@ fn light_inconsistency_and_sun() {
             .create_point_entity("prop_static", DVec3::new(x, 450.0, 240.0), &[kv("model", "models/props/lamp01.mdl")])
             .expect("lamp");
         s.doc.create_point_entity("light", DVec3::new(x, 450.0, 220.0), &[kv("_light", value)]).expect("light");
+        let spot = [kv("_light", "255 220 180 900")];
+        s.doc.create_point_entity("light_spot", DVec3::new(x, 450.0, 218.0), &spot).expect("spot");
     }
     super::sample::block(&mut s.doc, DVec3::new(0.0, 0.0, 300.0), DVec3::new(64.0, 64.0, 316.0), "TOOLS/TOOLSSKYBOX");
     let a = lights::audit(&s.doc, &know());

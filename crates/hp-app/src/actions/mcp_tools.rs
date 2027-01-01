@@ -47,6 +47,7 @@ pub(super) const TR: TrTable = &[
     ("shell.undo.mcp_create_roadside", "MCP: create road details", "MCP : création de détails de route"),
     ("shell.undo.mcp_edit_roadside", "MCP: edit road details", "MCP : modification des détails de route"),
     ("shell.undo.mcp_blend_terrain_to_road", "MCP: blend terrain to road", "MCP : fusion du terrain sur la route"),
+    ("shell.undo.mcp_build_layout", "MCP: build layout", "MCP : construction d'un plan"),
     ("shell.undo.mcp_create_room", "MCP: create room", "MCP : création de pièce"),
     ("shell.undo.mcp_create_stairs", "MCP: create stairs", "MCP : création d'escalier"),
     ("shell.undo.mcp_snap_brush_vertices", "MCP: snap vertices", "MCP : sommets sur la grille"),

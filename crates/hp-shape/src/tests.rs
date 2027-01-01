@@ -231,3 +231,17 @@ fn box_queries_use_triangles() {
     assert!(touches_box(&solid, &hp_geom::Aabb::new(DVec3::splat(40.0), DVec3::splat(60.0))));
     assert!(!touches_box(&solid, &hp_geom::Aabb::new(DVec3::splat(140.0), DVec3::splat(160.0))));
 }
+
+#[test]
+fn a_contact_sheet_keeps_every_picture_apart() {
+    let flat = |w: u32, h: u32, c: u8| Image { width: w, height: h, rgba: [c, c, c, 255].repeat((w * h) as usize) };
+    let sheet = contact_sheet(
+        &[(flat(80, 40, 200), "a".to_owned()), (flat(40, 40, 100), "b".to_owned()), (flat(80, 40, 150), String::new())],
+        2,
+    );
+    assert_eq!((sheet.width, sheet.height), (164, 108));
+    let at = |x: u32, y: u32| sheet.rgba[((y * sheet.width + x) * 4) as usize];
+    assert_eq!((at(60, 30), at(122, 30), at(60, 84)), (200, 100, 150));
+    assert_ne!(at(90, 30), 100, "a narrow picture is centered in its cell");
+    assert_eq!(contact_sheet(&[], 3).width, 66);
+}

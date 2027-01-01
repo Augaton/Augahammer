@@ -15,6 +15,7 @@ mod edge_net;
 mod extrude;
 mod hull;
 mod inset;
+pub mod layout;
 mod normal_extrude;
 mod pick;
 mod plane;

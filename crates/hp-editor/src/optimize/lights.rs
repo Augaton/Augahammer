@@ -320,16 +320,17 @@ pub fn audit(doc: &Document, k: &LightKnowledge<'_>) -> LightAudit {
         .filter_map(|n| (k.model_bounds)(&n.entity).map(|b| (b, &n.entity)))
         .filter(|(b, _)| !b.is_empty() && b.size().min_element() > 8.0)
         .collect();
-    let groups: std::collections::HashMap<String, Vec<usize>> = {
-        let mut g: std::collections::HashMap<String, Vec<usize>> = std::collections::HashMap::new();
+    // A spot and a bulb under one lamp have different work: only lights of one class are compared.
+    let groups: std::collections::HashMap<(&str, &str), Vec<usize>> = {
+        let mut g: std::collections::HashMap<(&str, &str), Vec<usize>> = std::collections::HashMap::new();
         for (li, f) in fixture_of.iter().enumerate() {
             if let Some(fi) = f {
-                g.entry(fx[*fi].key.clone()).or_default().push(li);
+                g.entry((fx[*fi].key.as_str(), ls[li].class.as_str())).or_default().push(li);
             }
         }
         g
     };
-    let group_value = |key: &str| -> Option<([f64; 3], f64)> {
+    let group_value = |key: &(&str, &str)| -> Option<([f64; 3], f64)> {
         let members = groups.get(key)?;
         if members.is_empty() {
             return None;
@@ -535,7 +536,7 @@ pub fn audit(doc: &Document, k: &LightKnowledge<'_>) -> LightAudit {
                             l.id,
                             fmt_point(l.origin),
                             members.len() - 1,
-                            short_key(key),
+                            short_key(key.0),
                             light_text(l.rgb, l.brightness)
                         ),
                     )
@@ -546,7 +547,7 @@ pub fn audit(doc: &Document, k: &LightKnowledge<'_>) -> LightAudit {
                         l.id.to_string(),
                         fmt_point(l.origin),
                         (members.len() - 1).to_string(),
-                        short_key(key),
+                        short_key(key.0),
                         light_text(l.rgb, l.brightness),
                         value.clone(),
                     ])
@@ -563,7 +564,8 @@ pub fn audit(doc: &Document, k: &LightKnowledge<'_>) -> LightAudit {
         if ls.iter().any(|l| near_fixture(f, l.origin)) {
             continue;
         }
-        let value = group_value(&f.key).map_or_else(|| "255 214 170 150".to_owned(), |(rgb, b)| light_text(rgb, b));
+        let value = group_value(&(f.key.as_str(), "light"))
+            .map_or_else(|| "255 214 170 150".to_owned(), |(rgb, b)| light_text(rgb, b));
         let free = idx.contains(f.emit).is_none();
         let mut finding = Finding::new(
             Topic::Lights,
