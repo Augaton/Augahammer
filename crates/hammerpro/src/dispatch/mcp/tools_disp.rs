@@ -48,7 +48,7 @@ domain! { "displacements";
         face) or alpha, with a radius, an amount and a falloff. Each stroke sample is a center; all samples of a \
         call are one undo step.",
         {
-            "faces": faces("Displacements painted (default: the selected ones, else every displacement)."),
+            "faces": faces("Only paint these displacements (default: all those under the brush)."),
             "mode": choice("Operation.", &["raise", "lower", "smooth", "set", "alpha"]),
             "centers": { "type": "array", "items": vec3("Sample center."), "minItems": 1, "maxItems": MAX_STROKES, "description": "Stroke sample centers (world)." },
             "radius": number("Brush radius in units.", 1.0, 16384.0),
@@ -291,7 +291,12 @@ fn destroy_displacements(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
 }
 
 fn paint_displacement(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
-    let faces = disp_targets(state, a, true)?;
+    // The centers say where: a selection left by an earlier call must not limit the strokes.
+    let given = ["faces", "ids", "solid_ids"].iter().any(|k| a.get(k).is_some());
+    let faces = if given { disp_targets(state, a, true)? } else { state.doc.disp_faces() };
+    if faces.is_empty() {
+        return Err("the map has no displacement (create_displacements makes some)".to_owned());
+    }
     let mode = match a.opt_enum("mode", &["raise", "lower", "smooth", "set", "alpha"])?.as_deref() {
         Some("raise") => PaintMode::Raise,
         Some("lower") => PaintMode::Lower,
@@ -345,7 +350,12 @@ fn paint_displacement(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
         }
         Ok(moved)
     })?;
-    Ok(ToolResult::json(json!({ "samples": samples, "faces": faces.len(), "vertices_changed": moved })))
+    let mut out = json!({ "samples": samples, "faces": faces.len(), "vertices_changed": moved });
+    if moved == 0 {
+        out["note"] =
+            json!("nothing changed: no displacement vertex within radius of the centers (list_displacements)");
+    }
+    Ok(ToolResult::json(out))
 }
 
 fn stroke_of(state: &AppState, a: &Args<'_>) -> R<hp_app::tool::ScriptedStroke> {
@@ -436,7 +446,7 @@ fn displacement_noise(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
             doc.disp_noise(&faces, min, max, seed)
         })
     })?;
-    Ok(ToolResult::json(json!({ "faces": n, "seed": seed })))
+    Ok(ToolResult::json(json!({ "faces": faces.len(), "vertices_changed": n, "seed": seed })))
 }
 
 fn terrain_displacements(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {

@@ -215,7 +215,10 @@ pub(crate) fn undo_label(tool: &str) -> String {
 
 pub(crate) fn run(state: &mut AppState, name: &str, args: &Value) -> Outcome {
     state.doc.end_selection_burst();
-    let watch = super::place_feedback::begin(state, name);
+    // An offset sinks or raises what is sprinkled on purpose.
+    let offset = |k: &str| args.get(k).and_then(Value::as_f64).is_some_and(|x| x != 0.0);
+    let meant = name == "sprinkle" && (offset("offset_min") || offset("offset_max"));
+    let watch = if meant { None } else { super::place_feedback::begin(state, name) };
     let outcome = run_tool(state, name, args);
     let outcome = super::place_feedback::finish_outcome(state, watch, outcome);
     state.doc.end_selection_burst();

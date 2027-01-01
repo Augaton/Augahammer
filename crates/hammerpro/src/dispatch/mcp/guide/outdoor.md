@@ -1,10 +1,11 @@
 Sky and sun:
-- tools/toolsskybox only closes the top and the far sides; it must not touch rooms. `build_layout` makes it with ceiling sky. Put it well above the roofs.
+- `build_layout` with outside makes the building, its facades, its roof, the ground and the sky in one call. Ask for more air than you need: 512 to 1024 units around the building, and the sky 256 above the roof or more.
+- tools/toolsskybox only closes the top and the far sides; it must not touch rooms. Put it well above the roofs.
 - One light_environment in the map. _light is the sun, _ambient the shadow side: day 255 245 225 400 and 150 180 220 120; evening 255 190 120 300 and 110 120 170 80; dusk 255 140 80 420 and 80 105 170 220 at pitch -14; overcast 200 210 225 150 and 170 185 205 200; night 120 150 200 30 and 40 55 90 15. The pitch key is negative: -35 to -55 gives nice shadows, -90 is flat noon. SunSpreadAngle 0 for sharp shadows, 5 and more for soft ones.
 - Match the sky: `set_map_properties` skyname. The sun of the picture, the yaw of light_environment and env_sun agree. env_sun uses the same angles with use_angles 1.
 - shadow_control with the same direction so that the shadows of props agree.
 
-Ground: `create_displacements` on a big brush, then `generate_terrain` or `paint_displacement`; a blend material (nature/blend...) and `paint_displacement` alpha for paths. Never a flat endless plane: raise the borders, dig the paths, hide the limits behind rocks, buildings or fences. Plants by `sprinkle` with several models, sizes and spacing, in groups with clearings, not evenly. `create_road` for roads, `create_roadside` for their borders.
+Ground: `create_displacements` on a big brush, then `generate_terrain` or `paint_displacement`; a blend material (nature/blend...) and `paint_displacement` alpha for paths. Never a flat endless plane: raise the borders, dig the paths, hide the limits behind rocks, buildings or fences. Plants by `sprinkle` in a box (min, max) with several models, sizes and spacing, in groups with clearings, not evenly. `create_road` for roads, `create_roadside` for their borders.
 
 Facades: base, repeated floors, roof edge. Windows set back by 8 with a frame and a sill, some lit from inside at night, doors with a step, gutters, pipes, air conditioners, balconies. A flat roof needs a parapet of 32 to 48.
 

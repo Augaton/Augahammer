@@ -10,12 +10,26 @@ use super::place_ops::{self, OverlapInfo, Settle};
 use super::place_scan::{self, Class, SIDE_DIRS};
 use super::place_world::{self as pw, EnvOptions, Key, MeshChoice, Obj, Resolved, World};
 use super::semantic::*;
-use super::tools::{Args, MAX_NAME, Outcome, R, Worker, check_class, encode_png};
+use super::tools::{Args, MAX_NAME, Outcome, R, Worker, args, check_class, encode_png};
 
 pub(super) const UNITS: &str = "Source units (1 unit = 1 inch = 2.54 cm), Z up, angles are pitch yaw roll in degrees";
 
 const SIDES: &[&str] = &["+x", "-x", "+y", "-y", "+z", "-z"];
 const VIEWS: &[&str] = &["top", "bottom", "front", "back", "side", "other_side", "iso"];
+
+fn lamp_schema() -> Value {
+    let mut s = object(
+        json!({
+            "color": vec3("Red, green and blue from 0 to 255 (default 255 216 160, a warm bulb)."),
+            "brightness": number("Default 200, or 800 for a spot.", 1.0, 100_000.0),
+            "spot": boolean("A light_spot toward the floor instead of a light all around."),
+            "keyvalues": keyvalues("Other keyvalues of the light (style 10 flickers, _cone, targetname...)."),
+        }),
+        &[],
+    );
+    s["description"] = json!("Also create the light of this lamp (only with model).");
+    s
+}
 
 domain! { "placement";
     get_object_shape: Read, "Exact shape of objects or models",
@@ -65,14 +79,17 @@ domain! { "placement";
         against (slide along direction until flush with a wall; facing away turns a model so its front, +X, points \
         away from the wall), next_to (beside target on side, flush, centered or aligned, then dropped to the floor), \
         at (only put it at position and angles). position sets the anchor: origin (default for entities), \
-        bottom_center (center of the lowest face of its bounds) or center. gap leaves a space. The result is checked \
-        again (gap_below and overlaps). One undo step; dry_run computes without changing the map.",
+        bottom_center (center of the lowest face of its bounds) or center. gap leaves a space. light gives a new lamp \
+        its light in the same call, in front of the lamp: a wall lamp with against, a ceiling lamp with drop and \
+        direction [0, 0, 1], a street lamp or a table lamp with drop or on. The result is checked again (gap_below \
+        and overlaps). One undo step; dry_run computes without changing the map.",
         {
             "ids": target_ids(), "solid_ids": target_solid_ids(),
             "group_ids": ids("Groups to place (moved as one unit)."),
             "model": string("Create this model (models/....mdl) instead of moving objects."),
             "classname": string("Class of the created entity (default prop_static)."),
             "keyvalues": keyvalues("Keyvalues of the created entity (skin, body, modelscale, solid...)."),
+            "light": lamp_schema(),
             "mode": choice("drop (default), on, against, next_to or at.", &["drop", "on", "against", "next_to", "at"]),
             "position": vec3("Where the anchor goes before settling (drop, on: x y; at: exact)."),
             "anchor": choice("Point that position names (default origin for entities, bottom_center for brushes).", &["origin", "bottom_center", "center"]),
@@ -700,7 +717,11 @@ fn settle_into(
     let cur = moving.transformed(xf);
     let s = place_ops::settle(&cur, world, dir, spec.max, skip, 0.01);
     let Some(t) = s.delta else {
-        return Err(format!("{label}: nothing to touch within {} units along {:?}", spec.max, p3(dir)));
+        return Err(format!(
+            "{label}: nothing to touch within {} units along {} (give a position in front of the surface)",
+            spec.max,
+            hp_vmf::fmt_vec3(dir)
+        ));
     };
     let t = place_ops::round_back(t - spec.gap);
     *xf = DMat4::from_translation(dir * t) * *xf;
@@ -716,6 +737,34 @@ fn settle_into(
         );
     }
     Ok(s)
+}
+
+/// Drops an object to the floor. A position names a point above the floor, and the origin of many models is in their
+/// middle: when that buried the object too deep to be lifted out, it falls again from above the point.
+fn drop_down(
+    moving: &TriMesh,
+    xf: &mut DMat4,
+    sc: &Scene<'_>,
+    report: &mut serde_json::Map<String, Value>,
+) -> R<Settle> {
+    let start = *xf;
+    let mut first_report = report.clone();
+    let first = settle_into(moving, xf, sc, DVec3::NEG_Z, &mut first_report, "drop");
+    let clear = |xf: &DMat4| place_ops::overlaps_on(&moving.transformed(xf), sc.world, sc.skip, 0.1, 1).is_empty();
+    let buried = sc.spec.position.map_or(0.0, |p| p.z - moving.transformed(&start).bounds().min.z);
+    if buried > 0.01 && !(first.is_ok() && clear(xf)) {
+        let mut again = DMat4::from_translation(DVec3::Z * (buried + 0.01)) * start;
+        let mut again_report = report.clone();
+        if let Ok(s) = settle_into(moving, &mut again, sc, DVec3::NEG_Z, &mut again_report, "drop")
+            && clear(&again)
+        {
+            *xf = again;
+            *report = again_report;
+            return Ok(s);
+        }
+    }
+    *report = first_report;
+    first
 }
 
 const GRAZE_LIFT: f64 = 0.05;
@@ -770,7 +819,12 @@ pub(super) fn compute_place(
         "at" => {}
         "drop" => {
             let dir = spec.direction.unwrap_or(DVec3::NEG_Z);
-            let s = settle_into(moving, &mut xf, &Scene { world, spec, skip }, dir, &mut rep, "drop")?;
+            let sc = Scene { world, spec, skip };
+            let s = if dir.z < -0.999 {
+                drop_down(moving, &mut xf, &sc, &mut rep)?
+            } else {
+                settle_into(moving, &mut xf, &sc, dir, &mut rep, "drop")?
+            };
             if (spec.align_to_surface || spec.fit == Fit::Supports)
                 && let Some((_, c)) = s.contact
             {
@@ -837,7 +891,7 @@ pub(super) fn compute_place(
             xf = DMat4::from_translation(-lift) * xf;
             slid?;
             if spec.then_drop.unwrap_or(false) {
-                settle_into(moving, &mut xf, &Scene { world, spec: &floor, skip }, DVec3::NEG_Z, &mut rep, "drop")?;
+                drop_down(moving, &mut xf, &Scene { world, spec: &floor, skip }, &mut rep)?;
             }
         }
         "next_to" => {
@@ -896,11 +950,74 @@ pub(super) fn verify(moving: &TriMesh, world: &World) -> Value {
     })
 }
 
+/// Where the light of a lamp goes, in front of its mesh. `toward` is the surface the lamp touches: the ceiling, a wall
+/// or the floor.
+pub(super) fn lamp_light(lamp: &TriMesh, toward: DVec3) -> DVec3 {
+    const CLEAR: f64 = 8.0;
+    let b = lamp.bounds();
+    let c = b.center();
+    if toward.z > 0.5 {
+        return DVec3::new(c.x, c.y, b.min.z - CLEAR);
+    }
+    if let Some(wall) = DVec3::new(toward.x, toward.y, 0.0).try_normalize().filter(|_| toward.z > -0.5) {
+        let depth = extent(lamp, -wall).1;
+        return c + -wall * (depth - c.dot(-wall) + CLEAR);
+    }
+    // A lamp post with an arm lights under the end of the arm, other standing lamps from their top.
+    let points = lamp.used_vertices();
+    let height = b.size().z;
+    let middle = |list: &[DVec3]| Aabb::from_points(list.iter().copied()).center();
+    let foot: Vec<DVec3> = points.iter().copied().filter(|p| p.z < b.min.z + height * 0.15).collect();
+    let foot = middle(&foot).truncate();
+    let out = |p: &DVec3| (p.truncate() - foot).length();
+    let reach = points.iter().filter(|p| p.z > b.max.z - height * 0.25).map(out).fold(0.0, f64::max);
+    if height > 96.0 && reach > 32.0 {
+        let end: Vec<DVec3> =
+            points.iter().copied().filter(|p| p.z > b.max.z - height * 0.25 && out(p) > reach * 0.7).collect();
+        let e = Aabb::from_points(end.iter().copied());
+        return DVec3::new(e.center().x, e.center().y, e.min.z - CLEAR);
+    }
+    DVec3::new(c.x, c.y, b.max.z + CLEAR)
+}
+
+fn extent(m: &TriMesh, d: DVec3) -> (f64, f64) {
+    m.used_vertices().iter().fold((f64::INFINITY, f64::NEG_INFINITY), |r, v| (r.0.min(v.dot(d)), r.1.max(v.dot(d))))
+}
+
+/// The class and the keyvalues of an entity to create.
+type NewEntity = (String, Vec<(String, String)>);
+
+/// The light asked with a lamp.
+fn lamp_arg(state: &AppState, a: &Args<'_>) -> R<Option<NewEntity>> {
+    let Some(v) = a.get("light") else { return Ok(None) };
+    let at = |e: String| format!("light: {e}");
+    let l = args(v, &["color", "brightness", "spot", "keyvalues"]).map_err(at)?;
+    let color = l.opt_vec3("color").map_err(at)?.unwrap_or(DVec3::new(255.0, 216.0, 160.0));
+    if color.min_element() < 0.0 || color.max_element() > 255.0 {
+        return Err(at("color goes from 0 to 255".to_owned()));
+    }
+    let spot = l.opt_bool("spot").map_err(at)?.unwrap_or(false);
+    let usual = if spot { 800.0 } else { 200.0 };
+    let brightness = l.opt_f64("brightness", 1.0, 100_000.0).map_err(at)?.unwrap_or(usual);
+    let value = format!("{:.0} {:.0} {:.0} {brightness:.0}", color.x, color.y, color.z);
+    let mut given = vec![("_light".to_owned(), value), ("_quadratic_attn".to_owned(), "1".to_owned())];
+    if spot {
+        let down = [("pitch", "-90"), ("angles", "-90 0 0"), ("_inner_cone", "40"), ("_cone", "70")];
+        given.extend(down.map(|(k, v)| (k.to_owned(), v.to_owned())));
+    }
+    given.extend(l.keyvalues("keyvalues").map_err(at)?);
+    let class = if spot { "light_spot" } else { "light" };
+    Ok(Some((class.to_owned(), super::tools_entities::new_keyvalues(state, class, given))))
+}
+
 /// What went well needs no details: an answer for each object of a furnished room must stay short.
 fn shorten(report: &mut Value) {
+    if let Some(r) = report.as_object_mut() {
+        r.retain(|_, v| !v.is_null());
+    }
     let mut under = None;
     for contact in ["drop_contact", "against_contact", "next_to_contact"] {
-        if let Some(c) = report[contact].as_object_mut() {
+        if let Some(c) = report.get_mut(contact).and_then(Value::as_object_mut) {
             c.remove("type");
             c.remove("point");
             under = c.get("id").cloned().or(under);
@@ -949,6 +1066,10 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     let ignore = a.ids("ignore_ids")?;
     let angles = angles_arg(a, "angles")?;
     let created = model_arg(a)?;
+    let light = lamp_arg(state, a)?;
+    if light.is_some() && created.is_none() {
+        return Err("light only goes with model (a new lamp)".to_owned());
+    }
     let (obj, refs, new_entity) = match &created {
         Some(path) => {
             if a.get("ids").is_some() || a.get("solid_ids").is_some() || a.get("group_ids").is_some() {
@@ -958,6 +1079,10 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
             check_class(&class)?;
             let mut kv = a.keyvalues("keyvalues")?;
             kv.retain(|(k, _)| !["classname", "origin", "angles", "model"].iter().any(|x| k.eq_ignore_ascii_case(x)));
+            // The shade of a lamp must not stop its own light.
+            if light.is_some() && !kv.iter().any(|(k, _)| k.eq_ignore_ascii_case("disableshadows")) {
+                kv.push(("disableshadows".to_owned(), "1".to_owned()));
+            }
             let probe = hp_vmf::Entity { classname: class.clone(), props: kv.clone(), ..hp_vmf::Entity::default() };
             let scale = pw::entity_scale(&probe);
             let body = probe.get("body").and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
@@ -1071,6 +1196,12 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         let fb = fin.bounds();
         report["bounds"] = json!({ "min": p3(fb.min), "max": p3(fb.max) });
         shorten(&mut report);
+        let light = light.map(|(class, kv)| {
+            let at =
+                lamp_light(&fin, if spec.mode == "against" { dir } else { spec.direction.unwrap_or(DVec3::NEG_Z) });
+            report["light_at"] = p3(at);
+            (class, at.round(), kv)
+        });
         let lin = DMat3::from_mat4(placed.xf);
         let new_origin = obj.origin.map(|o| placed.xf.transform_point3(o));
         let new_angles = obj.origin.map(|_| {
@@ -1103,12 +1234,22 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
                     let ang = new_angles.unwrap_or_default();
                     kv.push(("angles".to_owned(), hp_vmf::fmt_vec3(ang)));
                     let origin = new_origin.unwrap_or_default();
-                    super::tools::edit(state, "place_object", |doc| doc.create_point_entity(class, origin, &kv)).map(
-                        |id| {
-                            report["id"] = json!(id);
-                            report["created"] = json!(true);
-                        },
-                    )
+                    let made = super::tools::edit(state, "place_object", |doc| {
+                        let lit = match &light {
+                            Some((class, at, kv)) => Some(doc.create_point_entity(class, *at, kv)?),
+                            None => None,
+                        };
+                        Ok((doc.create_point_entity(class, origin, &kv)?, lit))
+                    });
+                    made.map(|(id, lit)| {
+                        report["id"] = json!(id);
+                        report["created"] = json!(true);
+                        let Some((lit, (_, at, _))) = lit.zip(light.as_ref()) else { return };
+                        report["light_id"] = json!(lit);
+                        if let Some(b) = hp_editor::optimize::SolidIndex::new(&state.doc, false).contains(*at) {
+                            report["light_in_brush"] = json!(b);
+                        }
+                    })
                 }
                 None => {
                     let rigid = DMat3::from_mat4(xf).abs_diff_eq(DMat3::IDENTITY, 1e-12);

@@ -24,21 +24,20 @@ const LOADING: &str = ", some textures or models are still loading: look again i
 
 domain! { "seeing";
     look_around: Read, "Look around",
-        "One picture with several numbered views of the map. Without arguments: the plan from above and views from \
-        places a player can stand. points gives your own places (the best direction is found), views exact cameras, \
-        region one room. In the answer, in_brush means that the camera stands inside a wall. Only what the game \
-        shows is drawn. The picture follows set_render_mode: textured, lit, or baked (the real light after \
-        bake_lighting).",
+        "One picture with numbered views of the map, as the game shows it. Without arguments: the plan from above \
+        and views from places a player can stand. points: your own places (the best direction is found), views: exact \
+        cameras, region: one room. in_brush in the answer: the camera is inside a wall. set_render_mode chooses \
+        textured, lit, or baked (the real light after bake_lighting).",
         {
             "count": integer("Automatic views (default 4).", 1, MAX_VIEWS as i64),
             "region": region("Only look at this box."),
-            "points": { "type": "array", "items": vec3("Eye position."), "maxItems": MAX_VIEWS, "description": "Eye positions to look from." },
+            "points": { "type": "array", "items": vec3("Eye."), "maxItems": MAX_VIEWS, "description": "Places to look from." },
             "views": {
                 "type": "array", "maxItems": MAX_VIEWS,
-                "items": object(json!({ "position": vec3("Eye position."), "look_at": vec3("Point in the middle of the view."), "yaw": number("Degrees, 0 is +X, 90 is +Y.", -360.0, 360.0), "pitch": number("Degrees, up is positive.", -90.0, 90.0) }), &["position"]),
+                "items": object(json!({ "position": vec3("Eye."), "look_at": vec3("Middle of the view, else yaw and pitch."), "yaw": number("Degrees, 0 is +X, 90 is +Y.", -360.0, 360.0), "pitch": number("Degrees, up is positive.", -90.0, 90.0) }), &["position"]),
                 "description": "Exact cameras.",
             },
-            "plan": boolean("Add the view from above (default: only for automatic views)."),
+            "plan": boolean("Add the plan (default: only with automatic views)."),
             "width": integer("Width of the picture (default 1024).", 256, 2048),
             "columns": integer("Views per row (default 2).", 1, 6),
         }, [];
@@ -48,7 +47,7 @@ domain! { "seeing";
         is the 3D view of the window, as screenshot_view shows it.",
         {
             "points": { "type": "array", "items": vec2("Point as fractions of the view: 0 0 is top left, 1 1 bottom right."), "minItems": 1, "maxItems": 32, "description": "Points of the picture, inside one view." },
-            "position": vec3("Eye of the view."),
+            "position": vec3("Eye of the view."), "look_at": vec3("Point in the middle of the view, instead of yaw and pitch."),
             "yaw": number("Degrees.", -360.0, 360.0), "pitch": number("Degrees, up is positive.", -90.0, 90.0),
             "aspect": number("Width divided by height of the view (default 1.6 with position, else 16/9).", 0.2, 5.0),
         }, ["points"];
@@ -74,6 +73,17 @@ pub(crate) struct Shot {
     json: Value,
 }
 
+/// The yaw and the pitch a camera is given, or those toward its look_at.
+fn direction(c: &Args<'_>, from: DVec3) -> R<(f64, f64)> {
+    Ok(match c.opt_vec3("look_at")? {
+        Some(at) if at.distance(from) > 0.1 => {
+            let d = (at - from).normalize();
+            (d.y.atan2(d.x).to_degrees(), d.z.asin().to_degrees())
+        }
+        _ => (c.opt_f64("yaw", -360.0, 360.0)?.unwrap_or(0.0), c.opt_f64("pitch", -90.0, 90.0)?.unwrap_or(0.0)),
+    })
+}
+
 fn shot(position: DVec3, yaw: f64, pitch: f64) -> Shot {
     // The camera is the one the answer gives, so that what_is_at finds the same points.
     let (pos, yaw, pitch) = (position.round(), (yaw * 10.0).round() / 10.0, (pitch * 10.0).round() / 10.0);
@@ -95,12 +105,12 @@ fn what_is_at(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     use hp_ui_viewports::params::{RenderConfig, view_info};
     let own = a.opt_vec3("position")?;
     let mut cameras = state.cameras;
-    let (yaw, pitch) = (a.opt_f64("yaw", -360.0, 360.0)?, a.opt_f64("pitch", -90.0, 90.0)?);
     if let Some(pos) = own {
-        let (yaw_deg, pitch_deg) = (yaw.unwrap_or(0.0), pitch.unwrap_or(0.0));
-        cameras.cam3d = Camera3d { pos, yaw_deg, pitch_deg, ..Default::default() };
-    } else if yaw.or(pitch).is_some() {
-        return Err("yaw and pitch need position".to_owned());
+        let camera = shot(pos, 0.0, 0.0).camera;
+        let (yaw, pitch) = direction(a, camera.pos)?;
+        cameras.cam3d = shot(pos, yaw, pitch).camera;
+    } else if ["yaw", "pitch", "look_at"].iter().any(|k| a.get(k).is_some()) {
+        return Err("yaw, pitch and look_at need position".to_owned());
     }
     let aspect = a.opt_f64("aspect", 0.2, 5.0)?.unwrap_or(if own.is_some() { 1.6 } else { 16.0 / 9.0 });
     let list = a.get("points").and_then(Value::as_array).filter(|l| (1..=32).contains(&l.len()));
@@ -143,7 +153,7 @@ fn what_is_at(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
 fn look_around(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     let region = spots::region_arg(a)?;
     let width = a.opt_u64("width", 256, 2048)?.unwrap_or(1024) as u32;
-    let columns = a.opt_u64("columns", 1, 6)?.unwrap_or(2) as u32;
+    let columns = a.opt_u64("columns", 1, 6)?;
     let count = a.opt_u64("count", 1, MAX_VIEWS as u64)?.unwrap_or(4) as usize;
     let list = |key: &str| a.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
     let (points, views) = (list("points"), list("views"));
@@ -154,13 +164,7 @@ fn look_around(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     for v in &views {
         let c = args(v, &["position", "look_at", "yaw", "pitch"]).map_err(|e| format!("views: {e}"))?;
         let from = c.vec3("position")?;
-        let (yaw, pitch) = match c.opt_vec3("look_at")? {
-            Some(at) if at.distance(from) > 0.1 => {
-                let d = (at - from).normalize();
-                (d.y.atan2(d.x).to_degrees(), d.z.asin().to_degrees())
-            }
-            _ => (c.opt_f64("yaw", -360.0, 360.0)?.unwrap_or(0.0), c.opt_f64("pitch", -90.0, 90.0)?.unwrap_or(0.0)),
-        };
+        let (yaw, pitch) = direction(&c, from)?;
         shots.push(shot(from, yaw, pitch));
     }
     for p in &points {
@@ -179,9 +183,11 @@ fn look_around(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     }
     let found = if automatic { spots::walkable(state, region, 600) } else { Vec::new() };
     shots.extend(spots::spread(state, &found, count).into_iter().map(|l| shot(l.from, l.yaw, -6.0)));
-    let columns = columns.min(shots.len() as u32 + 1);
+    let plan = a.opt_bool("plan")?.unwrap_or(automatic);
+    let pictures = (shots.len() + usize::from(plan)).max(1) as u32;
+    let columns = columns.map_or(2, |c| c as u32).min(pictures);
     let cell = (width / columns - 2, (width / columns - 2) * 5 / 8);
-    if a.opt_bool("plan")?.unwrap_or(automatic) {
+    if plan {
         let b = region.or_else(|| {
             let all = found.iter().flat_map(|s| [s.floor - DVec3::splat(96.0), s.floor + DVec3::splat(96.0)]);
             let b = if found.is_empty() { state.doc.stats().bounds? } else { Aabb::from_points(all) };
@@ -263,7 +269,13 @@ pub(super) fn draw(state: &mut AppState, picture: Picture) -> R<ToolResult> {
     request_content(state);
     let mut left_out = state.assets.editor_marks();
     let solids = state.doc.scene().solids().iter();
-    left_out.extend(solids.filter(|(_, n)| is_unseen(n)).map(|(id, _)| *id));
+    // The picture of the sky takes the place of the sky brushes: lit and baked views open their sky faces, and the
+    // other faces would show through.
+    let render = &state.settings.render;
+    let sky = render.sky_preview || (render.skybox_3d && state.runtime.render.sky_camera.is_some());
+    let only_sky =
+        |n: &SolidNode| n.solid.sides.iter().all(|s| spots::is_sky(&s.material) || spots::unseen(&s.material));
+    left_out.extend(solids.filter(|(_, n)| is_unseen(n) || sky && only_sky(n)).map(|(id, _)| *id));
     let flags = state.gfx.as_mut().map(|g| g.renderer.hide_for_picture(&left_out));
     let cells = shots.iter().map(|s| shot_image(state, s, cell)).collect::<R<Vec<_>>>();
     if let (Some(gfx), Some(flags)) = (&mut state.gfx, flags) {
@@ -293,9 +305,10 @@ fn browse_assets(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     };
     let limit = a.opt_u64("limit", 1, MAX_ASSETS as u64)?.unwrap_or(20) as usize;
     let skip = a.opt_u64("offset", 0, u64::from(u32::MAX))?.unwrap_or(0) as usize;
-    let given = a.strings("names", MAX_ASSETS)?;
+    let asked = a.strings("names", MAX_ASSETS)?;
+    let given = !asked.is_empty();
     let clean = |n: &str| n.trim().replace('\\', "/").to_ascii_lowercase();
-    let (names, total) = if given.is_empty() {
+    let (names, total) = if !given {
         let query = clean(a.opt_str("query", MAX_NAME)?.ok_or("give query or names")?);
         let list = if models { state.assets.models() } else { state.assets.materials() };
         let pieces = query.contains("gib") || query.contains("chunk") || query.contains("damage");
@@ -303,7 +316,7 @@ fn browse_assets(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         let hits: Vec<&String> = list.iter().map(|e| &e.name).filter(kept).collect();
         (hits.iter().skip(skip).take(limit).map(|n| (*n).clone()).collect(), hits.len())
     } else {
-        let names: Vec<String> = given.iter().map(|n| clean(n)).collect();
+        let names: Vec<String> = asked.iter().map(|n| clean(n)).collect();
         let n = names.len();
         (names, n)
     };
@@ -316,23 +329,25 @@ fn browse_assets(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     }
     Ok(Worker::spawn("browse_assets", move || {
         let mut rows = Vec::new();
-        let cells: Vec<(Image, String)> = names
-            .iter()
-            .enumerate()
-            .map(|(i, name)| {
-                let texture = fs.material(name).and_then(|m| m.base_texture());
-                let loaded = texture.and_then(|t| fs.load_texture(&t, Some(160)).ok());
-                rows.push(match &loaded {
-                    Some(t) => json!([i + 1, name, format!("{}x{}", t.original_width, t.original_height)]),
-                    None => json!([i + 1, name, "no picture"]),
-                });
-                let img = match loaded {
-                    Some(t) => square(Image { width: t.width, height: t.height, rgba: t.rgba }, 160),
-                    None => blank(160),
-                };
-                (img, tail(name))
-            })
-            .collect();
+        let mut cells: Vec<(Image, String)> = Vec::new();
+        for name in &names {
+            let texture = fs.material(name).and_then(|m| m.base_texture());
+            let loaded = texture.and_then(|t| fs.load_texture(&t, Some(160)).ok());
+            // A material whose texture is missing would be purple in the game: it is not a choice.
+            if loaded.is_none() && !given {
+                continue;
+            }
+            let size = loaded.as_ref().map(|t| format!("{}x{}", t.original_width, t.original_height));
+            rows.push(json!([cells.len() + 1, name, size.unwrap_or_else(|| "no picture".to_owned())]));
+            let img = match loaded {
+                Some(t) => square(Image { width: t.width, height: t.height, rgba: t.rgba }, 160),
+                None => blank(160),
+            };
+            cells.push((img, tail(name)));
+        }
+        if cells.is_empty() {
+            return ToolResult::error("browse_assets: these materials have no texture in the game content");
+        }
         sheet_result(&cells, &rows, "texture", total)
     }))
 }
@@ -454,7 +469,13 @@ mod tests {
         );
         assert!(r["group_id"].is_u64());
         let region = Aabb::new(DVec3::new(3900., -100., -100.), DVec3::new(4900., 900., 500.));
-        let spots = spots::walkable(&s, Some(region), 300);
+        // A cornice nobody walks on, and a gallery along the wall in front of it.
+        ok(&mut s, "create_brush", json!({ "min": [4528, 0, 200], "max": [4784, 20, 216], "material": "custom/f" }));
+        ok(&mut s, "create_brush", json!({ "min": [4528, 448, 200], "max": [4784, 512, 216], "material": "custom/f" }));
+        let mut spots = spots::walkable(&s, Some(region), 4000);
+        let up: Vec<f64> = spots.iter().filter(|p| p.floor.z == 216.0).map(|p| p.floor.y).collect();
+        assert!(!up.is_empty() && up.iter().all(|y| *y > 448.0), "{up:?}");
+        spots.retain(|p| p.floor.z != 216.0 && (20.0..448.0).contains(&p.floor.y));
         assert!(spots.len() > 100, "{}", spots.len());
         for p in &spots {
             let (x, y) = (p.floor.x, p.floor.y);
@@ -465,6 +486,21 @@ mod tests {
                 assert_eq!((p.floor.z, p.height, p.sky), (z, height, sky), "{:?}", p.floor);
             }
         }
+        // The ground of a raised terrain is its surface, under a ceiling too, and not the slab below it.
+        for z in [-48, 0, 400] {
+            let (min, max) = ([6000, 0, z], [6256, 256, z + 16]);
+            ok(&mut s, "create_brush", json!({ "min": min, "max": max, "material": "custom/f" }));
+        }
+        let hill = Aabb::new(DVec3::new(6000., 0., -60.), DVec3::new(6256., 256., 399.));
+        let low = |p: &Aabb| p.min.x == 6000.0 && p.min.z == 0.0;
+        let (solid, node) = s.doc.scene().solids().iter().find(|(_, n)| low(&n.bounds)).unwrap();
+        let side = node.geom.faces.iter().find(|f| f.plane.normal.z > 0.9).unwrap().side_index;
+        let face = json!([{ "solid": solid, "side": side }]);
+        ok(&mut s, "create_displacements", json!({ "faces": face }));
+        let brush = json!({ "mode": "set", "centers": [[6128, 128, 16]], "radius": 1000, "amount": 100, "falloff": "constant" });
+        ok(&mut s, "paint_displacement", brush);
+        let heights: Vec<f64> = spots::walkable(&s, Some(hill), 100).iter().map(|p| p.floor.z).collect();
+        assert!(!heights.is_empty() && heights.iter().all(|z| *z > 100.0), "{heights:?}");
         let look = spots::best_look(&s, DVec3::new(4100., 256., 64.));
         assert_eq!(look.yaw, 0.0, "along the room, not at the wall behind");
         assert!(look.from.x < 4040.0, "stepped back: {}", look.from);

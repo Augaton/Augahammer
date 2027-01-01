@@ -246,6 +246,61 @@ fn place_modes_touch_exactly() {
 }
 
 #[test]
+fn a_position_on_the_floor_never_buries_a_model() {
+    // The origin is in the middle of the model: put on the floor, more than half of it is under.
+    let path = "models/hp_test/centered_dresser.mdl";
+    let (lo, hi) = (DVec3::new(-10.0, -20.0, -28.0), DVec3::new(10.0, 20.0, 20.0));
+    pin_shape(
+        path,
+        0,
+        ModelShape { path: path.to_owned(), render: TriMesh::convex_box(lo, hi, 0), ..ModelShape::default() },
+    );
+    let mut s = hp_app::testing::test_state();
+    for place in [
+        json!({ "model": path, "position": [0, 0, 1] }),
+        json!({ "model": path, "mode": "against", "then_drop": true, "position": [0, 200, 1], "direction": [0, 1, 0] }),
+    ] {
+        let r = ok(&mut s, "place_object", place);
+        assert!(near(r["bounds"]["min"][2].as_f64().unwrap(), 0.0), "{r}");
+        assert_eq!(r["check"]["ok"], true, "{r}");
+    }
+}
+
+#[test]
+fn a_lamp_comes_with_its_light_in_front_of_it() {
+    let (wall, post) = ("models/hp_test/lit_lamp.mdl", "models/hp_test/lit_post.mdl");
+    pin_shape(wall, 0, lamp_shape(wall));
+    let mut m = TriMesh::convex_box(DVec3::new(-4.0, -4.0, 0.0), DVec3::new(4.0, 4.0, 200.0), 0);
+    m.append(&TriMesh::convex_box(DVec3::new(4.0, -4.0, 190.0), DVec3::new(84.0, 4.0, 198.0), 0));
+    pin_shape(post, 0, ModelShape { path: post.to_owned(), render: m, ..ModelShape::default() });
+    let mut s = hp_app::testing::test_state();
+    let key = |s: &AppState, id: &Value, k: &str| {
+        let e = s.doc.scene().entity(id.as_u64().unwrap() as u32).unwrap();
+        e.entity.get(k).unwrap_or_default().to_owned()
+    };
+    let against = json!({
+        "model": wall, "mode": "against", "position": [0, 200, 64], "direction": [0, 1, 0], "facing": "away",
+        "light": { "color": [200, 220, 255], "brightness": 120, "keyvalues": { "style": "10" } },
+    });
+    let r = ok(&mut s, "place_object", against);
+    let at = origin(&s, r["light_id"].as_u64().unwrap());
+    assert!(near(at.x, 0.0) && near(at.y, 234.0) && near(at.z, 64.0), "20 before the wall, out of the lamp: {at}");
+    assert_eq!(key(&s, &r["light_id"], "_light"), "200 220 255 120");
+    assert_eq!(key(&s, &r["light_id"], "style"), "10");
+    assert_eq!(key(&s, &r["id"], "disableshadows"), "1");
+    assert!(r.get("light_in_brush").is_none(), "{r}");
+    ok(&mut s, "undo", json!({}));
+    assert!(s.doc.scene().entity(r["light_id"].as_u64().unwrap() as u32).is_none(), "one undo step for both");
+
+    let street = json!({ "model": post, "position": [0, 0, 8], "light": { "spot": true } });
+    let r = ok(&mut s, "place_object", street);
+    let at = origin(&s, r["light_id"].as_u64().unwrap());
+    assert!(at.x > 60.0 && near(at.z, 182.0), "under the end of the arm: {at}");
+    assert_eq!(key(&s, &r["light_id"], "classname") + &key(&s, &r["light_id"], "pitch"), "-90");
+    assert!(err(&mut s, "place_object", json!({ "ids": [5], "light": {} })).contains("model"));
+}
+
+#[test]
 fn overlaps_floating_and_sunk_are_found_and_fixed() {
     let m = "models/hp_test/float_crate.mdl";
     pin_shape(m, 0, crate_shape(m));

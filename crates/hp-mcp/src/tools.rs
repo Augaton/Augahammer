@@ -140,9 +140,7 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
         title: "Edit entity keyvalues",
         description: "Set or remove keyvalues of an entity (id) or the same ones of several (ids). The world uses its id \
             from get_map_info (skyname, detailmaterial...). Setting \"classname\" changes the class of an entity. \
-            Setting \"targetname\" with update_references (default: the setting edit.rename_updates_references) also \
-            renames the references to the old name (outputs, parent, filter, name keys and parameters) and answers \
-            them in rename. One undo step.",
+            One undo step.",
         kind: ToolKind::Edit,
         schema: || {
             object(
@@ -151,7 +149,7 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
                     "ids": ids("Several entities."),
                     "set": keyvalues("Keyvalues to set."),
                     "remove": { "type": "array", "items": { "type": "string" }, "maxItems": 1000, "description": "Keys to remove." },
-                    "update_references": { "type": "boolean", "description": "When targetname is set: also rename the references to the old name." },
+                    "update_references": { "type": "boolean", "description": "When targetname is set: also rename the references to the old name (outputs, parent, filter...), answered in rename (default: the setting edit.rename_updates_references)." },
                 }),
                 &[],
             )
@@ -195,8 +193,8 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
             object(
                 json!({
                     "shape": { "type": "string", "enum": ["block", "wedge", "cylinder", "spike", "sphere", "arch", "torus", "stairs", "spiral_stairs", "ramp", "pillar", "doorway"], "description": "Shape (default block)." },
-                    "min": vec3("Box minimum [x, y, z]."),
-                    "max": vec3("Box maximum [x, y, z]."),
+                    "min": vec3("Lowest corner."),
+                    "max": vec3("Highest corner."),
                     "material": string("Material of every face (default: the editor's current material)."),
                     "sides": integer("Sides of round shapes (default 8).", 3, 128),
                     "entity_class": string("Brush entity class to put the brushes in (optional)."),

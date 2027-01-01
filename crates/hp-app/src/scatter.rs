@@ -341,7 +341,7 @@ pub fn plan(
         Area::Circle { center, radius } => (center, radius),
         Area::Box(b) => (b.center(), 0.0),
     };
-    let top = doc
+    let highest = doc
         .scene()
         .solids()
         .values()
@@ -349,12 +349,16 @@ pub fn plan(
         .map(|n| n.bounds.max.z)
         .fold(area.max.z, f64::max)
         + 1.0;
+    // Under a roof or a sky, a box means what is inside it.
+    let top = if targets.is_none() && radius == 0.0 { area.max.z + 1.0 } else { highest };
     let min_dot = spec.max_slope.to_radians().cos() - 1e-9;
     let filter = |o: ObjRef| match o {
         ObjRef::Solid(id) => targets.as_ref().is_none_or(|t| t.contains(&id)),
         ObjRef::Entity(_) => false,
     };
-    let opts = PickOptions { include_entities: false, filter: Some(&filter), ..PickOptions::default() };
+    let hidden = targets.is_none().then_some(&crate::foliage::is_tool_material as &dyn Fn(&str) -> bool);
+    let opts =
+        PickOptions { include_entities: false, filter: Some(&filter), face_hidden: hidden, ..PickOptions::default() };
     let mut rng = Rng(spec.seed);
     let mut out = ScatterPlan { asked: spec.count, per_item: vec![0; spec.items.len()], ..Default::default() };
     let mut spacing = (spec.spacing > 0.0).then(|| Spacing { cell: spec.spacing, cells: HashMap::new() });
@@ -659,6 +663,27 @@ mod tests {
         assert!(p.placements.iter().all(|a| (a.origin.z - 128.0).abs() < 1e-6 && a.origin.y >= 256.0));
         target.targets = Some(vec![99]);
         assert!(matches!(plan(&s.doc, &target, &mut grass_dirt()), Err(ScatterError::Invalid(_))));
+    }
+
+    #[test]
+    fn nothing_lands_on_the_sky_or_on_a_roof_above_the_box() {
+        let mut s = crate::testing::test_state();
+        let mut lid = |z: f64, material: &str| {
+            let b = Aabb::new(DVec3::new(-4096.0, -4096.0, z), DVec3::new(4096.0, 4096.0, z + 16.0));
+            let solid = hp_geom::hull_solid(&b.corners(), material, 0.25, 16, &mut || 0).expect("block");
+            s.doc.create_solids(vec![solid], hp_editor::Owner::World).expect("solid");
+        };
+        lid(1000.0, "tools/toolsskybox");
+        lid(600.0, "brick/roof");
+        let heights = |area: Area| {
+            let spec = ScatterSpec::new(vec![ScatterItem::prop("models/a.mdl")], 20, area);
+            let p = plan(&s.doc, &spec, &mut grass_dirt()).expect("plan");
+            p.placements.iter().map(|a| a.origin.z).fold((f64::MAX, f64::MIN), |r, z| (r.0.min(z), r.1.max(z)))
+        };
+        let under = heights(Area::Box(Aabb::new(DVec3::new(-200.0, -200.0, -8.0), DVec3::new(200.0, 200.0, 500.0))));
+        assert!(under.1 < 500.0, "{under:?}");
+        let above = heights(Area::Circle { center: DVec3::ZERO, radius: 200.0 });
+        assert_eq!(above, (616.0, 616.0), "the roof, not the sky over it");
     }
 
     #[test]

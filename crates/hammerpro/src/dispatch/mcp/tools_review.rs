@@ -32,11 +32,13 @@ domain! { "seeing";
         "Reads the map like an experienced mapper: problems and leaks, nodraw or dev textures in sight, stretched \
         textures, dark, burnt or evenly lit places, lights without a lamp, bare walls, empty floors, low ceilings, \
         narrow gaps, one material everywhere, copies turned the same way, missing sun, fog, sounds, cubemaps; with \
-        the places, the ids and what to do. Call it after each stage: do what fix says, choose in improve what \
-        serves the map, then look_around at the places given (points).",
+        the places, the ids and what to do. After each stage: do what fix says, choose in improve what serves the \
+        map, then look_around at the points given.",
         {
             "region": region("Only review this box (one room)."),
             "limit": integer("Most rows per list (default 20).", 1, 100),
+            "ignore": strings("Codes to leave out.", 50),
+            "ignore_ids": ids("Objects that are right as they are."),
         }, [];
 }
 
@@ -302,6 +304,17 @@ fn bare_run(outline: &[DVec3], normal: DVec3, things: &[Aabb]) -> Option<(f64, D
     (length >= BARE).then(|| (length, middle.truncate().extend((b.min.z + b.max.z) / 2.0)))
 }
 
+/// Whether a player does not pass between two surfaces that face each other. The corner of a room is no gap.
+fn squeezed(state: &AppState, floor: DVec3) -> bool {
+    let p = floor + DVec3::Z * (PLAYER / 2.0);
+    (0..4).any(|i| {
+        let (y, x) = (f64::from(i) * std::f64::consts::FRAC_PI_4).sin_cos();
+        let free = |d: DVec3| spots::hit(state, p, d, 34.0);
+        let d = DVec3::new(x, y, 0.0);
+        free(d).zip(free(-d)).is_some_and(|(a, b)| a.t + b.t < 32.5 && a.normal.dot(b.normal) < -0.7)
+    })
+}
+
 fn space(state: &AppState, places: &[Spot], seen: &Seen, region: Option<Aabb>, out: &mut Rows) -> f64 {
     let things = things(state, region);
     let away = |s: &Spot| {
@@ -340,7 +353,7 @@ fn space(state: &AppState, places: &[Spot], seen: &Seen, region: Option<Aabb>, o
     if !low.is_empty() {
         let what = format!(
             "ceiling under 96 units over {:.0}% of the floor: it feels like crawling",
-            percent(low.len() as f64, places.len() as f64)
+            percent(low.iter().map(|s| s.area).sum(), total)
         );
         let r = row(
             "low_ceilings",
@@ -350,19 +363,7 @@ fn space(state: &AppState, places: &[Spot], seen: &Seen, region: Option<Aabb>, o
         );
         out.improve.push(r.at(apart(low.iter().map(|s| s.eye()), 256.0, 4)));
     }
-    let mut narrow = Vec::new();
-    for s in places {
-        let p = s.floor + DVec3::Z * (PLAYER / 2.0);
-        let free = |d: DVec3| spots::hit(state, p, d, 34.0).map_or(34.0, |h| h.t);
-        let thin = (0..4).any(|i| {
-            let (y, x) = (f64::from(i) * std::f64::consts::FRAC_PI_4).sin_cos();
-            let d = DVec3::new(x, y, 0.0);
-            free(d) + free(-d) < 32.5
-        });
-        if thin {
-            narrow.push(s.eye());
-        }
-    }
+    let narrow: Vec<DVec3> = places.iter().filter(|s| squeezed(state, s.floor)).map(Spot::eye).collect();
     if !narrow.is_empty() {
         let todo = "a player is 32 wide: open to 48 or more, or close the gap";
         let what = format!("{} places between brushes are too narrow for the player", narrow.len());
@@ -452,11 +453,15 @@ fn lighting(state: &AppState, places: &[Spot], outdoor: bool, region: Option<Aab
     let levels: Vec<(f64, &Spot)> = places.iter().map(|s| (light_at(state, &set, s), s)).collect();
     let mut sorted: Vec<f64> = levels.iter().map(|l| l.0).collect();
     sorted.sort_by(f64::total_cmp);
-    let share = |f: &dyn Fn(f64) -> bool| percent(levels.iter().filter(|l| f(l.0)).count() as f64, levels.len() as f64);
-    let (dark, burnt) = (share(&|l| l < DARK), share(&|l| l > BURNT));
+    let area = |of: &dyn Fn(f64, &Spot) -> bool| levels.iter().filter(|l| of(l.0, l.1)).map(|l| l.1.area).sum::<f64>();
+    let burnt = percent(area(&|l, _| l > BURNT), area(&|_, _| true));
+    // The ground around a building is large and has the sun: with it, a black room would count for nothing.
+    let [roofed, open] =
+        [false, true].map(|sky| percent(area(&|l, s| s.sky == sky && l < DARK), area(&|_, s| s.sky == sky)));
+    let (dark, place) = if roofed >= open { (roofed, "under a roof") } else { (open, "under the sky") };
     let spots_of = |f: &dyn Fn(f64) -> bool| apart(levels.iter().filter(|l| f(l.0)).map(|l| l.1.eye()), 384.0, 4);
     if dark >= 5.0 && !glowing {
-        let what = format!("{dark:.0}% of the floor gets almost no direct light");
+        let what = format!("{dark:.0}% of the floor {place} gets almost no direct light");
         let todo = "add a lamp with its light where a player must go, or a dim light (brightness 30 to 80) to keep the \
              shapes readable; leave black only what hides on purpose";
         let r = row("dark_places", 40.0 + dark / 2.0, what, todo).at(spots_of(&|l| l < DARK));
@@ -497,7 +502,7 @@ fn lighting(state: &AppState, places: &[Spot], outdoor: bool, region: Option<Aab
     }
     json!({
         "floor_light": { "darkest_tenth": low.round(), "middle": median(&sorted, 0.5).round(), "brightest_tenth": high.round() },
-        "dark_percent": dark,
+        "dark_percent": { "under_a_roof": roofed, "under_the_sky": open },
         "burnt_percent": burnt,
         "lights": lights.len(),
         "note": if glowing { "255 is full white; direct light only, glowing materials are not counted" } else { "255 is full white; direct light only" },
@@ -505,10 +510,10 @@ fn lighting(state: &AppState, places: &[Spot], outdoor: bool, region: Option<Aab
 }
 
 /// The findings of the light audit, one row per kind.
-fn lamps(state: &AppState, region: Option<Aabb>, out: &mut Rows) {
+fn lamps(state: &AppState, region: Option<Aabb>, wanted: &[u32], out: &mut Rows) {
     let audit = engine::light_audit(state);
     let mut by: BTreeMap<&str, Vec<&hp_editor::optimize::Finding>> = BTreeMap::new();
-    for f in &audit.findings {
+    for f in audit.findings.iter().filter(|f| !f.objects.iter().any(|o| wanted.contains(&o.id()))) {
         if region.is_none_or(|r| f.points.iter().any(|p| r.contains_point(*p))) {
             by.entry(f.code).or_default().push(f);
         }
@@ -665,6 +670,7 @@ fn once(rows: &mut Vec<Row>, codes: &[&str]) {
 fn review_map(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     let region = spots::region_arg(a)?;
     let limit = a.opt_u64("limit", 1, 100)?.unwrap_or(20) as usize;
+    let (codes, wanted) = (a.strings("ignore", 50)?, a.ids("ignore_ids")?);
     let mut out = Rows::default();
     problems(state, region, &mut out);
     let places = spots::walkable(state, region, PLACES);
@@ -678,10 +684,16 @@ fn review_map(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     textures(state, &seen, &mut out);
     let empty = space(state, &places, &seen, region, &mut out);
     let light = lighting(state, &places, outdoor, region, &mut out);
-    lamps(state, region, &mut out);
+    lamps(state, region, &wanted, &mut out);
     copies(state, region, &mut out);
     if region.is_none() {
         missing(state, outdoor, seen.far, &mut out);
+    }
+    for rows in [&mut out.fix, &mut out.improve] {
+        rows.retain(|r| {
+            let mut ids = r.entities.iter().chain(&r.solids).peekable();
+            !codes.iter().any(|c| c.trim() == r.code) && (ids.peek().is_none() || !ids.all(|id| wanted.contains(id)))
+        });
     }
     once(&mut out.fix, &["no_light", "no_light_environment", "sky_without_sun"]);
     let mut by: HashMap<&str, usize> = HashMap::new();
@@ -780,6 +792,41 @@ mod tests {
         s.doc.create_point_entity("light", DVec3::new(4100.0, 512.0, 100.0), &kv("0")).unwrap();
         let r = ok(&mut s, "review_map", region.clone());
         assert!(codes(&r, "fix").contains(&"light_without_falloff".to_owned()), "{r}");
+    }
+
+    #[test]
+    fn a_black_room_is_told_in_a_large_lit_place() {
+        let mut s = hp_app::testing::test_state();
+        let plan = json!({
+            "rooms": [{ "name": "cellar", "min": [4000, 0, 4], "max": [4192, 192, 132], "walls": "custom/wall" }],
+            "outside": { "min": [3000, -1000, 0], "max": [5400, 1200, 700], "ground": "custom/dirt", "facade": "custom/brick" },
+        });
+        ok(&mut s, "build_layout", plan);
+        let sun = [("_light", "255 255 255 200"), ("_ambient", "120 140 160 80"), ("pitch", "-60")];
+        let sun = sun.map(|(k, v)| (k.to_owned(), v.to_owned()));
+        s.doc.create_point_entity("light_environment", DVec3::new(4500.0, 500.0, 300.0), &sun).unwrap();
+        let all = json!({ "region": { "min": [2990, -1010, -10], "max": [5410, 1210, 710] } });
+        let r = ok(&mut s, "review_map", all.clone());
+        let row = r["fix"].as_array().unwrap().iter().find(|x| x["code"] == "dark_places").expect("dark_places");
+        assert!(row["what"].as_str().unwrap().starts_with("100% of the floor under a roof"), "{row}");
+        assert!((4000.0..4192.0).contains(&row["at"][0][0].as_f64().unwrap()), "{row}");
+        let lamp = [("_light", "255 255 255 200"), ("_quadratic_attn", "1")].map(|(k, v)| (k.to_owned(), v.to_owned()));
+        s.doc.create_point_entity("light", DVec3::new(4096.0, 96.0, 110.0), &lamp).unwrap();
+        assert!(!codes(&ok(&mut s, "review_map", all), "fix").contains(&"dark_places".to_owned()));
+    }
+
+    #[test]
+    fn a_corner_is_not_a_narrow_gap() {
+        let mut s = hp_app::testing::test_state();
+        room(&mut s, "custom/wall");
+        let at = |s: &AppState, x: f64, y: f64| squeezed(s, DVec3::new(x, y, 0.0));
+        assert!(!at(&s, 4003.0, 18.0) && !at(&s, 4003.0, 512.0));
+        ok(
+            &mut s,
+            "create_brush",
+            json!({ "min": [4024, 400, 0], "max": [4040, 600, 128], "material": "custom/wall" }),
+        );
+        assert!(at(&s, 4012.0, 512.0), "24 units behind a column");
     }
 
     #[test]

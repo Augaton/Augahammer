@@ -7,6 +7,7 @@ use hp_vmf::{Side, TexAxis};
 use crate::{Aabb, GeomError, Plane, face_axes, hull_solid};
 
 const NODRAW: &str = "tools/toolsnodraw";
+const SKY: &str = "tools/toolsskybox";
 const MAX_CELLS: usize = 6_000_000;
 const ARCH_SEGMENTS: usize = 8;
 /// Shifts repeat with the texture: every size used by the engine divides this.
@@ -32,6 +33,16 @@ pub struct Room {
     pub crown: Option<Board>,
 }
 
+/// The open air around the other rooms: they stand in it as buildings.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Outside {
+    /// Index of the room that is this air: its floor is the ground, its walls are the far walls.
+    pub room: usize,
+    /// What the walls of the buildings show outside.
+    pub facade: String,
+    pub roof: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Opening {
     /// The room on the low side of `axis`, then the one on the high side.
@@ -48,6 +59,7 @@ pub struct Opening {
 pub struct Layout {
     pub rooms: Vec<Room>,
     pub openings: Vec<Opening>,
+    pub outside: Option<Outside>,
     pub wall: f64,
     pub tex_scale: f64,
 }
@@ -73,7 +85,14 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(boxes: &[Aabb], wall: f64) -> Result<Self, GeomError> {
+    /// `around` is the box of the open air: it gives way to the walls of the boxes before `rooms`, and to the walls of
+    /// the openings that do not lead to it.
+    fn new(
+        boxes: &[Aabb],
+        wall: f64,
+        around: Option<usize>,
+        leads_out: &dyn Fn(usize) -> bool,
+    ) -> Result<Self, GeomError> {
         let at: [Vec<f64>; 3] = std::array::from_fn(|a| {
             let mut v: Vec<f64> =
                 boxes.iter().flat_map(|b| [b.min[a] - wall, b.min[a], b.max[a], b.max[a] + wall]).collect();
@@ -89,19 +108,28 @@ impl Grid {
             ));
         }
         let mut g = Self { at, n, cells: vec![0; total], used: vec![false; total] };
-        for (i, b) in boxes.iter().enumerate() {
-            g.fill(b, |c| {
-                if *c < 2 {
+        let air = |g: &mut Self, i: usize| {
+            g.fill(&boxes[i], |c| {
+                if *c == 0 {
                     *c = i as u16 + 2;
                 }
             });
-        }
-        for b in boxes {
+        };
+        let walls = |g: &mut Self, i: usize| {
+            let b = &boxes[i];
             g.fill(&Aabb::new(b.min - DVec3::splat(wall), b.max + DVec3::splat(wall)), |c| {
                 if *c == 0 {
                     *c = 1;
                 }
             });
+        };
+        let inside = || (0..boxes.len()).filter(|i| Some(*i) != around);
+        inside().for_each(|i| air(&mut g, i));
+        // An opening to the open air goes through the wall of its room: it has no walls of its own.
+        inside().filter(|i| !leads_out(*i)).for_each(|i| walls(&mut g, i));
+        if let Some(i) = around {
+            air(&mut g, i);
+            walls(&mut g, i);
         }
         Ok(g)
     }
@@ -234,6 +262,12 @@ fn solid(
         s.uaxis = axis(u);
         s.vaxis = axis(v);
     }
+    // A hidden face shows through the sky beside it in the previews of the editor.
+    if sides.iter().any(|s| s.material.eq_ignore_ascii_case(SKY)) {
+        for s in sides.iter_mut().filter(|s| s.material == NODRAW) {
+            s.material = SKY.to_owned();
+        }
+    }
     Ok(sides)
 }
 
@@ -246,9 +280,30 @@ impl Layout {
         self.rooms.iter().map(|r| r.air).chain(self.openings.iter().map(|o| o.air)).collect()
     }
 
+    fn is_outside(&self, room: usize) -> bool {
+        self.outside.as_ref().is_some_and(|o| o.room == room)
+    }
+
+    /// The surface a face of a brush shows to the air box behind it.
+    fn shown(&self, g: &Grid, cell: [usize; 3], dir: usize) -> u16 {
+        let Some(air) = g.behind(cell, dir) else { return 0 };
+        if self.is_outside(air) {
+            let b = g.bounds(cell, cell);
+            let around = self.rooms[air].air;
+            // A brush within the open air is a building, the others close it.
+            if around.contains_point((b.min + b.max) / 2.0) {
+                let buildings = 1 + 3 * self.rooms.len() as u16 + self.openings.len() as u16;
+                return buildings + u16::from(dir == 5);
+            }
+        }
+        self.look(air, dir)
+    }
+
     /// The room whose floor continues in an opening.
     fn floor_of(&self, o: &Opening) -> Option<usize> {
-        o.rooms.into_iter().find(|r| (self.rooms[*r].air.min.z - o.air.min.z).abs() < 1e-6)
+        let level = |r: &usize| (self.rooms[*r].air.min.z - o.air.min.z).abs() < 1e-6;
+        // The floor of a house goes on in its door, not the ground.
+        o.rooms.into_iter().filter(level).min_by_key(|r| self.is_outside(*r))
     }
 
     /// The surface an air box shows in a direction: three for each room, one for each opening.
@@ -273,8 +328,12 @@ impl Layout {
     fn paint(&self, look: u16) -> Option<Paint<'_>> {
         let i = usize::from(look.checked_sub(1)?);
         if let Some(o) = i.checked_sub(3 * self.rooms.len()) {
-            let o = self.openings.get(o)?;
-            return Some(Paint { material: &o.reveal, anchor: o.air.min });
+            if let Some(o) = self.openings.get(o) {
+                return Some(Paint { material: &o.reveal, anchor: o.air.min });
+            }
+            let out = self.outside.as_ref()?;
+            let material = if o == self.openings.len() { &out.facade } else { &out.roof };
+            return Some(Paint { material, anchor: self.rooms.get(out.room)?.air.min });
         }
         let r = &self.rooms[i / 3];
         let material = match i % 3 {
@@ -293,8 +352,14 @@ impl Layout {
         if boxes.len() > 4096 || boxes.iter().any(|b| b.size().min_element() < 1.0 || !b.size().is_finite()) {
             return Err(GeomError::InvalidInput("a room or an opening is empty".to_owned()));
         }
+        if self.outside.as_ref().is_some_and(|o| o.room >= self.rooms.len()) {
+            return Err(GeomError::InvalidInput("the open air is not one of the rooms".to_owned()));
+        }
         let mut out = LayoutBrushes::default();
-        let mut g = Grid::new(&boxes, self.wall)?;
+        let leads_out = |i: usize| {
+            i.checked_sub(self.rooms.len()).is_some_and(|o| self.openings[o].rooms.iter().any(|r| self.is_outside(*r)))
+        };
+        let mut g = Grid::new(&boxes, self.wall, self.outside.as_ref().map(|o| o.room), &leads_out)?;
         for z in 0..g.n[2] {
             for y in 0..g.n[1] {
                 for x in 0..g.n[0] {
@@ -302,7 +367,7 @@ impl Layout {
                     if !g.free(start) {
                         continue;
                     }
-                    let (hi, looks) = grow(&g, start, &|c, d| g.behind(c, d).map_or(0, |air| self.look(air, d)));
+                    let (hi, looks) = grow(&g, start, &|c, d| self.shown(&g, c, d));
                     for cz in z..=hi[2] {
                         for cy in y..=hi[1] {
                             for cx in x..=hi[0] {
@@ -345,6 +410,7 @@ impl Layout {
             let near = Aabb::new(DVec3::new(x - c, y - c, lo.z), DVec3::new(x + c, y + c, hi.z));
             let open = boxes.iter().enumerate().any(|(i, b)| {
                 i != room
+                    && !self.is_outside(i)
                     && (0..3).all(|a| b.min[a] < near.max[a] - 1e-6 && b.max[a] > near.min[a] + 1e-6)
                     && (b.min.x - 1e-6 <= x && x <= b.max.x + 1e-6 || b.min.y - 1e-6 <= y && y <= b.max.y + 1e-6)
             });
@@ -413,7 +479,7 @@ impl Layout {
                 let faces = normal.x.abs().max(normal.y.abs()) > 0.999
                     && air.min[axis] < outside[axis]
                     && air.max[axis] > outside[axis];
-                if k == room || !faces || bottom >= z1 - 1e-6 || top <= z0 + 1e-6 {
+                if k == room || self.is_outside(k) || !faces || bottom >= z1 - 1e-6 || top <= z0 + 1e-6 {
                     continue;
                 }
                 let j = 1 - axis;
@@ -565,6 +631,7 @@ mod tests {
         Layout {
             rooms: vec![room([0., 0., 0.], [256., 256., 128.], "a"), room([272., 64., 0.], [528., 320., 160.], "b")],
             openings: vec![door([256., 100., 0.], [272., 148., 108.])],
+            outside: None,
             wall: 16.0,
             tex_scale: 0.25,
         }
@@ -613,19 +680,77 @@ mod tests {
         check_sealed(&l);
     }
 
+    /// The material of the face at a point, seen from the side `n` points to.
+    fn material_at(b: &LayoutBrushes, p: DVec3, n: DVec3) -> String {
+        let on = b.structure.iter().flatten().find(|s| {
+            let q = Plane::from_side(s).unwrap();
+            let solid = b.structure.iter().find(|x| x.iter().any(|y| std::ptr::eq(y, *s))).unwrap();
+            q.normal.dot(n) > 0.999
+                && (q.normal.dot(p) - q.dist).abs() < 1e-6
+                && holding(&planes(std::slice::from_ref(solid)), p - n * 0.5) == 1
+        });
+        on.map(|s| s.material.clone()).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_house_stands_in_the_open_air() {
+        let mut l = two_rooms();
+        l.rooms.iter_mut().for_each(|r| r.air = Aabb::new(r.air.min + DVec3::Z * 4.0, r.air.max + DVec3::Z * 4.0));
+        l.openings[0].air = Aabb::new(DVec3::new(256., 100., 4.), DVec3::new(272., 148., 112.));
+        l.rooms.push(Room {
+            walls: SKY.to_owned(),
+            ceiling: SKY.to_owned(),
+            ..room([-800., -700., 0.], [1200., 1100., 640.], "out")
+        });
+        l.outside = Some(Outside { room: 2, facade: "house/facade".to_owned(), roof: "house/roof".to_owned() });
+        // The front door, in the wall of the first room.
+        l.openings.push(Opening { rooms: [2, 0], axis: 1, ..door([100., -16., 4.], [148., 0., 112.]) });
+        l.rooms[0].baseboard = Some(Board { material: "trim/base".to_owned(), size: 8.0, depth: 1.0 });
+        let b = l.build().unwrap();
+        let solids = planes(&b.structure);
+        let at = |x: f64, y: f64, z: f64| holding(&solids, DVec3::new(x, y, z));
+        // Air in the rooms, in the doors and around the house; one brush in its walls, its roof and the far walls.
+        for (x, y, z) in [
+            (50., 50., 60.),
+            (264., 120., 50.),
+            (124., -8., 50.),
+            (124., -40., 50.),
+            (600., 600., 300.),
+            (100., 100., 300.),
+        ] {
+            assert_eq!(at(x, y, z), 0, "{x} {y} {z}");
+        }
+        for (x, y, z) in [
+            (50., -8., 60.),
+            (100., 100., 140.),
+            (400., 200., 172.),
+            (-808., 0., 300.),
+            (0., 0., 648.),
+            (600., 600., -8.),
+        ] {
+            assert_eq!(at(x, y, z), 1, "{x} {y} {z}");
+        }
+        let seen = |p: [f64; 3], n: DVec3| material_at(&b, p.into(), n);
+        assert_eq!(seen([50., -16., 60.], DVec3::NEG_Y), "house/facade");
+        assert_eq!(seen([50., 0., 60.], DVec3::Y), "a/walls");
+        assert_eq!(seen([100., 100., 148.], DVec3::Z), "house/roof");
+        assert_eq!(seen([600., 600., 0.], DVec3::Z), "out/floor");
+        assert_eq!(seen([124., -8., 4.], DVec3::Z), "a/floor", "the threshold belongs to the house");
+        assert_eq!(seen([-800., 0., 300.], DVec3::X), SKY);
+        // Nothing but sky on the brushes of the sky: a nodraw face would show through it.
+        for s in b.structure.iter().filter(|s| s.iter().any(|x| x.material == SKY)) {
+            assert!(s.iter().all(|x| x.material != NODRAW), "{s:?}");
+        }
+        // The board follows the walls of the room and stops at both doors.
+        let trims = planes(&b.trims);
+        assert_eq!(holding(&trims, DVec3::new(50., 0.5, 8.)), 1);
+        assert_eq!(holding(&trims, DVec3::new(124., 0.5, 8.)), 0);
+    }
+
     #[test]
     fn faces_get_the_material_of_the_room_they_show() {
         let b = two_rooms().build().unwrap();
-        let seen = |p: DVec3, n: DVec3| {
-            let on = b.structure.iter().flatten().find(|s| {
-                let q = Plane::from_side(s).unwrap();
-                let solid = b.structure.iter().find(|x| x.iter().any(|y| std::ptr::eq(y, *s))).unwrap();
-                q.normal.dot(n) > 0.999
-                    && (q.normal.dot(p) - q.dist).abs() < 1e-6
-                    && holding(&planes(std::slice::from_ref(solid)), p - n * 0.5) == 1
-            });
-            on.map(|s| s.material.clone()).unwrap_or_default()
-        };
+        let seen = |p: DVec3, n: DVec3| material_at(&b, p, n);
         assert_eq!(seen(DVec3::new(50., 50., 0.), DVec3::Z), "a/floor");
         assert_eq!(seen(DVec3::new(50., 50., 128.), DVec3::NEG_Z), "a/ceiling");
         assert_eq!(seen(DVec3::new(256., 200., 64.), DVec3::NEG_X), "a/walls");

@@ -7,7 +7,7 @@ use glam::{DVec2, DVec3};
 use hp_app::AppState;
 use hp_app::foliage::is_tool_material;
 use hp_editor::{FaceRef, Hit, ObjRef, Owner, PickOptions, SolidNode};
-use hp_geom::{Aabb, Ray};
+use hp_geom::{Aabb, DispMesh, Ray};
 
 use super::place_world::non_solid_class;
 use super::tools::{Args, R, args};
@@ -16,6 +16,8 @@ pub(super) const EYE: f64 = 64.0;
 pub(super) const PLAYER: f64 = 72.0;
 const CELL: f64 = 512.0;
 const FAR: f64 = 65_536.0;
+/// Floor area of a large room.
+const LARGE: f64 = 512.0 * 512.0;
 /// Tool materials that stop the eye.
 const OPAQUE_TOOLS: [&str; 6] =
     ["toolsnodraw", "toolsskybox", "toolsskybox2d", "toolsblack", "toolsblack_noportal", "toolsskyfog"];
@@ -110,7 +112,8 @@ fn flat_area(outline: &[DVec3]) -> f64 {
     (0..n).map(|i| outline[i].truncate().perp_dot(outline[(i + 1) % n].truncate())).sum::<f64>().abs() / 2.0
 }
 
-/// At most about `max` places to stand, spread evenly over the floors.
+/// At most about `max` places to stand, spread evenly over the floors. A large ground has wider steps than the rooms:
+/// it must not take all the places.
 pub(super) fn walkable(state: &AppState, region: Option<Aabb>, max: usize) -> Vec<Spot> {
     let scene = state.doc.scene();
     let mut solids: Vec<&SolidNode> = Vec::new();
@@ -133,21 +136,22 @@ pub(super) fn walkable(state: &AppState, region: Option<Aabb>, max: usize) -> Ve
             n.bounds.contains_point(p) && n.geom.faces.iter().all(|f| f.plane.normal.dot(p) < f.plane.dist - 0.01)
         })
     };
-    let floors: Vec<(FaceRef, &hp_geom::FaceGeom, bool)> = scene
+    let floors: Vec<(&hp_geom::FaceGeom, Option<&DispMesh>)> = scene
         .solids()
         .iter()
         .filter(|(_, n)| n.geom.valid && is_wall(scene, n))
-        .flat_map(|(id, n)| n.geom.faces.iter().map(move |f| (*id, n, f)))
-        .filter(|(_, n, f)| {
+        .flat_map(|(_, n)| n.geom.faces.iter().map(move |f| (n, f)))
+        .filter(|(n, f)| {
             f.plane.normal.z > 0.7 && n.solid.sides.get(f.side_index).is_some_and(|s| !is_tool_material(&s.material))
         })
-        .map(|(id, n, f)| (FaceRef::new(id, f.side_index), f, n.disp.get(f.side_index).is_some_and(Option::is_some)))
+        .map(|(n, f)| (f, n.disp_mesh(f.side_index).map(|m| &**m)))
         .collect();
-    let total: f64 = floors.iter().map(|(_, f, _)| flat_area(&f.vertices)).sum();
-    let step = (total / max.max(1) as f64).sqrt().clamp(32.0, 4096.0);
+    let total: f64 = floors.iter().map(|(f, _)| flat_area(&f.vertices).min(LARGE)).sum();
+    let usual = (total / max.max(1) as f64).sqrt().clamp(32.0, 4096.0);
     let mut out = Vec::new();
-    for (face, f, disp) in floors {
+    for (f, disp) in floors {
         let b = Aabb::from_points(f.vertices.iter().copied());
+        let step = usual * (flat_area(&f.vertices) / LARGE).max(1.0).sqrt();
         let range = |a: usize| ((b.min[a] / step - 0.5).ceil() as i64, (b.max[a] / step - 0.5).floor() as i64);
         let ((x0, x1), (y0, y1)) = (range(0), range(1));
         for x in x0..=x1 {
@@ -158,20 +162,25 @@ pub(super) fn walkable(state: &AppState, region: Option<Aabb>, max: usize) -> Ve
                 }
                 let n = f.plane.normal;
                 let mut floor = p.extend((f.plane.dist - n.x * p.x - n.y * p.y) / n.z);
-                if disp {
-                    let top = floor + DVec3::Z * 1024.0;
-                    match hit(state, top, DVec3::NEG_Z, 4096.0) {
-                        Some(h) if h.obj == ObjRef::Solid(face.solid) => floor = h.point,
-                        _ => {}
-                    }
+                if let Some(mesh) = disp {
+                    let down = Ray::new(floor.with_z(mesh.aabb.max.z + 1.0), DVec3::NEG_Z);
+                    let Some(t) = hp_geom::ray_disp(&down, mesh) else { continue };
+                    floor = down.at(t);
                 }
                 if region.is_some_and(|r| !r.expand(1.0).contains_point(floor)) || buried(floor + DVec3::Z * 2.0) {
                     continue;
                 }
                 // Nothing above: the outside of the map.
                 let Some(above) = hit(state, floor + DVec3::Z * 2.0, DVec3::Z, FAR) else { continue };
+                // A slab under a terrain: nobody stands below the ground.
+                if under_a_terrain(scene, &above) {
+                    continue;
+                }
                 let height = above.point.z - floor.z;
                 if height < PLAYER {
+                    continue;
+                }
+                if on_a_ledge(state, floor, &buried) {
                     continue;
                 }
                 let sky = material_at(state, &above).is_some_and(|m| is_sky(&m));
@@ -180,6 +189,43 @@ pub(super) fn walkable(state: &AppState, region: Option<Aabb>, max: usize) -> Ve
         }
     }
     out
+}
+
+/// Whether a ray going up met the back of a displacement that makes a ground.
+fn under_a_terrain(scene: &hp_editor::Scene, above: &Hit) -> bool {
+    let (ObjRef::Solid(id), Some(side)) = (above.obj, above.face) else { return false };
+    scene.solid(id).is_some_and(|n| {
+        n.disp_mesh(side).is_some() && n.geom.faces.iter().any(|f| f.side_index == side && f.plane.normal.z > 0.0)
+    })
+}
+
+/// The top of a trim, a cornice or a low wall: too narrow to walk on, with a fall on a side.
+fn on_a_ledge(state: &AppState, floor: DVec3, buried: &dyn Fn(DVec3) -> bool) -> bool {
+    const WIDE: f64 = 40.0;
+    const STEP: f64 = 18.0;
+    // How far the floor goes on, and whether it ends with a fall.
+    let run = |side: DVec3| {
+        let under = |d: f64| {
+            let p = floor + side * d + DVec3::Z * STEP;
+            if buried(p) { Some(false) } else { hit(state, p, DVec3::NEG_Z, STEP + PLAYER).map(|_| true) }
+        };
+        if under(WIDE) == Some(true) {
+            return (WIDE, false);
+        }
+        let mut d = 8.0;
+        while d < WIDE && under(d) == Some(true) {
+            d += 8.0;
+        }
+        (d - 8.0, under(d).is_none())
+    };
+    [DVec3::X, DVec3::Y].into_iter().any(|axis| {
+        let (ahead, fall_ahead) = run(axis);
+        if ahead >= WIDE {
+            return false;
+        }
+        let (behind, fall_behind) = run(-axis);
+        ahead + behind < WIDE && (fall_ahead || fall_behind)
+    })
 }
 
 pub(super) struct Look {

@@ -396,6 +396,9 @@ fn categories(catalog: &Catalog) -> String {
 }
 
 fn unknown(catalog: &Catalog, name: &str) -> String {
+    if ["find_tools", "run_read", "run_edit"].contains(&name) {
+        return format!("{name} is called directly, not in a group");
+    }
     let close: Vec<&str> = search(catalog, name, 5).into_iter().map(|(_, t)| t.name).collect();
     let hint =
         if close.is_empty() { "search with find_tools".to_owned() } else { format!("close: {}", close.join(", ")) };
@@ -500,20 +503,54 @@ pub fn shorten(result: ToolResult) -> ToolResult {
 
 fn answer_text(result: &ToolResult, fields: &[String], max: usize) -> String {
     let value = value_of(result);
+    let mut note = String::new();
     let value = if fields.is_empty() || value.is_string() {
         value
     } else {
         let paths: Vec<Vec<&str>> = fields.iter().map(|f| f.split('.').collect()).collect();
         let slices: Vec<&[&str]> = paths.iter().map(Vec::as_slice).collect();
         let kept = pick(&value, &slices);
-        let empty = kept.as_object().is_some_and(Map::is_empty);
-        if empty && let Some(o) = value.as_object() {
-            let has: Vec<&str> = o.keys().map(String::as_str).collect();
-            return format!("no such fields, the answer has: {}", has.join(", "));
+        // Many answers leave out what they have nothing to say about: only a path that stops halfway, or an answer
+        // without any of the fields, is a mistake.
+        let nothing = !paths.iter().any(|p| reaches(&value, p));
+        let halfway = |p: &[&str]| !reaches(&value, p) && reaches(&value, &p[..1]);
+        if let Some((wrong, _)) = fields.iter().zip(&paths).find(|(_, p)| nothing || halfway(p)) {
+            note = format!("\n[no field \"{wrong}\", the answer has: {}]", paths_of(&value).join(", "));
         }
         kept
     };
-    fit(tidy(value), max)
+    fit(tidy(value), max) + &note
+}
+
+/// Whether a path names something: an empty list holds any path.
+fn reaches(value: &Value, path: &[&str]) -> bool {
+    let Some((first, rest)) = path.split_first() else { return true };
+    match value {
+        Value::Array(a) => a.is_empty() || a.iter().any(|v| reaches(v, path)),
+        Value::Object(o) => o.get(*first).is_some_and(|v| reaches(v, rest)),
+        _ => false,
+    }
+}
+
+/// The fields of an answer, and those of the objects in its lists.
+fn paths_of(value: &Value) -> Vec<String> {
+    fn first(v: &Value) -> Option<&Map<String, Value>> {
+        v.as_object().or_else(|| v.as_array()?.first()?.as_object())
+    }
+    let Some(o) = first(value) else { return Vec::new() };
+    let below = |k: &String, v: &Value| -> Vec<String> {
+        match v.as_array().and_then(|_| first(v)) {
+            Some(inner) => inner
+                .iter()
+                .flat_map(|(x, y)| match y.as_object().filter(|m| !m.is_empty()) {
+                    Some(m) => m.keys().map(|z| format!("{k}.{x}.{z}")).collect(),
+                    None => vec![format!("{k}.{x}")],
+                })
+                .collect(),
+            None => vec![k.clone()],
+        }
+    };
+    o.iter().flat_map(|(k, v)| below(k, v)).take(60).collect()
 }
 
 fn pick(value: &Value, paths: &[&[&str]]) -> Value {
@@ -746,6 +783,24 @@ mod tests {
         let t = text(&r);
         assert!(t.contains("call 3 is not before this one") && t.contains("Usage: get_entity(id*: int"), "{t}");
         assert!(t.contains("1 more calls were not run"), "{t}");
+    }
+
+    #[test]
+    fn a_wrong_field_names_the_right_ones() {
+        let answer = json!({ "total": 2, "list": [{ "face": { "solid": 4 }, "power": 3 }], "none": [] });
+        let ask = |fields: Value| {
+            let calls = json!({ "calls": [{ "tool": "get_entity", "args": {}, "fields": fields }] });
+            text(&run(&catalog(), "run_read", &calls, |_, _| ToolResult::json(answer.clone()))).to_owned()
+        };
+        let wrong = ask(json!(["total", "list.solid"]));
+        assert!(wrong.contains("no field \"list.solid\"") && wrong.contains("list.face.solid"), "{wrong}");
+        assert!(wrong.contains('2'), "the other fields still come: {wrong}");
+        let wrong = ask(json!(["totals"]));
+        assert!(wrong.contains("no field \"totals\"") && wrong.contains("none, total]"), "{wrong}");
+        let optional = ask(json!(["total", "placement_note"]));
+        assert!(optional.contains('2') && !optional.contains("no field"), "{optional}");
+        let right = ask(json!(["list.face.solid", "none.anything"]));
+        assert!(right.contains('4') && !right.contains("no field"), "{right}");
     }
 
     #[test]

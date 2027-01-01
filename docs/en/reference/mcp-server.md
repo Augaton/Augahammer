@@ -150,7 +150,7 @@ An AI knows many facts about mapping, but it does not see the map and guesses si
 |---|---|
 | `mapping_guide` | Short topics read when they are needed: the order of the work, player and room sizes, materials, light values and colors, detail, outdoor areas, sound, gameplay, optimization, ready made styles. It also says which of the named materials and models your content does not have. |
 | `browse_assets` | One picture with many numbered materials or models, with their size: the AI chooses with its eyes, not from a name. |
-| `build_layout` | Whole rooms from a floor plan: sealed walls, floors and ceilings with their materials, doors, windows, arches, frames, baseboards and crowns, without gap or overlap, in one undo step. |
+| `build_layout` | Whole rooms from a floor plan: sealed walls, floors and ceilings with their materials, doors, windows, arches, frames, baseboards and crowns, without gap or overlap, in one undo step. With an outside, the rooms become a building with its facades and its roof, on a ground under the sky. |
 | `look_around` | One picture with several numbered views of the map, taken from places where a player can stand, and the plan from above. It waits for the textures and shows only what the game shows: no icons, no selection. |
 | `what_is_at` | Which object, face, material or model a point of such a picture shows, to correct what the AI sees without searching for it. |
 | `review_map` | Reads the map like an experienced mapper: dev or nodraw textures in sight, stretched textures, dark or evenly lit places, lights without a lamp, bare walls, empty floors, low ceilings, missing sounds or reflections... with the places, the ids and what to do. |

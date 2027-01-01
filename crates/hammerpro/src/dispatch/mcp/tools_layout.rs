@@ -2,7 +2,7 @@ use glam::DVec3;
 use hp_app::AppState;
 use hp_editor::{EditError, ObjRef, Owner, SelectOp};
 use hp_geom::Aabb;
-use hp_geom::layout::{Board, Layout, Opening, Room};
+use hp_geom::layout::{Board, Layout, Opening, Outside, Room};
 use hp_mcp::protocol::ToolResult;
 use serde_json::{Value, json};
 
@@ -14,17 +14,23 @@ const MAX_OPENINGS: usize = 256;
 /// The Source engine compiles nothing beyond this.
 const WORLD: f64 = 16_384.0;
 const SKY: &str = "tools/toolsskybox";
+const OUTSIDE: &str = "outside";
+const SIDES: [&str; 4] = ["-x", "+x", "-y", "+y"];
 const DOOR_MODEL: &str = "models/props_doors/door01_dynamic.mdl";
 /// The leaf of the door models of the game: the origin is on the hinge, at half the height.
 const LEAF: [f64; 2] = [48.0, 108.0];
 
+fn with_text(mut schema: Value, description: &str) -> Value {
+    schema["description"] = json!(description);
+    schema
+}
+
 fn board(description: &str) -> Value {
-    let mut b = object(
+    let b = object(
         json!({ "material": string("Material."), "size": number("Width of the board.", 1.0, 64.0), "depth": number("How far it stands out.", 0.5, 32.0) }),
         &["material"],
     );
-    b["description"] = json!(description);
-    b
+    with_text(b, description)
 }
 
 domain! { "layout";
@@ -36,7 +42,8 @@ domain! { "layout";
         working prop_door_rotating, doorway and window are open (glass is yours to add), full opens the whole \
         shared wall, hatch goes through a floor. Overlapping rooms open into each other (L and T shapes). Everything \
         is one undo step and one group; boards are func_detail. The answer gives the exact box of every opening. \
-        dry_run checks the plan without building.",
+        outside puts the rooms in the open air, as a building with its facades and its roof on a ground under the sky; \
+        an opening between a room and \"outside\" names the side of the room. dry_run checks the plan without building.",
         {
             "rooms": {
                 "type": "array", "minItems": 1, "maxItems": MAX_ROOMS,
@@ -53,7 +60,8 @@ domain! { "layout";
             "openings": {
                 "type": "array", "maxItems": MAX_OPENINGS,
                 "items": object(json!({
-                    "between": strings("The two rooms.", 2),
+                    "between": strings("The two rooms, or a room and \"outside\".", 2),
+                    "side": choice("The wall of the room that leads outside (only with \"outside\").", &SIDES),
                     "kind": choice("Default doorway. Sizes: door 48x108, double_door 96x108, doorway 64x112, window 64x48 at 40 from the floor, hatch 96x96.", &["door", "double_door", "doorway", "window", "full", "hatch"]),
                     "at": json!({ "description": "World coordinate of the middle along the wall ([x, y] for a hatch). Default: the middle of the shared wall." }),
                     "width": number("Width (along x for a hatch).", 1.0, 8192.0),
@@ -64,6 +72,14 @@ domain! { "layout";
                 }), &["between"]),
                 "description": "The openings.",
             },
+            "outside": with_text(
+                object(json!({
+                    "min": vec3("Lowest corner of the air, on the ground."), "max": vec3("Highest corner of the air, at the sky."),
+                    "ground": string("Material of the ground."), "facade": string("Material of the outer walls of the rooms."),
+                    "roof": string("Material of the roofs (default: the facade)."), "walls": string("Material of the far walls (default: sky)."),
+                }), &["min", "max", "ground", "facade"]),
+                "The open air around the rooms. Put their floor some units above the ground, and leave room for streets.",
+            ),
             "floor": string("Floor material of the rooms that give none."),
             "walls": string("Wall material of the rooms that give none (default: the current material)."),
             "ceiling": string("Ceiling material of the rooms that give none."),
@@ -121,6 +137,48 @@ struct Plan {
     notes: Vec<String>,
 }
 
+fn air_box(r: &Args<'_>) -> R<Aabb> {
+    let air = Aabb::new(whole("min", r.vec3("min")?)?, whole("max", r.vec3("max")?)?);
+    let size = air.size();
+    if size.min_element() < 8.0 {
+        return Err(format!("the box is {} units: at least 8 on every axis", hp_vmf::fmt_vec3(size)));
+    }
+    Ok(air)
+}
+
+/// The open air becomes the last room.
+fn outside(a: &Args<'_>, names: &mut Vec<String>, rooms: &mut Vec<Room>, wall: f64) -> R<Option<Outside>> {
+    let Some(v) = a.get("outside") else { return Ok(None) };
+    let at = |e: String| format!("outside: {e}");
+    let o = args(v, &["min", "max", "ground", "facade", "roof", "walls"]).map_err(at)?;
+    let air = air_box(&o).map_err(at)?;
+    for (n, r) in names.iter().zip(rooms.iter()) {
+        let (b, w) = (r.air, wall);
+        let fits = (0..2).all(|i| b.min[i] - w >= air.min[i] && b.max[i] + w <= air.max[i]) && b.max.z + w <= air.max.z;
+        if !fits {
+            return Err(at(format!(
+                "room \"{n}\" with its walls ({} to {}) leaves it: make it larger",
+                hp_vmf::fmt_vec3(b.min - w),
+                hp_vmf::fmt_vec3(b.max + w)
+            )));
+        }
+    }
+    let needed = |key: &str| surface(&o, key).and_then(|m| m.ok_or_else(|| format!("{key} is required"))).map_err(at);
+    let facade = needed("facade")?;
+    let roof = surface(&o, "roof").map_err(at)?.unwrap_or_else(|| facade.clone());
+    names.push(OUTSIDE.to_owned());
+    rooms.push(Room {
+        air,
+        floor: needed("ground")?,
+        walls: surface(&o, "walls").map_err(at)?.unwrap_or_else(|| SKY.to_owned()),
+        ceiling: SKY.to_owned(),
+        chamfer: 0.0,
+        baseboard: None,
+        crown: None,
+    });
+    Ok(Some(Outside { room: rooms.len() - 1, facade, roof }))
+}
+
 fn rooms(state: &AppState, a: &Args<'_>) -> R<(Vec<String>, Vec<Room>)> {
     let base = [surface(a, "floor")?, surface(a, "walls")?, surface(a, "ceiling")?];
     let walls = base[1].clone().unwrap_or_else(|| state.current_material.clone());
@@ -132,17 +190,11 @@ fn rooms(state: &AppState, a: &Args<'_>) -> R<(Vec<String>, Vec<Room>)> {
         let r = args(v, &["name", "min", "max", "floor", "walls", "ceiling", "chamfer", "trims"]).map_err(at)?;
         let name = r.str("name", 64).map_err(at)?.trim().to_owned();
         let at = |e: String| format!("room \"{name}\": {e}");
-        if name.is_empty() || names.contains(&name) {
-            return Err(at("every room needs its own name".to_owned()));
+        if name.is_empty() || names.contains(&name) || name == OUTSIDE {
+            return Err(at(format!("every room needs its own name, and \"{OUTSIDE}\" is the open air")));
         }
-        let air = Aabb::new(
-            whole("min", r.vec3("min").map_err(at)?).map_err(at)?,
-            whole("max", r.vec3("max").map_err(at)?).map_err(at)?,
-        );
+        let air = air_box(&r).map_err(at)?;
         let size = air.size();
-        if size.min_element() < 8.0 {
-            return Err(at(format!("the box is {} units: at least 8 on every axis", hp_vmf::fmt_vec3(size))));
-        }
         let own = surface(&r, "walls").map_err(at)?.unwrap_or_else(|| walls.clone());
         let ceiling = or_walls(surface(&r, "ceiling").map_err(at)?, 2, &own);
         let chamfer = r.opt_f64("chamfer", 0.0, 512.0).map_err(at)?.unwrap_or(0.0).round();
@@ -165,6 +217,24 @@ fn rooms(state: &AppState, a: &Args<'_>) -> R<(Vec<String>, Vec<Room>)> {
         return Err("rooms is empty".to_owned());
     }
     Ok((names, out))
+}
+
+/// The part of the open air a room sees through one of its walls: what `place` needs to open it.
+fn beside(a: &Args<'_>, rooms: &[Room], room: usize, air: usize, wall: f64) -> R<Room> {
+    let side = a.opt_enum("side", &SIDES)?.ok_or("side is required: the wall of the room, -x, +x, -y or +y")?;
+    let (axis, up) = (usize::from(side.ends_with('y')), side.starts_with('+'));
+    let (r, out) = (rooms[room].air, &rooms[air]);
+    let mut b = out.air;
+    b.min.z = b.min.z.max(r.min.z);
+    if up {
+        b.min[axis] = r.max[axis] + wall;
+    } else {
+        b.max[axis] = r.min[axis] - wall;
+    }
+    if b.min[axis] >= b.max[axis] || b.min.z >= b.max.z {
+        return Err(format!("there is no open air behind the {side} wall"));
+    }
+    Ok(Room { air: b, ..out.clone() })
 }
 
 /// The box of an opening between two rooms, the low room first.
@@ -256,14 +326,16 @@ fn place(a: &Args<'_>, kind: &str, names: &[String], rooms: &[Room], pair: [usiz
 }
 
 fn plan(state: &AppState, a: &Args<'_>) -> R<Plan> {
-    let (names, rooms) = rooms(state, a)?;
+    let (mut names, mut rooms) = rooms(state, a)?;
+    let wall = a.opt_f64("wall", 1.0, 512.0)?.unwrap_or(16.0).round();
+    let outside = outside(a, &mut names, &mut rooms, wall)?;
     let frame = board_arg(a, "frame", 6.0, 2.0)?;
     let reveal = surface(a, "reveal")?;
     let (mut openings, mut cuts): (Vec<Opening>, Vec<Cut>) = (Vec::new(), Vec::new());
     const KINDS: [&str; 6] = ["door", "double_door", "doorway", "window", "full", "hatch"];
     for (i, v) in list(a, "openings", MAX_OPENINGS)?.iter().enumerate() {
         let at = |e: String| format!("openings[{i}]: {e}");
-        let keys = ["between", "kind", "at", "width", "height", "sill", "arch", "frame"];
+        let keys = ["between", "side", "kind", "at", "width", "height", "sill", "arch", "frame"];
         let o = args(v, &keys).map_err(at)?;
         let between = o.strings("between", 2).map_err(at)?;
         let mut pair = [0; 2];
@@ -278,7 +350,26 @@ fn plan(state: &AppState, a: &Args<'_>) -> R<Plan> {
         }
         let at = |e: String| format!("openings[{i}] ({} - {}): {e}", between[0], between[1]);
         let kind = o.opt_enum("kind", &KINDS).map_err(at)?.unwrap_or_else(|| "doorway".to_owned());
-        let (order, axis, air) = place(&o, &kind, &names, &rooms, pair).map_err(at)?;
+        let out = outside.as_ref().map(|o| o.room).filter(|r| pair.contains(r));
+        let (order, axis, air) = match out {
+            None if o.get("side").is_some() => return Err(at(format!("side only goes with \"{OUTSIDE}\""))),
+            None => place(&o, &kind, &names, &rooms, pair).map_err(at)?,
+            Some(_) if kind == "hatch" => return Err(at("a hatch goes between two rooms".to_owned())),
+            Some(r) => {
+                let room = if pair[0] == r { pair[1] } else { pair[0] };
+                let mut near = rooms.clone();
+                near[r] = beside(&o, &rooms, room, r, wall).map_err(at)?;
+                let found = place(&o, &kind, &names, &near, pair).map_err(at)?;
+                let mut step = found.2;
+                step.min[found.1] -= 1.0;
+                step.max[found.1] += 1.0;
+                let hides = |(i, x): (usize, &Room)| i != room && i != r && x.air.expand(wall).intersects(&step);
+                if let Some(i) = rooms.iter().enumerate().position(hides) {
+                    return Err(at(format!("it opens on room \"{}\", not on the open air: move it with at", names[i])));
+                }
+                found
+            }
+        };
         if let Some(k) = openings.iter().position(|x| x.air.intersects(&air)) {
             return Err(at(format!("it touches openings[{k}]: move one with at")));
         }
@@ -295,7 +386,6 @@ fn plan(state: &AppState, a: &Args<'_>) -> R<Plan> {
         openings.push(Opening { rooms: order, axis, air, arch, reveal, frame });
         cuts.push(Cut { between: order.map(|r| names[r].clone()), kind });
     }
-    let wall = a.opt_f64("wall", 1.0, 512.0)?.unwrap_or(16.0).round();
     for (n, r) in names.iter().zip(&rooms) {
         if r.air.min.min_element() - wall < -WORLD || r.air.max.max_element() + wall > WORLD {
             return Err(format!("room \"{n}\" leaves the world: the walls included, stay within {WORLD} units"));
@@ -303,12 +393,12 @@ fn plan(state: &AppState, a: &Args<'_>) -> R<Plan> {
     }
     let tex_scale = a.opt_f64("texture_scale", 0.01, 16.0)?.unwrap_or(0.25);
     let mut notes = Vec::new();
-    unreachable(&names, &rooms, &openings, &mut notes);
-    Ok(Plan { names, layout: Layout { rooms, openings, wall, tex_scale }, cuts, notes })
+    unreachable(&names, &rooms, &openings, outside.as_ref().map(|o| o.room), &mut notes);
+    Ok(Plan { names, layout: Layout { rooms, openings, outside, wall, tex_scale }, cuts, notes })
 }
 
 /// Tells which rooms nobody can walk into from the first one.
-fn unreachable(names: &[String], rooms: &[Room], openings: &[Opening], notes: &mut Vec<String>) {
+fn unreachable(names: &[String], rooms: &[Room], openings: &[Opening], air: Option<usize>, notes: &mut Vec<String>) {
     let mut seen = vec![false; rooms.len()];
     let mut next = vec![0];
     while let Some(i) = next.pop() {
@@ -317,7 +407,7 @@ fn unreachable(names: &[String], rooms: &[Room], openings: &[Opening], notes: &m
         }
         next.extend((0..rooms.len()).filter(|j| {
             !seen[*j]
-                && (rooms[i].air.intersects(&rooms[*j].air)
+                && (Some(i) != air && Some(*j) != air && rooms[i].air.intersects(&rooms[*j].air)
                     || openings.iter().any(|o| o.rooms == [i, *j] || o.rooms == [*j, i]))
         }));
     }
@@ -503,6 +593,46 @@ mod tests {
         assert!(wrong("/rooms/1/min", json!([400.5, 0, 0])).contains("whole units"));
         assert!(wrong("/rooms/2/max", json!([656, 700, 16380])).contains("world"));
         assert!(wrong("/rooms/1/name", json!("hall")).contains("own name"));
+    }
+
+    #[test]
+    fn a_building_stands_outside_with_its_doors() {
+        let mut s = hp_app::testing::test_state();
+        let plan = json!({
+            "rooms": [
+                { "name": "shop", "min": [4000, 0, 4], "max": [4256, 256, 132], "walls": "custom/paper", "floor": "custom/f" },
+                { "name": "back", "min": [4272, 0, 4], "max": [4400, 256, 132], "walls": "custom/paper", "floor": "custom/f" },
+            ],
+            "outside": { "min": [3000, -1000, 0], "max": [5400, 1200, 700], "ground": "custom/dirt", "facade": "custom/brick", "roof": "custom/tar" },
+            "openings": [
+                { "between": ["shop", "back"] },
+                { "between": ["shop", "outside"], "side": "-y", "kind": "doorway" },
+                { "between": ["outside", "back"], "side": "+x", "kind": "window" },
+            ],
+        });
+        let r = ok(&mut s, "build_layout", plan.clone());
+        assert_eq!(r["openings"][1]["box"], json!({ "min": [4096.0, -16.0, 4.0], "max": [4160.0, 0.0, 116.0] }));
+        assert_eq!(r["openings"][2]["box"], json!({ "min": [4400.0, 96.0, 44.0], "max": [4416.0, 160.0, 92.0] }));
+        assert!(r["notes"].to_string().matches("no opening leads").count() == 0, "{r}");
+        let mut look = |from: [f64; 3], yaw: f64, pitch: f64| {
+            let one = json!({ "position": from, "yaw": yaw, "pitch": pitch, "points": [[0.5, 0.5]] });
+            ok(&mut s, "what_is_at", one)["points"][0]["material"].as_str().unwrap_or_default().to_ascii_lowercase()
+        };
+        assert_eq!(look([4050., -300., 60.], 90.0, 0.0), "custom/brick");
+        assert_eq!(look([4128., -300., 60.], 90.0, 0.0), "custom/paper", "through the door");
+        assert_eq!(look([4128., 100., 600.], 0.0, -89.9), "custom/tar");
+        assert_eq!(look([4128., -300., 60.], 0.0, -89.9), "custom/dirt");
+
+        let mut wrong = |path: &str, v: serde_json::Value| {
+            let mut p = plan.clone();
+            *p.pointer_mut(path).unwrap() = v;
+            err(&mut s, "build_layout", p)
+        };
+        assert!(wrong("/openings/1/side", json!(null)).contains("side is required"));
+        let e = wrong("/openings/1/side", json!("+x"));
+        assert!(e.contains("opens on room \"back\""), "{e}");
+        assert!(wrong("/outside/max", json!([4300, 1200, 700])).contains("room \"back\""));
+        assert!(wrong("/rooms/1/name", json!("outside")).contains("open air"));
     }
 
     #[test]

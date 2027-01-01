@@ -490,7 +490,8 @@ pub(crate) fn placement_note(state: &AppState, touched: &[ObjRef]) -> Option<Str
         let (s, class) = place_scan::classify(&moving, &world, i, place_scan::FLOAT_TOLERANCE, place_scan::MAX_DROP);
         let what = place_scan::label(&world.objs[i]);
         match class {
-            Class::Floating(g) => {
+            // A brush high above everything hangs there on purpose: a sign, a beam. A narrow gap is a mistake.
+            Class::Floating(g) if prop || g <= MAX_BRUSH_GAP => {
                 let below = s.contact.as_ref().map_or_else(String::new, |(o, _)| place_scan::label(&world.objs[*o]));
                 lines.push(format!("{what} floats {} units above {below}", fmt(g)));
                 floating_ids.push(k.id());
@@ -518,7 +519,11 @@ pub(crate) fn placement_note(state: &AppState, touched: &[ObjRef]) -> Option<Str
     if lines.is_empty() {
         return None;
     }
-    lines.truncate(8);
+    let more = lines.len().saturating_sub(MAX_NOTE_LINES);
+    lines.truncate(MAX_NOTE_LINES);
+    if more > 0 {
+        lines.push(format!("{more} more like this"));
+    }
     let mut fixes: Vec<String> = Vec::new();
     if !floating_ids.is_empty() || !sunk_ids.is_empty() {
         let mut ids = floating_ids;
@@ -532,6 +537,8 @@ pub(crate) fn placement_note(state: &AppState, touched: &[ObjRef]) -> Option<Str
 }
 
 const MAX_NOTE_OBJECTS: usize = 32;
+const MAX_NOTE_LINES: usize = 4;
+const MAX_BRUSH_GAP: f64 = 16.0;
 
 fn fmt(x: f64) -> String {
     let r = place_ops::round(x);
