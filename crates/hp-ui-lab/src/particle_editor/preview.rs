@@ -112,7 +112,7 @@ impl Preview {
                 session.preview.restart = session.preview.restart.wrapping_add(1);
             }
             ui.label(t!("pe.speed"));
-            ui.add(egui::DragValue::new(&mut session.preview.speed).speed(0.05).range(0.05..=4.0).suffix("x"));
+            ui.add(hp_app::number::number(&mut session.preview.speed).speed(0.05).range(0.05..=4.0).suffix("x"));
             ui.checkbox(&mut session.preview.grid, t!("pe.grid"));
             ui.color_edit_button_rgb(&mut session.preview.background);
         });
@@ -147,7 +147,7 @@ impl Preview {
                 ui.horizontal(|ui| {
                     ui.label(format!("CP {i}"));
                     for v in point {
-                        ui.add(egui::DragValue::new(v).speed(0.5).range(-131_072.0..=131_072.0));
+                        ui.add(hp_app::number::number(v).speed(0.5).range(-131_072.0..=131_072.0));
                     }
                     if i > 0 && ui.small_button(t!("pe.remove")).clicked() {
                         remove = Some(i);

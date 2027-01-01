@@ -181,7 +181,7 @@ pub(crate) fn toggle_row(ui: &mut Ui, s: &mut CompileSettings) {
 }
 
 fn real(ui: &mut Ui, value: &mut f32, range: std::ops::RangeInclusive<f32>, speed: f64, tip: &str) {
-    ui.add(egui::DragValue::new(value).range(range).speed(speed).max_decimals(2)).on_hover_text(tip);
+    ui.add(hp_app::number::number(value).range(range).speed(speed).max_decimals(2)).on_hover_text(tip);
 }
 
 fn effects_grid(ui: &mut Ui, s: &mut CompileSettings, salt: &str) {
@@ -293,7 +293,7 @@ fn opt_u32(
         }
         match value {
             Some(v) => {
-                ui.add(egui::DragValue::new(v).range(range).speed(1.0)).on_hover_text(tip);
+                ui.add(hp_app::number::number(v).range(range).speed(1.0)).on_hover_text(tip);
             }
             None => {
                 ui.label(RichText::new(default).weak().italics()).on_hover_text(tip);
@@ -318,7 +318,7 @@ fn opt_f32(
         }
         match value {
             Some(v) => {
-                ui.add(egui::DragValue::new(v).range(range).speed(speed).max_decimals(3)).on_hover_text(tip);
+                ui.add(hp_app::number::number(v).range(range).speed(speed).max_decimals(3)).on_hover_text(tip);
             }
             None => {
                 ui.label(RichText::new(default).weak().italics()).on_hover_text(tip);
@@ -352,7 +352,7 @@ fn gpu_share_row(ui: &mut Ui, share: &mut f32) {
         } else {
             *share = share.clamp(0.1, 1.0);
             ui.add(
-                egui::Slider::new(share, 0.1..=1.0)
+                hp_app::number::slider(share, 0.1..=1.0)
                     .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
                     .custom_parser(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok().map(|v| v / 100.0)),
             )
@@ -539,7 +539,7 @@ fn body(ui: &mut Ui, s: &mut CompileSettings, salt: &str, compile: bool) {
                     ui.end_row();
                     let tip = t!("raytrace.seed_tip");
                     label(ui, "raytrace.seed", tip);
-                    ui.add(egui::DragValue::new(&mut rt.seed).speed(1.0)).on_hover_text(tip);
+                    ui.add(hp_app::number::number(&mut rt.seed).speed(1.0)).on_hover_text(tip);
                     ui.end_row();
                     let tip = t!("raytrace.gpu_share_tip");
                     label(ui, "raytrace.gpu_share", tip);

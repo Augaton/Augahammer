@@ -296,7 +296,7 @@ impl VertexTool {
             ui.separator();
             if rotate {
                 ui.label(t!("vertex.rotate.angle")).on_hover_text(t!("vertex.rotate.angle_tip"));
-                ui.add(egui::DragValue::new(&mut value).range(range.clone()).speed(0.5).max_decimals(2).suffix(" °"))
+                ui.add(hp_app::number::number(&mut value).range(range.clone()).speed(0.5).max_decimals(2).suffix(" °"))
                     .on_hover_text(t!("vertex.rotate.angle_tip"));
                 ui.label(t!("vertex.rotate.axis")).on_hover_text(t!("vertex.rotate.axis_tip"));
                 for a in RotateAxis::ALL {
@@ -320,7 +320,7 @@ impl VertexTool {
                 }
             } else {
                 ui.label(t!("vertex.slide.amount")).on_hover_text(t!("vertex.slide.amount_tip"));
-                ui.add(egui::Slider::new(&mut value, range.clone()).max_decimals(3))
+                ui.add(hp_app::number::slider(&mut value, range.clone()).max_decimals(3))
                     .on_hover_text(t!("vertex.slide.amount_tip"));
             }
             ui.separator();

@@ -95,22 +95,22 @@ pub(super) fn named_value_ui(ui: &mut Ui, name: &str, value: &mut Value, dmx: &D
     let name = name.to_ascii_lowercase();
     match value {
         Value::Int(v) if name == "max_particles" => {
-            ui.add(egui::DragValue::new(v).range(1..=100_000).clamp_existing_to_range(false)).changed()
+            ui.add(hp_app::number::number(v).range(1..=100_000).clamp_existing_to_range(false)).changed()
         }
         Value::Int(v) if name == "initial_particles" || name == "num_to_emit" || name == "num_to_emit_minimum" => {
-            ui.add(egui::DragValue::new(v).range(0..=100_000).clamp_existing_to_range(false)).changed()
+            ui.add(hp_app::number::number(v).range(0..=100_000).clamp_existing_to_range(false)).changed()
         }
         Value::Int(v) if name.contains("control point") || name.contains("control_point") => {
-            ui.add(egui::DragValue::new(v).range(0..=63).clamp_existing_to_range(false)).changed()
+            ui.add(hp_app::number::number(v).range(0..=63).clamp_existing_to_range(false)).changed()
         }
         Value::Float(v) if name == "alpha_min" || name == "alpha_max" => {
-            ui.add(egui::DragValue::new(v).speed(1.0).range(0.0..=255.0).clamp_existing_to_range(false)).changed()
+            ui.add(hp_app::number::number(v).speed(1.0).range(0.0..=255.0).clamp_existing_to_range(false)).changed()
         }
         Value::Float(v) if name.starts_with("lifetime_") || name.contains("duration") || name == "delay" => {
-            ui.add(egui::DragValue::new(v).speed(0.05).range(0.0..=3600.0).clamp_existing_to_range(false)).changed()
+            ui.add(hp_app::number::number(v).speed(0.05).range(0.0..=3600.0).clamp_existing_to_range(false)).changed()
         }
         Value::Float(v) if name == "radius" || name == "radius_min" || name == "radius_max" => {
-            ui.add(egui::DragValue::new(v).speed(0.1).range(0.0..=100_000.0).clamp_existing_to_range(false)).changed()
+            ui.add(hp_app::number::number(v).speed(0.1).range(0.0..=100_000.0).clamp_existing_to_range(false)).changed()
         }
         _ => value_ui(ui, value, dmx),
     }
@@ -118,7 +118,7 @@ pub(super) fn named_value_ui(ui: &mut Ui, name: &str, value: &mut Value, dmx: &D
 
 pub(super) fn value_ui(ui: &mut Ui, value: &mut Value, dmx: &Dmx) -> bool {
     match value {
-        Value::Int(v) => ui.add(egui::DragValue::new(v).speed(1)).changed(),
+        Value::Int(v) => ui.add(hp_app::number::number(v).speed(1)).changed(),
         Value::Float(v) => finite_float(ui, v),
         Value::Bool(v) => ui.checkbox(v, "").changed(),
         Value::Str(v) | Value::External(v) => {
@@ -134,7 +134,7 @@ pub(super) fn value_ui(ui: &mut Ui, value: &mut Value, dmx: &Dmx) -> bool {
             Reference::Element(v) => reference_ui(ui, v, dmx),
             Reference::External(v) => ui.text_edit_singleline(v).changed(),
         }),
-        Value::Ints(values) => array_ui(ui, values, 0, |ui, v| ui.add(egui::DragValue::new(v)).changed()),
+        Value::Ints(values) => array_ui(ui, values, 0, |ui, v| ui.add(hp_app::number::number(v)).changed()),
         Value::Floats(values) => {
             let mut changed = array_ui(ui, values, 0.0, finite_float);
             if values.len() >= 2 {
@@ -157,7 +157,7 @@ pub(super) fn value_ui(ui: &mut Ui, value: &mut Value, dmx: &Dmx) -> bool {
 fn finite_float(ui: &mut Ui, value: &mut f32) -> bool {
     let previous = *value;
     let changed = ui
-        .add(egui::DragValue::new(value).speed(0.05).range(-1.0e20..=1.0e20).clamp_existing_to_range(false))
+        .add(hp_app::number::number(value).speed(0.05).range(-1.0e20..=1.0e20).clamp_existing_to_range(false))
         .changed();
     if !value.is_finite() {
         *value = previous;
@@ -286,7 +286,7 @@ fn raw_ui(ui: &mut Ui, kind: u8, data: &mut Vec<u8>) -> bool {
     }
     if kind == 7 && data.len() == 4 {
         let mut time = i32::from_le_bytes(data.as_slice().try_into().unwrap());
-        if ui.add(egui::DragValue::new(&mut time)).changed() {
+        if ui.add(hp_app::number::number(&mut time)).changed() {
             *data = time.to_le_bytes().to_vec();
             return true;
         }

@@ -681,9 +681,8 @@ pub fn set_grid_size(state: &mut AppState, size: f64) {
 }
 
 pub fn parse_grid_size(text: &str) -> Option<f64> {
-    let text = text.trim().replace(',', ".");
-    let v: f64 = text.parse().ok()?;
-    (v.is_finite() && v >= GRID_MIN).then(|| v.min(GRID_MAX))
+    let v = hp_app::number::parse_number(text)?;
+    (v >= GRID_MIN).then(|| v.min(GRID_MAX))
 }
 
 fn grid_edit_id() -> egui::Id {

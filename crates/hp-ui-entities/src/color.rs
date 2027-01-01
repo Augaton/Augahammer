@@ -1,6 +1,6 @@
 use egui::color_picker::{Alpha, color_picker_hsva_2d};
 use egui::ecolor::Hsva;
-use egui::{Color32, CornerRadius, DragValue, Id, RichText, Sense, Stroke, Ui, vec2};
+use egui::{Color32, CornerRadius, Id, RichText, Sense, Stroke, Ui, vec2};
 use hp_app::{AppState, Severity, t, tf};
 use hp_editor::Document;
 use hp_fgd::{PropertyType, ResolvedFgd};
@@ -131,7 +131,7 @@ impl ColorWindow {
         ui.horizontal(|ui| {
             let mut rgb = srgb;
             for (i, label) in ["R", "G", "B"].iter().enumerate() {
-                if ui.add(DragValue::new(&mut rgb[i]).range(0..=255).prefix(format!("{label} "))).changed() {
+                if ui.add(hp_app::number::number(&mut rgb[i]).range(0..=255).prefix(format!("{label} "))).changed() {
                     new_rgb = Some(rgb);
                     edit = Hsva::from_srgb(rgb);
                 }
@@ -140,12 +140,15 @@ impl ColorWindow {
         ui.horizontal(|ui| {
             let (mut h, mut s, mut v) = (edit.h * 360.0, edit.s * 100.0, edit.v * 100.0);
             let mut changed = false;
-            changed |=
-                ui.add(DragValue::new(&mut h).range(0.0..=360.0).max_decimals(0).prefix("H ").suffix("°")).changed();
-            changed |=
-                ui.add(DragValue::new(&mut s).range(0.0..=100.0).max_decimals(0).prefix("S ").suffix("%")).changed();
-            changed |=
-                ui.add(DragValue::new(&mut v).range(0.0..=100.0).max_decimals(0).prefix("V ").suffix("%")).changed();
+            changed |= ui
+                .add(hp_app::number::number(&mut h).range(0.0..=360.0).max_decimals(0).prefix("H ").suffix("°"))
+                .changed();
+            changed |= ui
+                .add(hp_app::number::number(&mut s).range(0.0..=100.0).max_decimals(0).prefix("S ").suffix("%"))
+                .changed();
+            changed |= ui
+                .add(hp_app::number::number(&mut v).range(0.0..=100.0).max_decimals(0).prefix("V ").suffix("%"))
+                .changed();
             if changed {
                 edit = Hsva::new(h / 360.0, s / 100.0, v / 100.0, 1.0);
                 new_rgb = Some(edit.to_srgb());
@@ -155,7 +158,7 @@ impl ColorWindow {
         if let Some(b) = brightness.as_mut() {
             ui.horizontal(|ui| {
                 ui.label(t!("entities.brightness"));
-                let slider = egui::Slider::new(b, 0.0..=2000.0).logarithmic(true).max_decimals(0);
+                let slider = hp_app::number::slider(b, 0.0..=2000.0).logarithmic(true).max_decimals(0);
                 if ui.add(slider).changed() {
                     new_rgb.get_or_insert(srgb);
                 }

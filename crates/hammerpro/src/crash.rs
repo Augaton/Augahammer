@@ -146,14 +146,7 @@ pub fn begin_session(
     let mut previous_run = String::new();
     if let Ok(entries) = std::fs::read_dir(dir) {
         for e in entries.filter_map(Result::ok) {
-            let name = e.file_name().to_string_lossy().into_owned();
-            let Some(other) = name
-                .strip_prefix(RUNNING_PREFIX)
-                .and_then(|n| n.strip_suffix(".txt"))
-                .and_then(|n| n.parse::<u32>().ok())
-            else {
-                continue;
-            };
+            let Some(other) = marker_pid(&e) else { continue };
             if other != pid && !alive(other) {
                 dead = true;
                 if previous_run.is_empty() {
@@ -176,6 +169,17 @@ pub fn begin_session(
         let _ = std::fs::write(dir.join(marker_name(pid)), format!("{}\n", now_secs()));
     }
     pending
+}
+
+/// Whether another Hammer Pro is running.
+pub fn other_session(dir: &Path, pid: u32, alive: &dyn Fn(u32) -> bool) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|entries| {
+        entries.filter_map(Result::ok).filter_map(|e| marker_pid(&e)).any(|other| other != pid && alive(other))
+    })
+}
+
+fn marker_pid(entry: &std::fs::DirEntry) -> Option<u32> {
+    entry.file_name().to_string_lossy().strip_prefix(RUNNING_PREFIX)?.strip_suffix(".txt")?.parse().ok()
 }
 
 pub fn end_session(dir: &Path, pid: u32) {
@@ -323,6 +327,9 @@ mod tests {
         assert_eq!(pending.emergency_save, None);
         let running = |pid: u32| pid == 12;
         assert_eq!(begin_session(&dir, 13, Some(&log), &running), None, "a live instance is not a crash");
+        assert!(other_session(&dir, 13, &running));
+        assert!(!other_session(&dir, 12, &running), "its own marker does not count");
+        assert!(!other_session(&dir, 13, &dead));
         end_session(&dir, 13);
         end_session(&dir, 12);
         let _ = begin_session(&dir, 14, None, &dead);

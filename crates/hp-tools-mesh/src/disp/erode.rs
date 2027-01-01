@@ -367,15 +367,15 @@ pub fn noise_ui(ui: &mut egui::Ui, o: &mut TerrainOptions) {
     }
     hp_app::widgets::form(ui, "hp_disp_fractal", |ui| {
         ui.label(t!("disp.noise_scale"));
-        ui.add(egui::DragValue::new(&mut o.noise_scale).speed(2.0).range(1.0..=65536.0).max_decimals(1))
+        ui.add(hp_app::number::number(&mut o.noise_scale).speed(2.0).range(1.0..=65536.0).max_decimals(1))
             .on_hover_text(t!("disp.noise_scale_tip"));
         ui.end_row();
         ui.label(t!("disp.noise_octaves"));
-        ui.add(egui::DragValue::new(&mut o.noise_octaves).range(1..=hp_geom::MAX_OCTAVES))
+        ui.add(hp_app::number::number(&mut o.noise_octaves).range(1..=hp_geom::MAX_OCTAVES))
             .on_hover_text(t!("disp.noise_octaves_tip"));
         ui.end_row();
         ui.label(t!("disp.noise_persistence"));
-        ui.add(egui::DragValue::new(&mut o.noise_persistence).speed(0.01).range(0.05..=1.0).max_decimals(2))
+        ui.add(hp_app::number::number(&mut o.noise_persistence).speed(0.01).range(0.05..=1.0).max_decimals(2))
             .on_hover_text(t!("disp.noise_persistence_tip"));
         ui.end_row();
         seed_row(ui, &mut o.seed);
@@ -385,15 +385,15 @@ pub fn noise_ui(ui: &mut egui::Ui, o: &mut TerrainOptions) {
 pub fn thermal_grid(ui: &mut egui::Ui, o: &mut TerrainOptions) {
     hp_app::widgets::form(ui, "hp_disp_thermal_grid", |ui| {
         ui.label(t!("disp.erosion_iterations"));
-        ui.add(egui::DragValue::new(&mut o.thermal_iterations).range(1..=1000))
+        ui.add(hp_app::number::number(&mut o.thermal_iterations).range(1..=1000))
             .on_hover_text(t!("disp.erosion_iterations_tip"));
         ui.end_row();
         ui.label(t!("disp.thermal_talus"));
-        ui.add(egui::DragValue::new(&mut o.thermal_talus).speed(0.5).range(0.0..=89.0).max_decimals(1))
+        ui.add(hp_app::number::number(&mut o.thermal_talus).speed(0.5).range(0.0..=89.0).max_decimals(1))
             .on_hover_text(t!("disp.thermal_talus_tip"));
         ui.end_row();
         ui.label(t!("disp.strength"));
-        ui.add(egui::DragValue::new(&mut o.thermal_strength).speed(0.01).range(0.0..=1.0).max_decimals(2))
+        ui.add(hp_app::number::number(&mut o.thermal_strength).speed(0.01).range(0.0..=1.0).max_decimals(2))
             .on_hover_text(t!("disp.thermal_strength_tip"));
         ui.end_row();
     });
@@ -402,27 +402,27 @@ pub fn thermal_grid(ui: &mut egui::Ui, o: &mut TerrainOptions) {
 pub fn hydraulic_grid(ui: &mut egui::Ui, o: &mut TerrainOptions) {
     hp_app::widgets::form(ui, "hp_disp_hydraulic_grid", |ui| {
         ui.label(t!("disp.erosion_iterations"));
-        ui.add(egui::DragValue::new(&mut o.hydraulic_iterations).range(1..=hp_geom::MAX_ITERATIONS))
+        ui.add(hp_app::number::number(&mut o.hydraulic_iterations).range(1..=hp_geom::MAX_ITERATIONS))
             .on_hover_text(t!("disp.erosion_iterations_tip"));
         ui.end_row();
         ui.label(t!("disp.hydraulic_rain"));
-        ui.add(egui::DragValue::new(&mut o.hydraulic_rain).speed(0.05).range(0.0..=100.0).max_decimals(2))
+        ui.add(hp_app::number::number(&mut o.hydraulic_rain).speed(0.05).range(0.0..=100.0).max_decimals(2))
             .on_hover_text(t!("disp.hydraulic_rain_tip"));
         ui.end_row();
         ui.label(t!("disp.hydraulic_evaporation"));
-        ui.add(egui::DragValue::new(&mut o.hydraulic_evaporation).speed(0.01).range(0.0..=1.0).max_decimals(2))
+        ui.add(hp_app::number::number(&mut o.hydraulic_evaporation).speed(0.01).range(0.0..=1.0).max_decimals(2))
             .on_hover_text(t!("disp.hydraulic_evaporation_tip"));
         ui.end_row();
         ui.label(t!("disp.hydraulic_capacity"));
-        ui.add(egui::DragValue::new(&mut o.hydraulic_capacity).speed(0.05).range(0.0..=10.0).max_decimals(2))
+        ui.add(hp_app::number::number(&mut o.hydraulic_capacity).speed(0.05).range(0.0..=10.0).max_decimals(2))
             .on_hover_text(t!("disp.hydraulic_capacity_tip"));
         ui.end_row();
         ui.label(t!("disp.hydraulic_deposition"));
-        ui.add(egui::DragValue::new(&mut o.hydraulic_deposition).speed(0.01).range(0.0..=1.0).max_decimals(2))
+        ui.add(hp_app::number::number(&mut o.hydraulic_deposition).speed(0.01).range(0.0..=1.0).max_decimals(2))
             .on_hover_text(t!("disp.hydraulic_deposition_tip"));
         ui.end_row();
         ui.label(t!("disp.strength"));
-        ui.add(egui::DragValue::new(&mut o.hydraulic_strength).speed(0.01).range(0.0..=1.0).max_decimals(2))
+        ui.add(hp_app::number::number(&mut o.hydraulic_strength).speed(0.01).range(0.0..=1.0).max_decimals(2))
             .on_hover_text(t!("disp.hydraulic_strength_tip"));
         ui.end_row();
         seed_row(ui, &mut o.seed);
@@ -432,7 +432,7 @@ pub fn hydraulic_grid(ui: &mut egui::Ui, o: &mut TerrainOptions) {
 fn seed_row(ui: &mut egui::Ui, seed: &mut u64) {
     ui.label(t!("disp.terrain_seed"));
     let mut value = (*seed).min(u64::from(u32::MAX)) as u32;
-    if ui.add(egui::DragValue::new(&mut value)).on_hover_text(t!("disp.terrain_seed_tip")).changed() {
+    if ui.add(hp_app::number::number(&mut value)).on_hover_text(t!("disp.terrain_seed_tip")).changed() {
         *seed = u64::from(value);
     }
     ui.end_row();

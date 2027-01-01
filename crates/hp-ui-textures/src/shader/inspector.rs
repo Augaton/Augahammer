@@ -90,7 +90,8 @@ fn gradient_ui(ui: &mut Ui, value: &Value) -> Option<Value> {
         let count = stops.len();
         for (i, (pos, color)) in stops.iter_mut().enumerate() {
             ui.horizontal(|ui| {
-                changed |= ui.add(egui::DragValue::new(pos).speed(0.005).range(0.0..=1.0).fixed_decimals(3)).changed();
+                changed |=
+                    ui.add(hp_app::number::number(pos).speed(0.005).range(0.0..=1.0).fixed_decimals(3)).changed();
                 changed |= ui.color_edit_button_rgba_unmultiplied(color).changed();
                 if ui
                     .add_enabled(count > 2, egui::Button::new("\u{2716}").small())
@@ -144,18 +145,18 @@ fn param_widget(
         ParamKind::Float { min, max, .. } => {
             let mut v = as_f32(value);
             let r = if max - min <= 200.0 {
-                ui.add(egui::Slider::new(&mut v, min..=max).clamping(egui::SliderClamping::Always))
+                ui.add(hp_app::number::slider(&mut v, min..=max).clamping(egui::SliderClamping::Always))
             } else {
-                ui.add(egui::DragValue::new(&mut v).speed(0.05).range(min..=max))
+                ui.add(hp_app::number::number(&mut v).speed(0.05).range(min..=max))
             };
             r.changed().then(|| json!(v))
         }
         ParamKind::Int { min, max, .. } => {
             let mut v = value.as_i64().unwrap_or(0) as i32;
             let r = if max - min <= 64 || max <= 256 {
-                ui.add(egui::Slider::new(&mut v, min..=max).clamping(egui::SliderClamping::Always))
+                ui.add(hp_app::number::slider(&mut v, min..=max).clamping(egui::SliderClamping::Always))
             } else {
-                ui.add(egui::DragValue::new(&mut v).range(min..=max))
+                ui.add(hp_app::number::number(&mut v).range(min..=max))
             };
             r.changed().then(|| json!(v))
         }
@@ -210,8 +211,10 @@ fn param_widget(
             };
             let mut changed = false;
             ui.horizontal(|ui| {
-                changed |= ui.add(egui::DragValue::new(&mut v[0]).speed(0.01).range(min..=max).prefix("x ")).changed();
-                changed |= ui.add(egui::DragValue::new(&mut v[1]).speed(0.01).range(min..=max).prefix("y ")).changed();
+                changed |=
+                    ui.add(hp_app::number::number(&mut v[0]).speed(0.01).range(min..=max).prefix("x ")).changed();
+                changed |=
+                    ui.add(hp_app::number::number(&mut v[1]).speed(0.01).range(min..=max).prefix("y ")).changed();
             });
             changed.then(|| json!(v))
         }
@@ -265,7 +268,7 @@ pub fn node_inspector(ui: &mut Ui, graph: &mut Graph, id: u32) -> Option<Texture
                         }
                         _ => {
                             let mut v = cur[0];
-                            if ui.add(egui::DragValue::new(&mut v).speed(0.01)).changed() {
+                            if ui.add(hp_app::number::number(&mut v).speed(0.01)).changed() {
                                 defaults.push((pin.name, vec![v]));
                             }
                         }

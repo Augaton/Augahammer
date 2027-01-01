@@ -1,5 +1,6 @@
-use egui::epaint::{Mesh, PathShape, PathStroke};
+use egui::epaint::{PathShape, PathStroke};
 use egui::{Color32, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, Vec2, pos2, vec2};
+use hp_app::widgets::{paint_star, star_points};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Icon {
@@ -18,31 +19,6 @@ pub enum Icon {
 
 fn line(painter: &egui::Painter, a: Pos2, b: Pos2, stroke: Stroke) {
     painter.line_segment([a, b], stroke);
-}
-
-fn star_points(c: Pos2, outer: f32, inner: f32) -> Vec<Pos2> {
-    (0..10)
-        .map(|i| {
-            let r = if i % 2 == 0 { outer } else { inner };
-            let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;
-            pos2(c.x + r * a.cos(), c.y + r * a.sin())
-        })
-        .collect()
-}
-
-pub fn paint_star(painter: &egui::Painter, rect: Rect, color: Color32) {
-    let c = rect.center();
-    let outer = rect.width().min(rect.height()) * 0.5;
-    let pts = star_points(c, outer, outer * 0.45);
-    let mut mesh = Mesh::default();
-    mesh.colored_vertex(c, color);
-    for p in &pts {
-        mesh.colored_vertex(*p, color);
-    }
-    for i in 0..10u32 {
-        mesh.add_triangle(0, 1 + i, 1 + (i + 1) % 10);
-    }
-    painter.add(Shape::mesh(mesh));
 }
 
 pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {

@@ -117,9 +117,9 @@ fn fast_start_ui(ui: &mut Ui, state: &mut AppState) {
         if sized {
             let mut w = w.unwrap_or(DEFAULT_SIZE.0);
             let mut h = h.unwrap_or(DEFAULT_SIZE.1);
-            let rw = ui.add(egui::DragValue::new(&mut w).range(320..=7680).speed(8.0));
+            let rw = ui.add(hp_app::number::number(&mut w).range(320..=7680).speed(8.0));
             ui.label("x");
-            let rh = ui.add(egui::DragValue::new(&mut h).range(240..=4320).speed(8.0));
+            let rh = ui.add(hp_app::number::number(&mut h).range(240..=4320).speed(8.0));
             if rw.changed() || rh.changed() {
                 *args = arg_set(args, WIDTH, Some(&[w.to_string().as_str()]));
                 *args = arg_set(args, HEIGHT, Some(&[h.to_string().as_str()]));

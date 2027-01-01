@@ -155,7 +155,16 @@ fn hammer_order(group: MenuGroup) -> &'static [Action] {
             A::HiddenToVisgroup,
         ],
         MenuGroup::ViewNav => &[A::Center2dOnSelection, A::Center3dOnSelection, A::MaximizeView, A::ToggleFullscreen],
-        MenuGroup::ViewZoom => &[A::Zoom2dIn, A::Zoom2dOut, A::FarPlaneCloser, A::FarPlaneFarther, A::ResetViewSplits],
+        MenuGroup::ViewZoom => &[
+            A::Zoom2dIn,
+            A::Zoom2dOut,
+            A::UiScaleUp,
+            A::UiScaleDown,
+            A::UiScaleReset,
+            A::FarPlaneCloser,
+            A::FarPlaneFarther,
+            A::ResetViewSplits,
+        ],
         MenuGroup::MapGrid => {
             &[A::ToggleSnap, A::ToggleGrid, A::ToggleGrid3d, A::ToggleOffGrid, A::GridSmaller, A::GridLarger]
         }

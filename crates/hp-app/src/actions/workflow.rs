@@ -44,9 +44,12 @@ action_list! { workflow_actions {
     RotateGrid45 => "rotate_grid_45", Map, MapGrids, None, Ready;
     AlignGridToSelection => "align_grid_to_selection", Map, MapGrids, None, Ready;
     ToggleCameraSmoothing => "toggle_camera_smoothing", View, ViewZoom, None, Ready;
+    UiScaleUp => "ui_scale_up", View, ViewZoom, sc(CTRL, Key::Plus), Ready;
+    UiScaleDown => "ui_scale_down", View, ViewZoom, sc(CTRL, Key::Minus), Ready;
+    UiScaleReset => "ui_scale_reset", View, ViewZoom, sc(CTRL, Key::Num0), Ready;
 }}
 
-pub(super) const REPEATS: &[Action] = &[Action::Zoom2dIn, Action::Zoom2dOut];
+pub(super) const REPEATS: &[Action] = &[Action::Zoom2dIn, Action::Zoom2dOut, Action::UiScaleUp, Action::UiScaleDown];
 
 pub(super) fn enabled(state: &AppState, action: Action) -> Option<bool> {
     match action {
@@ -108,6 +111,9 @@ pub(super) const TR: TrTable = &[
     ("action.toggle_ignore_groups", "Ignore groups", "Ignorer les groupes"),
     ("action.zoom_2d_in", "Zoom 2D views in", "Zoom avant des vues 2D"),
     ("action.zoom_2d_out", "Zoom 2D views out", "Zoom arrière des vues 2D"),
+    ("action.ui_scale_up", "Larger interface", "Interface plus grande"),
+    ("action.ui_scale_down", "Smaller interface", "Interface plus petite"),
+    ("action.ui_scale_reset", "Interface at its normal size", "Interface à sa taille normale"),
     ("action.reset_view_splits", "Reset view splits", "Réinitialiser le partage des vues"),
     ("action.view_top", "Top view", "Vue de dessus"),
     ("action.view_side", "Side view", "Vue de côté"),

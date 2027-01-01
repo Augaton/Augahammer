@@ -216,7 +216,7 @@ mod tests {
             if let Some(r) = crate::chrome::Window::new("Form").open(&mut open).show(ui.ctx(), |ui| {
                 let mut ids = Vec::new();
                 for v in &mut form.values {
-                    ids.push(ui.add(egui::DragValue::new(v)).id);
+                    ids.push(ui.add(crate::number::number(v)).id);
                 }
                 ids
             }) && let Some(ids) = r.inner

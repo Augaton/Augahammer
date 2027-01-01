@@ -719,7 +719,7 @@ impl Tool for PathTool {
                 ui.checkbox(&mut s.relink_on_delete, t!("path.relink")).on_hover_text(t!("path.relink_tip")).changed();
             ui.label(t!("path.offset")).on_hover_text(t!("path.offset_tip"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.surface_offset).speed(1.0).range(-1024.0..=1024.0).max_decimals(2))
+                .add(hp_app::number::number(&mut s.surface_offset).speed(1.0).range(-1024.0..=1024.0).max_decimals(2))
                 .on_hover_text(t!("path.offset_tip"))
                 .changed();
             if changed {

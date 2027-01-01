@@ -71,7 +71,7 @@ fn drag(
     range: std::ops::RangeInclusive<f64>,
     decimals: usize,
 ) -> egui::Response {
-    ui.add(egui::DragValue::new(value).speed(speed).range(range).max_decimals(decimals))
+    ui.add(hp_app::number::number(value).speed(speed).range(range).max_decimals(decimals))
 }
 
 impl DisplacementTool {
@@ -307,7 +307,7 @@ impl DisplacementTool {
         hp_app::widgets::collapsing(ui, t!("disp.slope_smooth")).id_salt("hp_disp_slope_smooth").show(ui, |ui| {
             hp_app::widgets::form(ui, "hp_disp_slope_smooth_grid", |ui| {
                 row(ui, t!("disp.erosion_iterations"), t!("disp.slope_smooth_passes_tip"), |ui| {
-                    ui.add(egui::DragValue::new(&mut o.smooth_passes).range(1..=1000))
+                    ui.add(hp_app::number::number(&mut o.smooth_passes).range(1..=1000))
                 });
                 row(ui, t!("disp.strength"), t!("disp.slope_strength_tip"), |ui| {
                     drag(ui, &mut o.smooth_strength, 0.01, 0.0..=1.0, 2)
@@ -376,7 +376,7 @@ impl DisplacementTool {
             ui.label(t!("disp.walk_angle"));
             changed |= ui
                 .add(
-                    egui::DragValue::new(&mut r.disp_walk_angle)
+                    hp_app::number::number(&mut r.disp_walk_angle)
                         .speed(0.1)
                         .range(1.0..=89.0)
                         .max_decimals(2)

@@ -15,6 +15,7 @@ pub mod hover;
 pub mod i18n;
 pub mod model_compiler;
 pub mod native_window;
+pub mod number;
 pub mod os;
 pub mod pick;
 pub mod raytracing_ui;

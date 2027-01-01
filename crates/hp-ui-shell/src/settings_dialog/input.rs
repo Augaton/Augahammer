@@ -101,7 +101,7 @@ impl SettingsPage for InputPage {
                     ui.label(t!(key));
                     changed |= ui
                         .add(
-                            egui::Slider::new(value, TRACKPAD_SPEED_MIN..=TRACKPAD_SPEED_MAX)
+                            hp_app::number::slider(value, TRACKPAD_SPEED_MIN..=TRACKPAD_SPEED_MAX)
                                 .logarithmic(true)
                                 .fixed_decimals(2)
                                 .suffix("×"),

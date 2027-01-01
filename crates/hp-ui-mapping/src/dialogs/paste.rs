@@ -239,7 +239,7 @@ impl PasteSpecialDialog {
         egui::Grid::new("hp_paste_grid").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
             let o = &mut self.opts;
             ui.label(t!("paste.copies"));
-            ui.add(egui::DragValue::new(&mut o.copies).range(1..=MAX_COPIES).speed(0.1));
+            ui.add(hp_app::number::number(&mut o.copies).range(1..=MAX_COPIES).speed(0.1));
             ui.end_row();
             ui.label(t!("paste.offset"));
             ui.horizontal(|ui| {
@@ -249,7 +249,7 @@ impl PasteSpecialDialog {
                         .enumerate()
                 {
                     ui.label(RichText::new(name).color(color).strong());
-                    ui.add(egui::DragValue::new(&mut o.offset[k]).speed(1.0).max_decimals(3));
+                    ui.add(hp_app::number::number(&mut o.offset[k]).speed(1.0).max_decimals(3));
                     if ui.small_button("<").on_hover_text(t!("paste.size_tip")).clicked() {
                         from_clipboard = Some(k);
                     }

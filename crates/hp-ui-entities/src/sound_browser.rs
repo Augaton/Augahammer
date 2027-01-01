@@ -405,7 +405,7 @@ impl SoundBrowser {
             let mut volume = state.settings.browser.volume() * 100.0;
             let value_w = 48.0 + 2.0 * ui.spacing().item_spacing.x;
             ui.spacing_mut().slider_width = (ui.max_rect().right() - ui.cursor().left() - value_w).clamp(40.0, 100.0);
-            let slider = egui::Slider::new(&mut volume, 0.0..=100.0).suffix("%").show_value(true).max_decimals(0);
+            let slider = hp_app::number::slider(&mut volume, 0.0..=100.0).suffix("%").show_value(true).max_decimals(0);
             if ui.add(slider).on_hover_text(t!("entities.sb_volume")).changed() {
                 state.settings.browser.sound_volume = (volume / 100.0).clamp(0.0, 1.0);
                 state.settings_dirty = true;

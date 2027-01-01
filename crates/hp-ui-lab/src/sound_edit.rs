@@ -361,7 +361,7 @@ impl SoundEditorWindow {
                 self.play(false);
             }
             ui.label(t!("snd.volume"));
-            if ui.add(egui::Slider::new(&mut self.volume, 0.0..=1.0).show_value(false)).changed() && playing {
+            if ui.add(hp_app::number::slider(&mut self.volume, 0.0..=1.0).show_value(false)).changed() && playing {
                 self.play(true);
             }
             if ui.button(t!("snd.reset")).clicked()
@@ -393,7 +393,7 @@ impl SoundEditorWindow {
         egui::Grid::new("sound_editor_controls").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
             ui.label(t!("snd.gain"));
             ui.horizontal(|ui| {
-                ui.add(egui::Slider::new(&mut self.edit.gain_db, -40.0..=24.0).suffix(" dB"));
+                ui.add(hp_app::number::slider(&mut self.edit.gain_db, -40.0..=24.0).suffix(" dB"));
                 ui.label(
                     RichText::new(format!("{:.1} dB", db(sound_peak * hp_audio::db_to_gain(self.edit.gain_db))))
                         .weak()
@@ -404,7 +404,7 @@ impl SoundEditorWindow {
             ui.end_row();
             ui.label(t!("snd.normalize"));
             ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut self.normalize_db).range(-30.0..=0.0).speed(0.1).suffix(" dB"));
+                ui.add(hp_app::number::number(&mut self.normalize_db).range(-30.0..=0.0).speed(0.1).suffix(" dB"));
                 if ui.button(t!("snd.normalize_apply")).on_hover_text(t!("snd.normalize_tip")).clicked()
                     && let Some(l) = &self.loaded
                 {
@@ -417,35 +417,35 @@ impl SoundEditorWindow {
             let mut start = self.edit.start;
             let mut stop = end;
             ui.label(t!("snd.start"));
-            if ui.add(egui::DragValue::new(&mut start).range(0.0..=duration).speed(0.005).suffix(" s")).changed() {
+            if ui.add(hp_app::number::number(&mut start).range(0.0..=duration).speed(0.005).suffix(" s")).changed() {
                 self.edit.start = start.min(stop - 0.001).max(0.0);
             }
             ui.end_row();
             ui.label(t!("snd.end"));
-            if ui.add(egui::DragValue::new(&mut stop).range(0.0..=duration).speed(0.005).suffix(" s")).changed() {
+            if ui.add(hp_app::number::number(&mut stop).range(0.0..=duration).speed(0.005).suffix(" s")).changed() {
                 let e = stop.max(self.edit.start + 0.001).min(duration);
                 self.edit.end = if (e - duration).abs() < 1e-4 { None } else { Some(e) };
             }
             ui.end_row();
             ui.label(t!("snd.length"));
             let mut len = self.edit.end.unwrap_or(duration) - self.edit.start;
-            if ui.add(egui::DragValue::new(&mut len).range(0.001..=duration).speed(0.005).suffix(" s")).changed() {
+            if ui.add(hp_app::number::number(&mut len).range(0.001..=duration).speed(0.005).suffix(" s")).changed() {
                 let e = (self.edit.start + len).min(duration);
                 self.edit.end = if (e - duration).abs() < 1e-4 { None } else { Some(e) };
             }
             ui.end_row();
             ui.label(t!("snd.fade_in"));
-            ui.add(egui::DragValue::new(&mut self.edit.fade_in).range(0.0..=duration).speed(0.01).suffix(" s"));
+            ui.add(hp_app::number::number(&mut self.edit.fade_in).range(0.0..=duration).speed(0.01).suffix(" s"));
             ui.end_row();
             ui.label(t!("snd.fade_out"));
-            ui.add(egui::DragValue::new(&mut self.edit.fade_out).range(0.0..=duration).speed(0.01).suffix(" s"));
+            ui.add(hp_app::number::number(&mut self.edit.fade_out).range(0.0..=duration).speed(0.01).suffix(" s"));
             ui.end_row();
             ui.label(t!("snd.loop"));
             ui.horizontal(|ui| {
                 ui.checkbox(&mut self.edit.looped, t!("snd.loop_on")).on_hover_text(t!("snd.loop_tip"));
                 ui.add_enabled(
                     self.edit.looped,
-                    egui::DragValue::new(&mut self.edit.loop_start)
+                    hp_app::number::number(&mut self.edit.loop_start)
                         .range(0.0..=duration)
                         .speed(0.005)
                         .prefix(format!("{} ", t!("snd.loop_start")))

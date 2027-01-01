@@ -12,6 +12,7 @@ pub mod instance_ui;
 mod io_ui;
 mod keyvalues;
 pub mod max_distance;
+mod model_facts;
 pub mod model_import;
 pub mod model_tools;
 mod models;
@@ -35,7 +36,7 @@ mod test_fgd;
 #[cfg(test)]
 mod tests;
 
-pub use cx::{MAX_RECENT_MODELS, ModelPick, model_pick, push_recent_model, recent_models, set_model_pick};
+pub use cx::{ModelPick, model_pick, set_model_pick};
 pub use dialogs::{EntityDialogs, FindMode, KindFilter};
 pub use edit::{
     Applied, ConnField, KeyCleanup, Op, apply, apply_clean_keys, change_class_report, clean_keys, entities_using,

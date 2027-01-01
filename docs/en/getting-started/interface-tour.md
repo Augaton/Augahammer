@@ -101,6 +101,10 @@ Which tabs are present depends on **View > Panels** and on the panels you float.
 
 The object bar and the tabs row each end with a thin divider. The small arrow at its right end collapses that section to a thin bar, and a second click expands it again. Each section keeps its own state between sessions, and collapsing one leaves the others as they are.
 
+## Typing numbers
+
+Click a number field to type in it, or drag it sideways. Every number field accepts a point or a comma (`0.5` or `0,5`) and calculations with `+`, `-`, `*`, `/` and parentheses: `128/3`, `64*2+8`, `(256-16)/2`. The value is applied with `Enter`, `Tab` or a click elsewhere; `Esc` cancels. A text that is not a number leaves the value as it was.
+
 ## Status bar
 
 The bar at the bottom (hide it with **View > Panels > Status bar**) is made of segments. The segments never overlap: the cursor position keeps room for its widest value so far (5 digit, negative and decimal coordinates included), and when the window is narrow the tool hint and the selection shorten (ending with ...) and, if that is not enough, the real dimensions, then the tool hint, then the selection are left out, the cursor position last.

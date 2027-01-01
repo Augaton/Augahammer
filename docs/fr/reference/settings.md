@@ -196,6 +196,8 @@ Navigateurs de textures, de modèles, de sons et de particules, et **Paramètres
 | --- | --- | --- |
 | `favorites` | `[]` | Matériaux favoris. |
 | `recent_materials` | `[]` | Matériaux utilisés récemment (64 au plus). |
+| `favorite_models` | `[]` | Modèles favoris, marqués d'une étoile dans le navigateur de modèles. |
+| `recent_models` | `[]` | Modèles utilisés récemment (16 au plus). |
 | `hide_tool_textures` | `false` | Masque les textures outils dans le navigateur de textures. |
 | `hidden_shaders` | `[]` | Shaders dont les matériaux sont masqués (`vertexlitgeneric` masque les matériaux des modèles). |
 | `only_used_in_map` | `false` | N'affiche que les matériaux utilisés dans la map. |
@@ -284,6 +286,8 @@ Navigateurs de textures, de modèles, de sons et de particules, et **Paramètres
 | `show_history` | `false` | Onglet de l'historique des modifications. |
 | `layouts` | `{}` | Dispositions enregistrées (**Fenêtre > Disposition > Enregistrer la disposition...**), 32 au plus : `quadrants`, `split_x`, `split_y`, `maximized`, `panels`. |
 | `open_in_new_tab` | `true` | Les maps ouvertes ont leur propre onglet (désactivé : elles remplacent la map actuelle). |
+| `reopen_maps` | `true` | Rouvre les maps de la dernière session au démarrage. |
+| `session_maps` | `[]` | Maps de la dernière session : les onglets dans leur ordre, puis celui affiché. Écrit par Hammer Pro. |
 | `team_live_edits` | `true` | Team Mapping : envoyer les coups de pinceau et déplacements aux autres participants pendant qu'ils se font (désactivé : seulement à la fin). Voir [Team Mapping](../features/team-mapping.md). |
 | `team_share_scripts` | `true` | Hôte Team Mapping : partager les entités et entrées de script et de commande (`lua_run`, `logic_script`, `point_servercommand`, `point_clientcommand`, `Command`, `RunScriptCode`, `RunScriptFile`, `RunPassedCode`). Désactivé : l'hôte garde les siennes sur son PC et refuse celles que les autres ajoutent ou modifient. Voir [Team Mapping](../features/team-mapping.md). |
 

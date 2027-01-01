@@ -617,7 +617,7 @@ impl CompileDialog {
                 let slider = ui
                     .add_enabled(
                         s.finish_sound,
-                        egui::Slider::new(&mut percent, 0.0..=100.0)
+                        hp_app::number::slider(&mut percent, 0.0..=100.0)
                             .suffix(" %")
                             .text(t!("compile.finish_sound_volume")),
                     )
@@ -659,7 +659,7 @@ impl CompileDialog {
                     s.threads = if auto { None } else { Some(auto_n) };
                 }
                 if let Some(t) = &mut s.threads {
-                    ui.add(egui::DragValue::new(t).range(1..=256).speed(0.2));
+                    ui.add(hp_app::number::number(t).range(1..=256).speed(0.2));
                 }
             });
             ui.checkbox(&mut s.low_priority, t!("compile.low_priority")).on_hover_text(t!("compile.low_priority_tip"));

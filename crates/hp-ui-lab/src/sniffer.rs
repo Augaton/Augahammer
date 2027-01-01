@@ -548,7 +548,7 @@ impl SnifferWindow {
                             (t!("sniffer.poll"), &mut s.poll_secs, 1, 60),
                         ] {
                             ui.label(label);
-                            dirty |= ui.add(egui::DragValue::new(value).range(min..=max).suffix(" s")).changed();
+                            dirty |= ui.add(hp_app::number::number(value).range(min..=max).suffix(" s")).changed();
                             ui.end_row();
                         }
                     });

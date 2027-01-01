@@ -21,7 +21,7 @@ Le thème clair ou sombre choisi est appliqué dès le démarrage, indépendamme
 | **Langue** | Langue de l'interface : English, Français ou Русский. Appliquée tout de suite. | la langue du système au premier démarrage |
 | **Thème** | **Sombre** ou **Clair**. Appliqué tout de suite. Clé `ui.theme`. | Sombre |
 | **Couleur d'accent** | **Noir et blanc** (pas d'accent), une des huit pastilles (bleu, orange, vert, violet, rouge, rose, cyan, jaune), ou une **Couleur personnalisée** choisie au sélecteur. Elle colore les surlignages, l'outil actif et la sélection dans l'interface. Clé `ui.accent_color`. | Noir et blanc |
-| **Échelle de l'interface** | Taille de toute l'interface, de 0,75x à 2x par pas de 0,05. Appliquée quand vous relâchez le curseur. Le bouton **1x** la remet à zéro. Clé `ui.ui_scale`. | 1x |
+| **Échelle de l'interface** | Taille de toute l'interface, de 0,75x à 2x par pas de 0,05. Appliquée quand vous relâchez le curseur. `Ctrl+=` ou `Ctrl++` l'agrandit, `Ctrl+-` la réduit (par pas de 0,1) et `Ctrl+0` revient à 1x, depuis n'importe où. Le bouton **1x** la remet aussi à zéro. Clé `ui.ui_scale`. | 1x |
 | **Afficher les images par seconde** | Affiche le nombre d'images par seconde. Clé `view.show_fps`. | désactivé |
 | **Cadres de fenêtre natifs** | Voir [Cadres de fenêtre](window-frames.md). | désactivé |
 

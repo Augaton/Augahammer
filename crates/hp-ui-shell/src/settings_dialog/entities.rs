@@ -44,16 +44,18 @@ impl SettingsPage for EntitiesPage {
         heading(ui, t!("shell.entities.face_edit"));
         super::form_grid(ui, "hp_shell_entities_face_edit").show(ui, |ui| {
             ui.label(t!("shell.entities.decimals"));
-            changed |= ui.add(egui::DragValue::new(&mut e.texture_decimals).range(0..=6)).changed();
+            changed |= ui.add(hp_app::number::number(&mut e.texture_decimals).range(0..=6)).changed();
             ui.end_row();
             ui.label(t!("shell.entities.shift_step"));
             changed |= ui
-                .add(egui::DragValue::new(&mut e.texture_shift_step).range(0.01..=64.0).speed(0.05).max_decimals(2))
+                .add(hp_app::number::number(&mut e.texture_shift_step).range(0.01..=64.0).speed(0.05).max_decimals(2))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.entities.scale_step"));
             changed |= ui
-                .add(egui::DragValue::new(&mut e.texture_scale_step).range(0.0005..=1.0).speed(0.0005).max_decimals(4))
+                .add(
+                    hp_app::number::number(&mut e.texture_scale_step).range(0.0005..=1.0).speed(0.0005).max_decimals(4),
+                )
                 .changed();
             ui.end_row();
         });
@@ -104,11 +106,11 @@ impl SettingsPage for EntitiesPage {
             .changed();
         super::form_grid(ui, "hp_shell_entities_browsers").show(ui, |ui| {
             ui.label(t!("shell.entities.tile"));
-            changed |= ui.add(egui::Slider::new(&mut b.tile_size, 48.0..=256.0).step_by(8.0)).changed();
+            changed |= ui.add(hp_app::number::slider(&mut b.tile_size, 48.0..=256.0).step_by(8.0)).changed();
             ui.end_row();
             ui.label(t!("shell.entities.volume"));
             let mut volume = b.volume() * 100.0;
-            if ui.add(egui::Slider::new(&mut volume, 0.0..=100.0).suffix("%").max_decimals(0)).changed() {
+            if ui.add(hp_app::number::slider(&mut volume, 0.0..=100.0).suffix("%").max_decimals(0)).changed() {
                 b.sound_volume = volume / 100.0;
                 changed = true;
             }

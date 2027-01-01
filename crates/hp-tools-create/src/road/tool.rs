@@ -824,7 +824,7 @@ impl RoadTool {
     }
 
     fn number(ui: &mut Ui, v: &mut f64, range: std::ops::RangeInclusive<f64>, tip: &str) {
-        ui.add(egui::DragValue::new(v).speed(0.5).range(range).max_decimals(2)).on_hover_text(tip);
+        ui.add(hp_app::number::number(v).speed(0.5).range(range).max_decimals(2)).on_hover_text(tip);
     }
 
     fn line_combo(ui: &mut Ui, salt: &str, kind: &mut LineKind) {
@@ -898,7 +898,7 @@ impl RoadTool {
                 egui::Grid::new("hp_road_grid").num_columns(2).spacing([10.0, 4.0]).show(ui, |ui| {
                     let mut lanes = m.lanes;
                     ui.label(t!("road.lanes")).on_hover_text(t!("road.lanes_tip"));
-                    ui.add(egui::DragValue::new(&mut lanes).range(1..=MAX_LANES).speed(0.1))
+                    ui.add(hp_app::number::number(&mut lanes).range(1..=MAX_LANES).speed(0.1))
                         .on_hover_text(t!("road.lanes_tip"));
                     m.lanes = lanes;
                     ui.end_row();
@@ -922,7 +922,7 @@ impl RoadTool {
                         .on_hover_text(t!("road.optimize_tip"));
                     ui.end_row();
                     ui.label(t!("create.block.tex_scale")).on_hover_text(t!("create.block.tex_scale_tip"));
-                    ui.add(egui::DragValue::new(&mut m.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3))
+                    ui.add(hp_app::number::number(&mut m.tex_scale).speed(0.01).range(0.01..=64.0).max_decimals(3))
                         .on_hover_text(t!("create.block.tex_scale_tip"));
                     ui.end_row();
                     Self::material_row(
@@ -1304,7 +1304,7 @@ impl Tool for RoadTool {
             Self::layout_ui(ui, m);
             ui.label(t!("road.lanes")).on_hover_text(t!("road.lanes_tip"));
             let mut lanes = m.lanes;
-            ui.add(egui::DragValue::new(&mut lanes).range(1..=MAX_LANES).speed(0.1))
+            ui.add(hp_app::number::number(&mut lanes).range(1..=MAX_LANES).speed(0.1))
                 .on_hover_text(t!("road.lanes_tip"));
             m.lanes = lanes;
             ui.label(t!("road.lane_width")).on_hover_text(t!("road.lane_width_tip"));
@@ -1361,7 +1361,7 @@ impl Tool for RoadTool {
                 for axis in 0..3 {
                     if ui
                         .add(
-                            egui::DragValue::new(&mut point[axis])
+                            hp_app::number::number(&mut point[axis])
                                 .prefix(["X ", "Y ", "Z "][axis])
                                 .speed(0.5)
                                 .range(-MAX_BASE_Z..=MAX_BASE_Z)

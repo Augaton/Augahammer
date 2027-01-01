@@ -1444,11 +1444,10 @@ impl UvEditor {
                         let r = ui
                             .add_enabled(
                                 now.is_some(),
-                                egui::DragValue::new(&mut a)
+                                hp_app::number::number(&mut a)
                                     .speed(0.5)
                                     .range(-180.0..=180.0)
                                     .max_decimals(2)
-                                    .update_while_editing(false)
                                     .suffix("°"),
                             )
                             .on_hover_text(t!("tex.uv.edge_angle_tip"));
@@ -1470,7 +1469,7 @@ impl UvEditor {
                         if ui.button(t!("tex.uv.fit_edge")).on_hover_text(t!("tex.uv.fit_edge_tip")).clicked() {
                             op = Some(PickOp::Edge(EdgeOp::Fit(axis, self.fit_tiles)));
                         }
-                        ui.add(egui::DragValue::new(&mut self.fit_tiles).range(0.25..=64.0).speed(0.05).suffix(" x"));
+                        ui.add(hp_app::number::number(&mut self.fit_tiles).range(0.25..=64.0).speed(0.05).suffix(" x"));
                     });
                     ui.label(egui::RichText::new(t!("tex.uv.edge_help")).small().weak());
                 }

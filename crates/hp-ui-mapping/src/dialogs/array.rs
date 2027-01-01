@@ -132,9 +132,9 @@ impl ArrayDialog {
                 ui.checkbox(&mut self.enabled[k], *name).on_hover_text(t!("array.axis_tip"));
                 ui.add_enabled(
                     self.enabled[k],
-                    egui::DragValue::new(&mut self.counts[k]).range(1..=MAX_ARRAY_AXIS_COUNT).speed(0.1),
+                    hp_app::number::number(&mut self.counts[k]).range(1..=MAX_ARRAY_AXIS_COUNT).speed(0.1),
                 );
-                ui.add_enabled(self.enabled[k], egui::DragValue::new(&mut self.gaps[k]).speed(1.0).max_decimals(3));
+                ui.add_enabled(self.enabled[k], hp_app::number::number(&mut self.gaps[k]).speed(1.0).max_decimals(3));
                 let step = match &plan {
                     Ok(p) if self.enabled[k] => format!("{}", (p.steps[k] * 1000.0).round() / 1000.0),
                     _ => String::new(),

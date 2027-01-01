@@ -21,7 +21,7 @@ The selected light or dark theme is applied from startup, independently of the o
 | **Language** | Language of the interface: English, Français or Русский. Applied at once. | the system language at first start |
 | **Theme** | **Dark** or **Light**. Applied at once. Key `ui.theme`. | Dark |
 | **Accent color** | **Black and white** (no accent), one of eight swatches (blue, orange, green, purple, red, pink, cyan, yellow), or a **Custom color** from the color picker. It colors highlights, the active tool and the selection of the interface. Key `ui.accent_color`. | Black and white |
-| **Interface scale** | Size of the whole interface, 0.75x to 2x by steps of 0.05. Applied when you release the slider. The **1x** button resets it. Key `ui.ui_scale`. | 1x |
+| **Interface scale** | Size of the whole interface, 0.75x to 2x by steps of 0.05. Applied when you release the slider. `Ctrl+=` or `Ctrl++` makes it larger, `Ctrl+-` smaller (by steps of 0.1) and `Ctrl+0` brings back 1x, from anywhere. The **1x** button resets it too. Key `ui.ui_scale`. | 1x |
 | **Show frame rate** | Shows the frame rate. Key `view.show_fps`. | off |
 | **Native window frames** | See [Window frames](window-frames.md). | off |
 

@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 pub struct BrowserSettings {
     pub favorites: Vec<String>,
     pub recent_materials: Vec<String>,
+    pub favorite_models: Vec<String>,
+    pub recent_models: Vec<String>,
     pub hide_tool_textures: bool,
     pub hidden_shaders: Vec<String>,
     pub only_used_in_map: bool,
@@ -30,6 +32,8 @@ impl Default for BrowserSettings {
         Self {
             favorites: Vec::new(),
             recent_materials: Vec::new(),
+            favorite_models: Vec::new(),
+            recent_models: Vec::new(),
             hide_tool_textures: false,
             hidden_shaders: Vec::new(),
             only_used_in_map: false,
@@ -51,6 +55,29 @@ impl Default for BrowserSettings {
 
 impl BrowserSettings {
     pub const TILE_RANGE: std::ops::RangeInclusive<f32> = 48.0..=256.0;
+    pub const MAX_RECENT_MODELS: usize = 16;
+
+    pub fn push_recent_model(&mut self, path: &str) {
+        let path = path.trim();
+        if path.is_empty() {
+            return;
+        }
+        self.recent_models.retain(|p| !p.eq_ignore_ascii_case(path));
+        self.recent_models.insert(0, path.to_owned());
+        self.recent_models.truncate(Self::MAX_RECENT_MODELS);
+    }
+
+    pub fn is_favorite_model(&self, path: &str) -> bool {
+        self.favorite_models.iter().any(|f| f.eq_ignore_ascii_case(path))
+    }
+
+    pub fn toggle_favorite_model(&mut self, path: &str) {
+        if self.is_favorite_model(path) {
+            self.favorite_models.retain(|f| !f.eq_ignore_ascii_case(path));
+        } else {
+            self.favorite_models.push(path.to_owned());
+        }
+    }
 
     pub fn volume(&self) -> f32 {
         if self.sound_volume.is_finite() { self.sound_volume.clamp(0.0, 1.0) } else { 0.8 }
@@ -154,6 +181,31 @@ fn positive_or(v: f64, fallback: f64, max: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recent_models_are_unique_and_bounded() {
+        let mut b = BrowserSettings::default();
+        for path in ["models/a.mdl", "models/b.mdl", "MODELS/A.MDL", "  "] {
+            b.push_recent_model(path);
+        }
+        assert_eq!(b.recent_models, ["MODELS/A.MDL", "models/b.mdl"]);
+        for i in 0..40 {
+            b.push_recent_model(&format!("models/{i}.mdl"));
+        }
+        assert_eq!(b.recent_models.len(), BrowserSettings::MAX_RECENT_MODELS);
+        assert_eq!(b.recent_models[0], "models/39.mdl");
+    }
+
+    #[test]
+    fn favorite_models_survive_the_settings_file() {
+        let mut b = BrowserSettings::default();
+        b.toggle_favorite_model("models/a.mdl");
+        b.toggle_favorite_model("models/b.mdl");
+        let mut b: BrowserSettings = toml::from_str(&toml::to_string(&b).unwrap()).unwrap();
+        assert!(b.is_favorite_model("Models/A.mdl"));
+        b.toggle_favorite_model("Models/A.mdl");
+        assert_eq!(b.favorite_models, ["models/b.mdl"]);
+    }
 
     #[test]
     fn old_files_load_with_defaults() {

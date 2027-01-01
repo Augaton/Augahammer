@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
-use egui::{DragValue, Event, Id, Popup, RichText, ScrollArea, Ui, vec2};
+use egui::{Event, Id, Popup, RichText, ScrollArea, Ui, vec2};
 use hp_app::actions::{Action, KeyBindings, clipboard_event_shortcut, key_label, shortcut_from_event};
+use hp_app::number::{multi_number, parse_number};
 use hp_app::{t, tf, theme};
 use hp_editor::Id as EntityId;
 use hp_fgd::{IoDef, ResolvedFgd};
@@ -461,10 +462,10 @@ impl IoEditor {
 
             ui.add_sized(vec2(label_w, 18.0), egui::Label::new(t!("entities.delay_seconds")).truncate());
             let mut delay = first_delay;
-            let dv = DragValue::new(&mut delay).speed(0.05).range(0.0..=3600.0).max_decimals(3).suffix(" s");
-            let resp = ui.add(dv);
-            let resp = if delay_same { resp } else { resp.on_hover_text(multiple) };
-            if resp.changed() {
+            let (_, edited) = multi_number(ui, field_w, !delay_same, &mut delay, |dv| {
+                dv.speed(0.05).range(0.0..=3600.0).max_decimals(3).suffix(" s")
+            });
+            if edited {
                 ops.push(Op::ConnEdit { rows: refs.clone(), field: ConnField::Delay(delay), merge: true });
             }
             ui.end_row();
@@ -472,21 +473,21 @@ impl IoEditor {
             ui.add_sized(vec2(label_w, 18.0), egui::Label::new(t!("entities.refires")).truncate());
             let mut times = first_times.clamp(-1, crate::edit::MAX_TIMES);
             let always = t!("entities.refire_always");
-            let dv = DragValue::new(&mut times)
-                .speed(0.1)
-                .range(-1..=crate::edit::MAX_TIMES)
-                .custom_formatter(move |v, _| if v < 0.0 { always.to_owned() } else { format!("{v:.0}") })
-                .custom_parser(|s| {
-                    let s = s.trim();
-                    if s.is_empty() || s.starts_with('-') || s.eq_ignore_ascii_case(always) {
-                        Some(-1.0)
-                    } else {
-                        s.parse::<f64>().ok().filter(|v| v.is_finite()).map(f64::round)
-                    }
-                });
-            let resp = ui.add(dv).on_hover_text(t!("entities.refires_tip"));
-            let resp = if times_same { resp } else { resp.on_hover_text(multiple) };
-            if resp.changed() {
+            let (resp, edited) = multi_number(ui, field_w, !times_same, &mut times, |dv| {
+                dv.speed(0.1)
+                    .range(-1..=crate::edit::MAX_TIMES)
+                    .custom_formatter(move |v, _| if v < 0.0 { always.to_owned() } else { format!("{v:.0}") })
+                    .custom_parser(|s| {
+                        let s = s.trim();
+                        if s.is_empty() || s.starts_with('-') || s.eq_ignore_ascii_case(always) {
+                            Some(-1.0)
+                        } else {
+                            parse_number(s).map(f64::round)
+                        }
+                    })
+            });
+            resp.on_hover_text(t!("entities.refires_tip"));
+            if edited {
                 let times = if times == 0 { if first_times > 0 { -1 } else { 1 } } else { times };
                 ops.push(Op::ConnEdit { rows: refs.clone(), field: ConnField::Times(times), merge: true });
             }

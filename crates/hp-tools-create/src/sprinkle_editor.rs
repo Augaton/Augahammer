@@ -162,7 +162,7 @@ impl SprinkleEditor {
             ui.label(t!("sprinkle.editor.grid")).on_hover_text(t!("sprinkle.editor.grid_tip"));
             ui.horizontal(|ui| {
                 for v in &mut draft.grid {
-                    ui.add(egui::DragValue::new(v).range(1.0..=16384.0).speed(1.0))
+                    ui.add(hp_app::number::number(v).range(1.0..=16384.0).speed(1.0))
                         .on_hover_text(t!("sprinkle.editor.grid_tip"));
                 }
             });
@@ -348,7 +348,7 @@ fn entries_ui(ui: &mut egui::Ui, state: &mut AppState, draft: &mut SprinkleDraft
                                 None => e.keyvalues.insert(0, ("model".to_owned(), text)),
                             }
                         }
-                        ui.add(egui::DragValue::new(&mut e.weight).range(0.0..=1000.0).speed(0.1))
+                        ui.add(hp_app::number::number(&mut e.weight).range(0.0..=1000.0).speed(0.1))
                             .on_hover_text(t!("sprinkle.editor.weight_tip"));
                         let share = if total > 0.0 { e.weight.max(0.0) / total * 100.0 } else { 0.0 };
                         ui.label(RichText::new(format!("{share:.0} %")).weak());

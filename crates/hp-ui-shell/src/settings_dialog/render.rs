@@ -58,28 +58,28 @@ impl SettingsPage for RenderPage {
         super::form_grid(ui, "hp_shell_render_3d").show(ui, |ui| {
             ui.label(t!("shell.render.near_plane"));
             changed |= ui
-                .add(egui::DragValue::new(&mut r.near_plane).range(0.5..=16.0).speed(0.1).fixed_decimals(1))
+                .add(hp_app::number::number(&mut r.near_plane).range(0.5..=16.0).speed(0.1).fixed_decimals(1))
                 .on_hover_text(t!("shell.render.near_plane_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.render.model_distance"));
             changed |= ui
-                .add(egui::DragValue::new(&mut r.model_distance).range(0.0..=65536.0).speed(16.0))
+                .add(hp_app::number::number(&mut r.model_distance).range(0.0..=65536.0).speed(16.0))
                 .on_hover_text(t!("shell.render.model_distance_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.render.grid_3d_opacity"));
-            changed |= ui.add(egui::Slider::new(&mut r.grid_3d_opacity, 0.05..=1.0)).changed();
+            changed |= ui.add(hp_app::number::slider(&mut r.grid_3d_opacity, 0.05..=1.0)).changed();
             ui.end_row();
             ui.label(t!("shell.render.cull_radius"));
             changed |= ui
-                .add(egui::DragValue::new(&mut r.cull_radius).range(256.0..=65536.0).speed(32.0))
+                .add(hp_app::number::number(&mut r.cull_radius).range(256.0..=65536.0).speed(32.0))
                 .on_hover_text(t!("shell.render.cull_radius_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.render.light_shadows"));
             changed |= ui
-                .add(egui::DragValue::new(&mut r.light_shadows).range(0..=hp_render::MAX_SHADOWED_LIGHTS))
+                .add(hp_app::number::number(&mut r.light_shadows).range(0..=hp_render::MAX_SHADOWED_LIGHTS))
                 .on_hover_text(t!("shell.render.light_shadows_tip"))
                 .changed();
             ui.end_row();
@@ -163,7 +163,7 @@ impl SettingsPage for RenderPage {
             changed |= ui
                 .add_enabled(
                     r.tone_mapping == ToneModeSetting::Fixed,
-                    egui::DragValue::new(&mut r.exposure).range(0.05..=16.0).speed(0.02).fixed_decimals(2),
+                    hp_app::number::number(&mut r.exposure).range(0.05..=16.0).speed(0.02).fixed_decimals(2),
                 )
                 .on_hover_text(t!("shell.render.exposure_tip"))
                 .changed();
@@ -172,7 +172,7 @@ impl SettingsPage for RenderPage {
             changed |= ui
                 .add_enabled(
                     r.tone_mapping == ToneModeSetting::Auto,
-                    egui::DragValue::new(&mut r.exposure_min).range(0.05..=16.0).speed(0.02).fixed_decimals(2),
+                    hp_app::number::number(&mut r.exposure_min).range(0.05..=16.0).speed(0.02).fixed_decimals(2),
                 )
                 .on_hover_text(t!("shell.render.exposure_min_tip"))
                 .changed();
@@ -181,7 +181,7 @@ impl SettingsPage for RenderPage {
             changed |= ui
                 .add_enabled(
                     r.tone_mapping == ToneModeSetting::Auto,
-                    egui::DragValue::new(&mut r.exposure_max).range(0.05..=16.0).speed(0.02).fixed_decimals(2),
+                    hp_app::number::number(&mut r.exposure_max).range(0.05..=16.0).speed(0.02).fixed_decimals(2),
                 )
                 .on_hover_text(t!("shell.render.exposure_max_tip"))
                 .changed();
@@ -190,7 +190,7 @@ impl SettingsPage for RenderPage {
             changed |= ui
                 .add_enabled(
                     r.tone_mapping != ToneModeSetting::Off,
-                    egui::DragValue::new(&mut r.bloom).range(0.0..=8.0).speed(0.02).fixed_decimals(2),
+                    hp_app::number::number(&mut r.bloom).range(0.0..=8.0).speed(0.02).fixed_decimals(2),
                 )
                 .on_hover_text(t!("shell.render.bloom_tip"))
                 .changed();
@@ -258,15 +258,15 @@ impl SettingsPage for RenderPage {
                 });
             ui.end_row();
             ui.label(t!("shell.render.fill_opacity"));
-            changed |= ui.add(egui::Slider::new(&mut r.fill_selected_2d_opacity, 0.02..=0.6)).changed();
+            changed |= ui.add(hp_app::number::slider(&mut r.fill_selected_2d_opacity, 0.02..=0.6)).changed();
             ui.end_row();
             ui.label(t!("shell.render.icon_size"));
             changed |=
-                ui.add(egui::Slider::new(&mut r.icons_in_2d_px, 8.0..=48.0).step_by(1.0).suffix(" px")).changed();
+                ui.add(hp_app::number::slider(&mut r.icons_in_2d_px, 8.0..=48.0).step_by(1.0).suffix(" px")).changed();
             ui.end_row();
             ui.label(t!("shell.render.grid_min_px"));
             changed |= ui
-                .add(egui::Slider::new(&mut r.grid_min_px, 2.0..=32.0).step_by(1.0).suffix(" px"))
+                .add(hp_app::number::slider(&mut r.grid_min_px, 2.0..=32.0).step_by(1.0).suffix(" px"))
                 .on_hover_text(t!("shell.render.grid_min_px_tip"))
                 .changed();
             ui.end_row();
@@ -346,7 +346,7 @@ impl SettingsPage for RenderPage {
             ui.label(t!("shell.render.walk_angle")).on_hover_text(t!("shell.render.walk_angle_tip"));
             changed |= ui
                 .add(
-                    egui::DragValue::new(&mut r.disp_walk_angle)
+                    hp_app::number::number(&mut r.disp_walk_angle)
                         .speed(0.1)
                         .range(1.0..=89.0)
                         .max_decimals(2)
@@ -361,25 +361,25 @@ impl SettingsPage for RenderPage {
         super::form_grid(ui, "hp_shell_render_fps").show(ui, |ui| {
             ui.label(t!("shell.render.max_fps"));
             changed |= ui
-                .add(egui::DragValue::new(&mut r.max_fps).range(0..=1000))
+                .add(hp_app::number::number(&mut r.max_fps).range(0..=1000))
                 .on_hover_text(t!("shell.render.max_fps_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.render.unfocused_fps"));
             changed |= ui
-                .add(egui::DragValue::new(&mut r.unfocused_fps).range(0..=1000))
+                .add(hp_app::number::number(&mut r.unfocused_fps).range(0..=1000))
                 .on_hover_text(t!("shell.render.unfocused_fps_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.render.animation_fps"));
             changed |= ui
-                .add(egui::DragValue::new(&mut r.animation_fps).range(0..=hp_app::settings::MAX_ANIMATION_FPS))
+                .add(hp_app::number::number(&mut r.animation_fps).range(0..=hp_app::settings::MAX_ANIMATION_FPS))
                 .on_hover_text(t!("shell.render.animation_fps_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.render.animation_idle"));
             changed |= ui
-                .add(egui::DragValue::new(&mut r.animation_idle_pause_s).range(0..=86_400).suffix(" s"))
+                .add(hp_app::number::number(&mut r.animation_idle_pause_s).range(0..=86_400).suffix(" s"))
                 .on_hover_text(t!("shell.render.animation_idle_tip"))
                 .changed();
             ui.end_row();
@@ -417,7 +417,7 @@ impl SettingsPage for RenderPage {
             ui.label(t!("shell.render.vram_budget"));
             changed |= ui
                 .add(
-                    egui::DragValue::new(&mut r.vram_budget_mb)
+                    hp_app::number::number(&mut r.vram_budget_mb)
                         .range(0..=hp_app::settings::MAX_VRAM_BUDGET_MB)
                         .speed(16.0)
                         .suffix(" MB")
@@ -485,7 +485,7 @@ impl SettingsPage for RenderPage {
             ui.label(t!("shell.render.render_scale"));
             changed |= ui
                 .add(
-                    egui::Slider::new(&mut r.render_scale, 0.25..=1.0)
+                    hp_app::number::slider(&mut r.render_scale, 0.25..=1.0)
                         .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
                 )
                 .on_hover_text(t!("shell.render.render_scale_tip"))

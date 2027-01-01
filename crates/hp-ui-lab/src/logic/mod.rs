@@ -889,7 +889,7 @@ impl LogicalView {
                     ui.add(egui::TextEdit::singleline(&mut link.param).desired_width(200.0));
                     ui.end_row();
                     ui.label(t!("lab.logic.delay"));
-                    ui.add(egui::DragValue::new(&mut link.delay).range(0.0..=3600.0).speed(0.05).suffix(" s"));
+                    ui.add(hp_app::number::number(&mut link.delay).range(0.0..=3600.0).speed(0.05).suffix(" s"));
                     ui.end_row();
                     ui.label("");
                     ui.checkbox(&mut link.once, t!("lab.logic.once"));

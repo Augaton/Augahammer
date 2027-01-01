@@ -239,6 +239,9 @@ Keys that are not actions (flying the 3D camera with `W A S D`, mouse gestures, 
 | Maximize window | `toggle_fullscreen` | `F11` |  |  |
 | Zoom 2D views in | `zoom_2d_in` | `+` |  |  |
 | Zoom 2D views out | `zoom_2d_out` | `-` |  |  |
+| Larger interface | `ui_scale_up` | `Ctrl++` |  |  |
+| Smaller interface | `ui_scale_down` | `Ctrl+-` |  |  |
+| Interface at its normal size | `ui_scale_reset` | `Ctrl+0` |  |  |
 | Reset view splits | `reset_view_splits` |  | `Ctrl+A` | `Ctrl+A` |
 | Shorter draw distance | `far_plane_closer` |  |  |  |
 | Longer draw distance | `far_plane_farther` |  |  |  |

@@ -13,7 +13,7 @@ pub fn rotate_row(ui: &mut Ui, state: &mut AppState) {
     let mut target = None;
     ui.horizontal(|ui| {
         ui.label(t!("shell.grid.rotate"));
-        let drag = egui::DragValue::new(&mut angle).speed(0.5).range(-360.0..=360.0).max_decimals(4).suffix("°");
+        let drag = hp_app::number::number(&mut angle).speed(0.5).range(-360.0..=360.0).max_decimals(4).suffix("°");
         if ui.add(drag).on_hover_text(tf!("shell.grid.rotate_tip", view_name(kind))).changed() {
             target = Some(angle);
         }

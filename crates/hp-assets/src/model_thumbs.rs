@@ -14,11 +14,25 @@ use crate::util::model_key;
 pub(crate) const THUMB_VIEW: u32 = 1;
 const THUMB_OBJECT: u32 = 10;
 const THUMB_PX: u32 = 160;
+const LARGE_PX: u32 = 512;
 const MAX_THUMBS: usize = 768;
+const MAX_LARGE_THUMBS: usize = 8;
 const MAX_JOBS: usize = 8;
 const RENDERS_PER_FRAME: usize = 3;
 const TEXTURE_WAIT: Duration = Duration::from_secs(4);
 const STALE_FRAMES: u64 = 3;
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+struct Key {
+    path: String,
+    large: bool,
+}
+
+impl Key {
+    fn px(&self) -> u32 {
+        if self.large { LARGE_PX } else { THUMB_PX }
+    }
+}
 
 enum Entry {
     Ready { texture: egui::TextureId, gpu: wgpu::Texture, used: u64 },
@@ -26,7 +40,7 @@ enum Entry {
 }
 
 struct Job {
-    key: String,
+    key: Key,
     loaded_for_thumb: bool,
     model: Option<(ModelId, Vec<String>, (Vec3, Vec3))>,
     started: Instant,
@@ -35,8 +49,8 @@ struct Job {
 #[derive(Default)]
 pub(crate) struct ModelThumbs {
     generation: u64,
-    map: AHashMap<String, Entry>,
-    wanted: AHashMap<String, u64>,
+    map: AHashMap<Key, Entry>,
+    wanted: AHashMap<Key, u64>,
     jobs: Vec<Job>,
     frame: u64,
     to_free: Vec<egui::TextureId>,
@@ -44,13 +58,13 @@ pub(crate) struct ModelThumbs {
 }
 
 impl AssetManager {
-    pub(crate) fn model_thumbnail_impl(&mut self, ctx: &egui::Context, path: &str) -> ThumbState {
-        let key = model_key(path);
+    pub(crate) fn model_thumbnail_impl(&mut self, ctx: &egui::Context, path: &str, large: bool) -> ThumbState {
+        let key = Key { path: model_key(path), large };
         let t = &mut self.model_thumbs;
         match t.map.get_mut(&key) {
             Some(Entry::Ready { texture, used, .. }) => {
                 *used = t.frame;
-                ThumbState::Ready { texture: *texture, size: [THUMB_PX, THUMB_PX] }
+                ThumbState::Ready { texture: *texture, size: [key.px(); 2] }
             }
             Some(Entry::Missing) => ThumbState::Missing,
             None => {
@@ -65,7 +79,7 @@ impl AssetManager {
     }
 
     pub(crate) fn model_thumbnail_texture(&self, path: &str) -> Option<wgpu::Texture> {
-        match self.model_thumbs.map.get(&model_key(path))? {
+        match self.model_thumbs.map.get(&Key { path: model_key(path), large: false })? {
             Entry::Ready { gpu, .. } => Some(gpu.clone()),
             Entry::Missing => None,
         }
@@ -95,11 +109,12 @@ impl AssetManager {
             let next = t
                 .wanted
                 .iter()
-                .filter(|(k, _)| !t.map.contains_key(*k) && !t.jobs.iter().any(|j| &j.key == *k))
-                .max_by_key(|(_, f)| **f)
+                // One job per model: the two sizes share the data that the first one loads and drops.
+                .filter(|(k, _)| !t.map.contains_key(*k) && !t.jobs.iter().any(|j| j.key.path == k.path))
+                .max_by_key(|(k, f)| (k.large, **f))
                 .map(|(k, _)| k.clone());
             let Some(key) = next else { break };
-            let loaded_for_thumb = !self.models.map.contains_key(&key);
+            let loaded_for_thumb = !self.models.map.contains_key(&key.path);
             self.model_thumbs.jobs.push(Job { key, loaded_for_thumb, model: None, started: Instant::now() });
         }
         let mut rendered = 0;
@@ -107,7 +122,7 @@ impl AssetManager {
         let mut keep = Vec::with_capacity(jobs.len());
         for mut job in jobs {
             if job.model.is_none() {
-                match self.model_data(&job.key) {
+                match self.model_data(&job.key.path) {
                     Some(data) => {
                         job.model = self.thumb_build(&data);
                         job.started = Instant::now();
@@ -118,7 +133,7 @@ impl AssetManager {
                         }
                     }
                     None => {
-                        if matches!(self.models.map.get(&job.key), Some(crate::models::ModelEntry::Failed(_))) {
+                        if matches!(self.models.map.get(&job.key.path), Some(crate::models::ModelEntry::Failed(_))) {
                             self.model_thumbs.map.insert(job.key.clone(), Entry::Missing);
                             self.drop_thumb_data(&job);
                         } else if self.model_thumbs.wanted.contains_key(&job.key) {
@@ -174,23 +189,26 @@ impl AssetManager {
 
     fn evict_model_thumbs(&mut self) {
         let t = &mut self.model_thumbs;
-        let ready = t.map.values().filter(|e| matches!(e, Entry::Ready { .. })).count();
         let max = if t.max == 0 { MAX_THUMBS } else { t.max };
-        if ready <= max {
-            return;
-        }
-        let mut by_age: Vec<(u64, String)> = t
-            .map
-            .iter()
-            .filter_map(|(k, e)| match e {
-                Entry::Ready { used, .. } => Some((*used, k.clone())),
-                Entry::Missing => None,
-            })
-            .collect();
-        by_age.sort_unstable();
-        for (_, k) in by_age.into_iter().take(ready - max) {
-            if let Some(Entry::Ready { texture, .. }) = t.map.remove(&k) {
-                t.to_free.push(texture);
+        for (large, max) in [(false, max), (true, max.min(MAX_LARGE_THUMBS))] {
+            let of_size = |k: &Key, e: &Entry| k.large == large && matches!(e, Entry::Ready { .. });
+            let ready = t.map.iter().filter(|(k, e)| of_size(k, e)).count();
+            if ready <= max {
+                continue;
+            }
+            let mut by_age: Vec<(u64, Key)> = t
+                .map
+                .iter()
+                .filter_map(|(k, e)| match e {
+                    Entry::Ready { used, .. } if k.large == large => Some((*used, k.clone())),
+                    _ => None,
+                })
+                .collect();
+            by_age.sort_unstable();
+            for (_, k) in by_age.into_iter().take(ready - max) {
+                if let Some(Entry::Ready { texture, .. }) = t.map.remove(&k) {
+                    t.to_free.push(texture);
+                }
             }
         }
     }
@@ -251,7 +269,7 @@ impl AssetManager {
         }
         let camera = PreviewCamera::default();
         let params = ViewParams {
-            size: [THUMB_PX, THUMB_PX],
+            size: [job.key.px(); 2],
             kind: orbit_camera(*min, *max, &camera),
             mode: RenderMode::Textured,
             grid: None,
@@ -288,10 +306,10 @@ impl AssetManager {
         if !job.loaded_for_thumb {
             return;
         }
-        let in_scene = self.models.render.keys().any(|(p, _)| p == &job.key);
-        let in_preview = self.preview.as_ref().and_then(Preview::model_path) == Some(job.key.as_str());
+        let in_scene = self.models.render.keys().any(|(p, _)| p == &job.key.path);
+        let in_preview = self.preview.as_ref().and_then(Preview::model_path) == Some(job.key.path.as_str());
         if !in_scene && !in_preview {
-            self.models.map.remove(&job.key);
+            self.models.map.remove(&job.key.path);
         }
     }
 }

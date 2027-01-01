@@ -267,11 +267,11 @@ fn power_items() -> Vec<(PowerChoice, String)> {
 }
 
 fn drag(ui: &mut egui::Ui, v: &mut f64, speed: f64, range: std::ops::RangeInclusive<f64>) -> bool {
-    ui.add(egui::DragValue::new(v).speed(speed).range(range).max_decimals(3)).changed()
+    ui.add(hp_app::number::number(v).speed(speed).range(range).max_decimals(3)).changed()
 }
 
 fn drag_count(ui: &mut egui::Ui, v: &mut u32, max: u32) -> bool {
-    ui.add(egui::DragValue::new(v).speed(0.1).range(0..=max)).changed()
+    ui.add(hp_app::number::number(v).speed(0.1).range(0..=max)).changed()
 }
 
 fn position_ui(ui: &mut egui::Ui, p: &mut DVec3) -> bool {

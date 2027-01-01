@@ -115,7 +115,7 @@ impl Controller {
                 if self.port == 0 {
                     self.port = 41840;
                 }
-                ui.add(egui::DragValue::new(&mut self.port).range(1024..=65535));
+                ui.add(hp_app::number::number(&mut self.port).range(1024..=65535));
             }
         }
         ui.label(tr("Session name (required)", "Nom de session (obligatoire)", "Название сеанса (обязательно)"));
@@ -388,7 +388,7 @@ impl Controller {
                 "Durée en minutes (0 = jusqu'à la fin de session)",
                 "Срок в минутах (0 = до конца сеанса)",
             ));
-            ui.add(egui::DragValue::new(&mut self.ban_minutes).range(0..=10080));
+            ui.add(hp_app::number::number(&mut self.ban_minutes).range(0..=10080));
             ui.label(tr("Reason", "Motif", "Причина"));
             ui.add(egui::TextEdit::singleline(&mut self.ban_reason).char_limit(256));
             ui.horizontal(|ui| {

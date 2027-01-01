@@ -607,7 +607,7 @@ mod tests {
                 if self.dialog {
                     let values = &mut self.values;
                     let shown = hp_app::chrome::Window::new("Transform").open(&mut self.dialog).show(&ctx, |ui| {
-                        values.iter_mut().map(|v| ui.add(egui::DragValue::new(v)).id).collect::<Vec<_>>()
+                        values.iter_mut().map(|v| ui.add(hp_app::number::number(v)).id).collect::<Vec<_>>()
                     });
                     if let Some(ids) = shown.and_then(|r| r.inner) {
                         self.dialog_fields = ids;

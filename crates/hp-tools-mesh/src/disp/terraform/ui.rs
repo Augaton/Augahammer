@@ -110,7 +110,7 @@ impl DisplacementTool {
         let tfs = &mut self.terraform;
         let strength_row = |ui: &mut Ui, v: &mut f64| {
             grid_row(ui, t!("disp.strength"), |ui| {
-                ui.add(egui::Slider::new(v, 0.0..=1.0).max_decimals(2)).on_hover_text(t!("tf.strength_tip"));
+                ui.add(hp_app::number::slider(v, 0.0..=1.0).max_decimals(2)).on_hover_text(t!("tf.strength_tip"));
             });
         };
         let mut import = false;
@@ -123,7 +123,7 @@ impl DisplacementTool {
                         .on_hover_text(t!("tf.erode.thermal_tip"));
                 });
                 grid_row(ui, t!("disp.strength"), |ui| {
-                    ui.add(egui::Slider::new(&mut tfs.erode_strength, 0.0..=1.0).max_decimals(2))
+                    ui.add(hp_app::number::slider(&mut tfs.erode_strength, 0.0..=1.0).max_decimals(2))
                         .on_hover_text(t!("tf.erode.strength_tip"));
                 });
                 let rate_label = if tfs.erode_kind == ErodeKind::Hydraulic {
@@ -133,7 +133,7 @@ impl DisplacementTool {
                 };
                 grid_row(ui, rate_label, |ui| {
                     ui.add(
-                        egui::Slider::new(&mut tfs.erode_rate, 1.0..=10000.0)
+                        hp_app::number::slider(&mut tfs.erode_rate, 1.0..=10000.0)
                             .logarithmic(true)
                             .max_decimals(0)
                             .suffix(t!("disp.per_second")),
@@ -143,41 +143,43 @@ impl DisplacementTool {
                 match tfs.erode_kind {
                     ErodeKind::Hydraulic => {
                         grid_row(ui, t!("tf.erode.capacity"), |ui| {
-                            ui.add(egui::Slider::new(&mut tfs.erode_capacity, 0.0..=32.0).max_decimals(1))
+                            ui.add(hp_app::number::slider(&mut tfs.erode_capacity, 0.0..=32.0).max_decimals(1))
                                 .on_hover_text(t!("tf.erode.capacity_tip"));
                         });
                         grid_row(ui, t!("tf.erode.deposition"), |ui| {
-                            ui.add(egui::Slider::new(&mut tfs.erode_deposition, 0.0..=1.0).max_decimals(2))
+                            ui.add(hp_app::number::slider(&mut tfs.erode_deposition, 0.0..=1.0).max_decimals(2))
                                 .on_hover_text(t!("tf.erode.deposition_tip"));
                         });
                         grid_row(ui, t!("tf.erode.evaporation"), |ui| {
-                            ui.add(egui::Slider::new(&mut tfs.erode_evaporation, 0.0..=0.5).max_decimals(3))
+                            ui.add(hp_app::number::slider(&mut tfs.erode_evaporation, 0.0..=0.5).max_decimals(3))
                                 .on_hover_text(t!("tf.erode.evaporation_tip"));
                         });
                         grid_row(ui, t!("tf.erode.inertia"), |ui| {
-                            ui.add(egui::Slider::new(&mut tfs.erode_inertia, 0.0..=0.95).max_decimals(2))
+                            ui.add(hp_app::number::slider(&mut tfs.erode_inertia, 0.0..=0.95).max_decimals(2))
                                 .on_hover_text(t!("tf.erode.inertia_tip"));
                         });
                     }
                     ErodeKind::Thermal => {
                         grid_row(ui, t!("tf.erode.talus"), |ui| {
-                            ui.add(egui::Slider::new(&mut tfs.erode_talus, 1.0..=89.0).max_decimals(0).suffix(" deg"))
-                                .on_hover_text(t!("tf.erode.talus_tip"));
+                            ui.add(
+                                hp_app::number::slider(&mut tfs.erode_talus, 1.0..=89.0).max_decimals(0).suffix(" deg"),
+                            )
+                            .on_hover_text(t!("tf.erode.talus_tip"));
                         });
                     }
                 }
             }
             TerraOp::Terrace => {
                 grid_row(ui, t!("tf.terrace.step"), |ui| {
-                    ui.add(egui::DragValue::new(&mut tfs.terrace_step).speed(1.0).range(1.0..=4096.0))
+                    ui.add(hp_app::number::number(&mut tfs.terrace_step).speed(1.0).range(1.0..=4096.0))
                         .on_hover_text(t!("tf.terrace.step_tip"));
                 });
                 grid_row(ui, t!("tf.terrace.sharpness"), |ui| {
-                    ui.add(egui::Slider::new(&mut tfs.terrace_sharpness, 0.0..=1.0).max_decimals(2))
+                    ui.add(hp_app::number::slider(&mut tfs.terrace_sharpness, 0.0..=1.0).max_decimals(2))
                         .on_hover_text(t!("tf.terrace.sharpness_tip"));
                 });
                 grid_row(ui, t!("tf.terrace.offset"), |ui| {
-                    ui.add(egui::DragValue::new(&mut tfs.terrace_offset).speed(1.0).range(-4096.0..=4096.0))
+                    ui.add(hp_app::number::number(&mut tfs.terrace_offset).speed(1.0).range(-4096.0..=4096.0))
                         .on_hover_text(t!("tf.terrace.offset_tip"));
                 });
                 strength_row(ui, &mut tfs.strength);
@@ -193,22 +195,25 @@ impl DisplacementTool {
                     }
                 });
                 grid_row(ui, t!("tf.noise.amplitude"), |ui| {
-                    ui.add(egui::DragValue::new(&mut tfs.noise_amplitude).speed(0.5).range(0.0..=4096.0))
+                    ui.add(hp_app::number::number(&mut tfs.noise_amplitude).speed(0.5).range(0.0..=4096.0))
                         .on_hover_text(t!("tf.noise.amplitude_tip"));
                 });
                 grid_row(ui, t!("tf.noise.scale"), |ui| {
-                    ui.add(egui::Slider::new(&mut tfs.noise_scale, 1.0..=65536.0).logarithmic(true).max_decimals(0))
-                        .on_hover_text(t!("tf.noise.scale_tip"));
+                    ui.add(
+                        hp_app::number::slider(&mut tfs.noise_scale, 1.0..=65536.0).logarithmic(true).max_decimals(0),
+                    )
+                    .on_hover_text(t!("tf.noise.scale_tip"));
                 });
                 grid_row(ui, t!("tf.noise.octaves"), |ui| {
-                    ui.add(egui::Slider::new(&mut tfs.noise_octaves, 1..=8)).on_hover_text(t!("tf.noise.octaves_tip"));
+                    ui.add(hp_app::number::slider(&mut tfs.noise_octaves, 1..=8))
+                        .on_hover_text(t!("tf.noise.octaves_tip"));
                 });
                 grid_row(ui, t!("tf.noise.roughness"), |ui| {
-                    ui.add(egui::Slider::new(&mut tfs.noise_roughness, 0.05..=1.0).max_decimals(2))
+                    ui.add(hp_app::number::slider(&mut tfs.noise_roughness, 0.05..=1.0).max_decimals(2))
                         .on_hover_text(t!("tf.noise.roughness_tip"));
                 });
                 grid_row(ui, t!("tf.noise.seed"), |ui| {
-                    ui.add(egui::DragValue::new(&mut tfs.noise_seed).range(0..=u64::from(u32::MAX)))
+                    ui.add(hp_app::number::number(&mut tfs.noise_seed).range(0..=u64::from(u32::MAX)))
                         .on_hover_text(t!("tf.noise.seed_tip"));
                     if ui.small_button(t!("tf.noise.new_seed")).clicked() {
                         tfs.noise_seed = (tfs
@@ -244,12 +249,14 @@ impl DisplacementTool {
                 });
                 grid_row(ui, t!("tf.stamp.preview"), |ui| thumbnail(ui, tfs));
                 grid_row(ui, t!("tf.stamp.rotation"), |ui| {
-                    ui.add(egui::Slider::new(&mut tfs.stamp_rotation, -180.0..=180.0).max_decimals(0).suffix(" deg"))
-                        .on_hover_text(t!("tf.stamp.rotation_tip"));
+                    ui.add(
+                        hp_app::number::slider(&mut tfs.stamp_rotation, -180.0..=180.0).max_decimals(0).suffix(" deg"),
+                    )
+                    .on_hover_text(t!("tf.stamp.rotation_tip"));
                 });
                 grid_row(ui, t!("tf.stamp.scale"), |ui| {
                     ui.add(
-                        egui::Slider::new(&mut tfs.stamp_scale, 0.1..=8.0)
+                        hp_app::number::slider(&mut tfs.stamp_scale, 0.1..=8.0)
                             .logarithmic(true)
                             .max_decimals(2)
                             .suffix(" x"),
@@ -257,7 +264,7 @@ impl DisplacementTool {
                     .on_hover_text(t!("tf.stamp.scale_tip"));
                 });
                 grid_row(ui, t!("tf.stamp.height"), |ui| {
-                    ui.add(egui::DragValue::new(&mut tfs.stamp_height).speed(1.0).range(-8192.0..=8192.0))
+                    ui.add(hp_app::number::number(&mut tfs.stamp_height).speed(1.0).range(-8192.0..=8192.0))
                         .on_hover_text(t!("tf.stamp.height_tip"));
                 });
                 grid_row(ui, t!("tf.stamp.blend"), |ui| {
@@ -273,7 +280,7 @@ impl DisplacementTool {
             }
             TerraOp::Cliff => {
                 grid_row(ui, t!("disp.strength"), |ui| {
-                    ui.add(egui::Slider::new(&mut tfs.cliff_strength, 0.0..=1.0).max_decimals(2))
+                    ui.add(hp_app::number::slider(&mut tfs.cliff_strength, 0.0..=1.0).max_decimals(2))
                         .on_hover_text(t!("tf.cliff.strength_tip"));
                 });
             }
@@ -286,7 +293,7 @@ impl DisplacementTool {
                 });
                 if tfs.plateau_level == PlateauLevel::Fixed {
                     grid_row(ui, t!("tf.plateau.height"), |ui| {
-                        ui.add(egui::DragValue::new(&mut tfs.plateau_height).speed(1.0).range(-16384.0..=16384.0))
+                        ui.add(hp_app::number::number(&mut tfs.plateau_height).speed(1.0).range(-16384.0..=16384.0))
                             .on_hover_text(t!("tf.plateau.height_tip"));
                     });
                 }
@@ -305,11 +312,13 @@ impl DisplacementTool {
                     }
                 });
                 grid_row(ui, t!("tf.clone.rotation"), |ui| {
-                    ui.add(egui::Slider::new(&mut tfs.clone_rotation, -180.0..=180.0).max_decimals(0).suffix(" deg"))
-                        .on_hover_text(t!("tf.clone.rotation_tip"));
+                    ui.add(
+                        hp_app::number::slider(&mut tfs.clone_rotation, -180.0..=180.0).max_decimals(0).suffix(" deg"),
+                    )
+                    .on_hover_text(t!("tf.clone.rotation_tip"));
                 });
                 grid_row(ui, t!("tf.clone.height"), |ui| {
-                    ui.add(egui::DragValue::new(&mut tfs.clone_height).speed(0.5).range(-8192.0..=8192.0))
+                    ui.add(hp_app::number::number(&mut tfs.clone_height).speed(0.5).range(-8192.0..=8192.0))
                         .on_hover_text(t!("tf.clone.height_tip"));
                 });
                 strength_row(ui, &mut tfs.strength);
@@ -382,7 +391,7 @@ impl DisplacementTool {
         hp_app::widgets::form(ui, "hp_disp_terraform_axis", |ui| {
             self.axis_row(ui, false);
             grid_row(ui, t!("disp.sculpt.smoothing"), |ui| {
-                ui.add(egui::Slider::new(&mut self.brush.smooth, 0.0..=1.0).max_decimals(2))
+                ui.add(hp_app::number::slider(&mut self.brush.smooth, 0.0..=1.0).max_decimals(2))
                     .on_hover_text(t!("tf.smoothing_tip"));
             });
         });

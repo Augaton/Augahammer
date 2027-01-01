@@ -189,7 +189,7 @@ impl LightingTab {
         ui.spacing_mut().slider_width = (label_w - 56.0).clamp(40.0, 100.0);
         egui::Grid::new("hp_lighting_options").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
             grid_label(ui, t!("lighting.brightness"), label_w);
-            ui.add(egui::Slider::new(&mut o.brightness_scale, 0.0..=4.0).step_by(0.05));
+            ui.add(hp_app::number::slider(&mut o.brightness_scale, 0.0..=4.0).step_by(0.05));
             ui.end_row();
             grid_label(ui, t!("lighting.bounced"), label_w);
             ui.checkbox(&mut o.bounced, "").on_hover_text(t!("lighting.bounced_tip"));
@@ -200,11 +200,11 @@ impl LightingTab {
             grid_label(ui, t!("lighting.delay"), label_w);
             ui.add_enabled(
                 o.incremental,
-                egui::DragValue::new(&mut o.incremental_delay).range(0.0..=60.0).speed(0.05).suffix(" s"),
+                hp_app::number::number(&mut o.incremental_delay).range(0.0..=60.0).speed(0.05).suffix(" s"),
             );
             ui.end_row();
             grid_label(ui, t!("lighting.bake_dist"), label_w);
-            ui.add(egui::DragValue::new(&mut o.bake_dist).range(64.0..=65536.0).speed(8.0));
+            ui.add(hp_app::number::number(&mut o.bake_dist).range(64.0..=65536.0).speed(8.0));
             ui.end_row();
         });
         egui::CollapsingHeader::new(hp_app::widgets::header_text(ui, t!("lighting.advanced")))
@@ -212,10 +212,10 @@ impl LightingTab {
             .show(ui, |ui| {
                 egui::Grid::new("hp_lighting_advanced_grid").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
                     grid_label(ui, t!("lighting.sun_samples"), label_w).on_hover_text(t!("lighting.quick_tip"));
-                    ui.add(egui::DragValue::new(&mut o.samples_sun).range(1..=256).speed(0.2));
+                    ui.add(hp_app::number::number(&mut o.samples_sun).range(1..=256).speed(0.2));
                     ui.end_row();
                     grid_label(ui, t!("lighting.ambient_samples"), label_w).on_hover_text(t!("lighting.quick_tip"));
-                    ui.add(egui::DragValue::new(&mut o.samples_ambient).range(16..=5184).speed(1.0));
+                    ui.add(hp_app::number::number(&mut o.samples_ambient).range(16..=5184).speed(1.0));
                     ui.end_row();
                     grid_label(ui, t!("lighting.supersample"), label_w).on_hover_text(t!("lighting.quick_tip"));
                     ui.checkbox(&mut o.supersample, "");
@@ -242,7 +242,7 @@ impl LightingTab {
         ui.checkbox(&mut options.keep_bake, t!("lighting.keep_bake")).on_hover_text(t!("lighting.keep_bake_tip"));
         ui.horizontal_wrapped(|ui| {
             ui.label(t!("lighting.vrad_bounces"));
-            ui.add_enabled(options.bounced, egui::DragValue::new(&mut options.bounce_count).range(0..=100));
+            ui.add_enabled(options.bounced, hp_app::number::number(&mut options.bounce_count).range(0..=100));
         });
         let compile = &mut state.settings.compile;
         let mut changed = ui.checkbox(&mut compile.static_prop_shadows, t!("lighting.vrad_prop_shadows")).changed();
@@ -428,7 +428,7 @@ fn color_correction_section(ui: &mut Ui, state: &mut AppState, edits: &mut [Opti
                 let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
                 ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().slider_width = 80.0;
-                    ui.add(egui::Slider::new(&mut slot.weight, 0.0..=1.0).step_by(0.05));
+                    ui.add(hp_app::number::slider(&mut slot.weight, 0.0..=1.0).step_by(0.05));
                     let text = edit.get_or_insert_with(|| slot.name.clone());
                     let width = (ui.available_width() - ui.spacing().item_spacing.x).max(60.0);
                     let r = ui.add(

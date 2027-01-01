@@ -394,6 +394,24 @@ pub(crate) fn search_box(ui: &mut Ui, text: &mut String, hint: &str) -> bool {
 
 pub(crate) const CLICK: Sense = Sense::CLICK;
 
+pub(crate) fn star_button(ui: &mut Ui, on: bool, tip: &str) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(ui.spacing().interact_size.y), CLICK);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, tip));
+    let visuals = ui.style().interact(&resp);
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, visuals.corner_radius, visuals.weak_bg_fill);
+    }
+    let star = rect.shrink(rect.height() * 0.2);
+    if on {
+        hp_app::widgets::paint_star(ui.painter(), star, theme::accent());
+    } else {
+        let outer = star.height() * 0.5;
+        let points = hp_app::widgets::star_points(star.center(), outer, outer * 0.45);
+        ui.painter().add(egui::Shape::closed_line(points, Stroke::new(1.0, visuals.fg_stroke.color)));
+    }
+    resp.on_hover_text(tip)
+}
+
 pub(crate) fn side_button(ui: &mut Ui, text: impl Into<egui::WidgetText>, selected: bool) -> Response {
     let size = vec2(SIDE_BUTTON_W, ui.spacing().interact_size.y);
     let (rect, resp) = ui.allocate_exact_size(size, CLICK);
@@ -753,7 +771,7 @@ pub(crate) fn thumbnail(ui: &mut Ui, state: Option<ThumbState>, size: f32) -> Re
 pub(crate) fn tile_slider(ui: &mut Ui, state: &mut hp_app::AppState) {
     let mut tile = state.settings.browser.tile();
     let size = vec2(ui.spacing().slider_width, ui.spacing().interact_size.y);
-    let slider = egui::Slider::new(&mut tile, BrowserSettings::TILE_RANGE).show_value(false).step_by(8.0);
+    let slider = hp_app::number::slider(&mut tile, BrowserSettings::TILE_RANGE).show_value(false).step_by(8.0);
     let layout = egui::Layout::left_to_right(egui::Align::Center);
     let changed = ui
         .allocate_ui_with_layout(size, layout, |ui| ui.add(slider).on_hover_text(t!("entities.tile_size")).changed())

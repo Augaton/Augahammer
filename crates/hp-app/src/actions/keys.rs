@@ -35,7 +35,7 @@ impl KeymapPreset {
     pub fn alias_table(self) -> &'static [(&'static str, &'static str)] {
         match self {
             KeymapPreset::HammerPro => HAMMERPRO_ALIASES,
-            KeymapPreset::Hammer | KeymapPreset::HammerPlusPlus => &[],
+            KeymapPreset::Hammer | KeymapPreset::HammerPlusPlus => COMMON_ALIASES,
         }
     }
 }
@@ -62,7 +62,11 @@ const HAMMER_PLUS_PLUS_KEYS: &[(&str, &str)] = &[
     ("cycle_edit_mode", "X"),
 ];
 
-const HAMMERPRO_ALIASES: &[(&str, &str)] = &[("select_none", "Shift+Q"), ("toggle_grid", "Shift+R")];
+// The plus sign is a shifted key on many layouts, and some of them report it as Equals.
+const COMMON_ALIASES: &[(&str, &str)] = &[("ui_scale_up", "Ctrl+Equals"), ("ui_scale_up", "Ctrl+Shift+Plus")];
+
+const HAMMERPRO_ALIASES: &[(&str, &str)] =
+    &[("select_none", "Shift+Q"), ("toggle_grid", "Shift+R"), COMMON_ALIASES[0], COMMON_ALIASES[1]];
 
 #[derive(Clone, Debug)]
 pub struct KeyBindings {
@@ -539,6 +543,26 @@ mod preset_tests {
         assert!(keys.aliases(Action::SelectNone).is_empty());
         let hammer = KeyBindings::from_preset(KeymapPreset::Hammer, &BTreeMap::new());
         assert!(hammer.aliases(Action::ToggleGrid).is_empty());
+    }
+
+    #[test]
+    fn the_interface_scale_follows_the_plus_key_of_every_layout() {
+        for preset in KeymapPreset::ALL {
+            let keys = KeyBindings::from_preset(preset, &BTreeMap::new());
+            let run = |key: Key, modifiers: Modifiers| {
+                let mut events =
+                    vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }];
+                keys.take_triggered(&mut events)
+            };
+            let shifted = Modifiers::COMMAND | Modifiers::SHIFT;
+            for (key, modifiers) in
+                [(Key::Plus, Modifiers::COMMAND), (Key::Plus, shifted), (Key::Equals, Modifiers::COMMAND)]
+            {
+                assert_eq!(run(key, modifiers), vec![Action::UiScaleUp], "{preset:?}: {key:?} {modifiers:?}");
+            }
+            assert_eq!(run(Key::Minus, Modifiers::COMMAND), vec![Action::UiScaleDown], "{preset:?}");
+            assert_eq!(run(Key::Num0, Modifiers::COMMAND), vec![Action::UiScaleReset], "{preset:?}");
+        }
     }
 
     #[test]

@@ -88,7 +88,12 @@ impl SettingsDialog {
             ui.label(t!("shell.settings.ui_scale"));
             ui.horizontal(|ui| {
                 let mut scale = self.ui_scale_edit.unwrap_or(state.settings.ui.ui_scale);
-                let r = ui.add(egui::Slider::new(&mut scale, 0.75..=2.0).step_by(0.05).fixed_decimals(2).suffix("×"));
+                let r = ui.add(
+                    hp_app::number::slider(&mut scale, hp_app::settings::UiSettings::SCALE_RANGE)
+                        .step_by(0.05)
+                        .fixed_decimals(2)
+                        .suffix("×"),
+                );
                 if r.changed() {
                     self.ui_scale_edit = Some(scale);
                 }
@@ -175,14 +180,14 @@ impl SettingsDialog {
             ui.label(t!("shell.settings.autosave_every"));
             ui.horizontal(|ui| {
                 changed |=
-                    ui.add(egui::DragValue::new(&mut e.autosave_minutes).range(0..=120).suffix(" min")).changed();
+                    ui.add(hp_app::number::number(&mut e.autosave_minutes).range(0..=120).suffix(" min")).changed();
                 if e.autosave_minutes == 0 {
                     ui.label(RichText::new(t!("common.disabled")).small().color(ui.visuals().weak_text_color()));
                 }
             });
             ui.end_row();
             ui.label(t!("shell.settings.autosave_keep"));
-            changed |= ui.add(egui::DragValue::new(&mut e.autosave_keep).range(1..=100)).changed();
+            changed |= ui.add(hp_app::number::number(&mut e.autosave_keep).range(1..=100)).changed();
             ui.end_row();
             if changed {
                 state.settings_dirty = true;
@@ -198,6 +203,14 @@ impl SettingsDialog {
         if ui
             .checkbox(&mut state.settings.workflow.open_in_new_tab, t!("shell.settings.open_in_new_tab"))
             .on_hover_text(t!("shell.settings.open_in_new_tab_tip"))
+            .changed()
+        {
+            state.settings_dirty = true;
+        }
+
+        if ui
+            .checkbox(&mut state.settings.workflow.reopen_maps, t!("shell.settings.reopen_maps"))
+            .on_hover_text(t!("shell.settings.reopen_maps_tip"))
             .changed()
         {
             state.settings_dirty = true;
@@ -302,7 +315,7 @@ impl SettingsDialog {
             ui.label(t!("shell.settings.background_opacity"));
             let max = crate::background::MAX_OPACITY;
             let mut percent = b.background_opacity.clamp(0.0, max) * 100.0;
-            if ui.add(egui::Slider::new(&mut percent, 0.0..=max * 100.0).step_by(1.0).suffix(" %")).changed() {
+            if ui.add(hp_app::number::slider(&mut percent, 0.0..=max * 100.0).step_by(1.0).suffix(" %")).changed() {
                 b.background_opacity = (percent / 100.0).clamp(0.0, max);
                 changed = true;
             }
@@ -310,16 +323,18 @@ impl SettingsDialog {
             ui.label(t!("shell.settings.background_position"));
             ui.horizontal(|ui| {
                 ui.label("X");
-                changed |= ui.add(egui::DragValue::new(&mut b.background_offset[0]).speed(1.0).suffix(" px")).changed();
+                changed |=
+                    ui.add(hp_app::number::number(&mut b.background_offset[0]).speed(1.0).suffix(" px")).changed();
                 ui.label("Y");
-                changed |= ui.add(egui::DragValue::new(&mut b.background_offset[1]).speed(1.0).suffix(" px")).changed();
+                changed |=
+                    ui.add(hp_app::number::number(&mut b.background_offset[1]).speed(1.0).suffix(" px")).changed();
             });
             ui.end_row();
             ui.label(t!("shell.settings.background_zoom"));
             ui.horizontal(|ui| {
                 changed |= ui
                     .add(
-                        egui::Slider::new(&mut b.background_zoom, 0.25..=4.0)
+                        hp_app::number::slider(&mut b.background_zoom, 0.25..=4.0)
                             .step_by(0.01)
                             .fixed_decimals(2)
                             .suffix("×"),
@@ -366,7 +381,9 @@ pub(super) fn reset(state: &mut AppState) {
     s.edit.autosave_minutes = e.autosave_minutes;
     s.edit.autosave_keep = e.autosave_keep;
     s.view.show_fps = ViewSettings::default().show_fps;
-    s.workflow.open_in_new_tab = hp_app::settings::WorkflowSettings::default().open_in_new_tab;
+    let w = hp_app::settings::WorkflowSettings::default();
+    s.workflow.open_in_new_tab = w.open_in_new_tab;
+    s.workflow.reopen_maps = w.reopen_maps;
 }
 
 pub(crate) const TR: TrTable = &[
@@ -432,6 +449,12 @@ pub(crate) const TR: TrTable = &[
     ("shell.settings.recent_count", "Maps in the list: {0}", "Maps dans la liste : {0}"),
     ("shell.settings.maps", "Maps", "Maps"),
     ("shell.settings.open_in_new_tab", "Open maps in new tabs", "Ouvrir les maps dans de nouveaux onglets"),
+    ("shell.settings.reopen_maps", "Open the last maps again at start", "Rouvrir les dernières maps au démarrage"),
+    (
+        "shell.settings.reopen_maps_tip",
+        "Opens the maps that were open when you last left Hammer Pro. Not done after a crash, when you start Hammer Pro on a map, or when it is already running.",
+        "Rouvre les maps qui étaient ouvertes quand vous avez quitté Hammer Pro. Pas fait après un plantage, quand vous lancez Hammer Pro sur une map, ou quand il est déjà lancé.",
+    ),
     (
         "shell.settings.open_in_new_tab_tip",
         "Off: an opened map replaces the current one, after asking to save its changes.",

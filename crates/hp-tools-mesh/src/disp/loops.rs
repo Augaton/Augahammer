@@ -459,10 +459,10 @@ impl DisplacementTool {
         let any = view.is_some();
         ui.horizontal_wrapped(|ui| {
             ui.label(t!("disp.loop.strength")).on_hover_text(t!("disp.loop.strength_tip"));
-            ui.add(egui::DragValue::new(&mut self.loops.strength).speed(0.01).range(0.0..=1.0).max_decimals(2))
+            ui.add(hp_app::number::number(&mut self.loops.strength).speed(0.01).range(0.0..=1.0).max_decimals(2))
                 .on_hover_text(t!("disp.loop.strength_tip"));
             ui.label(t!("disp.loop.passes")).on_hover_text(t!("disp.loop.passes_tip"));
-            ui.add(egui::DragValue::new(&mut self.loops.passes).speed(0.1).range(1..=MAX_PASSES))
+            ui.add(hp_app::number::number(&mut self.loops.passes).speed(0.1).range(1..=MAX_PASSES))
                 .on_hover_text(t!("disp.loop.passes_tip"));
             if ui
                 .add_enabled(any, Button::new(Action::DispSmoothLoop.label()))
@@ -475,7 +475,7 @@ impl DisplacementTool {
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(t!("disp.loop.height")).on_hover_text(t!("disp.loop.height_tip"));
-            ui.add(egui::DragValue::new(&mut self.loops.height).speed(1.0).range(-16384.0..=16384.0).max_decimals(2))
+            ui.add(hp_app::number::number(&mut self.loops.height).speed(1.0).range(-16384.0..=16384.0).max_decimals(2))
                 .on_hover_text(t!("disp.loop.height_tip"));
             if ui
                 .add_enabled(any, Button::new(Action::DispLoopHeight.label()))

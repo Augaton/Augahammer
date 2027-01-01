@@ -8,21 +8,22 @@ use hp_app::dnd::DragPayload;
 use hp_app::runtime::helpers::class_keys;
 use hp_app::source_filter::SourceFilter;
 use hp_app::state::{AssetStatus, ModelInfo, ModelState, PreviewCamera, RightTab, ThumbState};
-use hp_app::widgets::{GridPlace, label_zoom};
+use hp_app::widgets::{GridPlace, label_zoom, paint_star};
 use hp_app::{Action, AppState, Severity, ToolId, t, tf, theme};
 use hp_editor::{Document, Id as EntityId};
 use hp_fgd::{PropertyType, ResolvedFgd};
 use hp_fs::AssetEntry;
 
 use crate::browse::{Sources, source_chips};
-use crate::cx::{model_pick, push_recent_model, recent_models, set_model_pick};
+use crate::cx::{model_pick, push_recent_model, set_model_pick};
 use crate::edit::{Op, apply};
+use crate::model_facts::{ModelFacts, ModelFilter};
 use crate::names::WordSearch;
 use crate::values::{model_file_stem, model_folder, model_top_folder};
 use crate::view::{DocStamp, SelectionSummary};
 use crate::widgets::{
     CLICK, ROW_HEIGHT, RowLook, icon, list_row, list_row_icon, list_row_look, row_scroll_offset, search_box,
-    tile_slider, tile_wheel,
+    star_button, tile_slider, tile_wheel,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -58,6 +59,7 @@ const DETAILS_MIN_HEIGHT: f32 = 430.0;
 const TAB_CONTENT_MIN_HEIGHT: f32 = 150.0;
 
 const FOLDER_COMBO_MIN: f32 = 90.0;
+const TIP_IMAGE: f32 = 320.0;
 
 #[derive(Default)]
 struct ModelTiles {
@@ -113,6 +115,17 @@ impl ModelTiles {
             self.materials.insert(path.to_owned(), None);
         }
         None
+    }
+
+    fn thumb(&mut self, assets: &mut dyn hp_app::AssetsApi, ctx: &egui::Context, path: &str) -> ThumbState {
+        match assets.model_thumbnail(ctx, path) {
+            ThumbState::Missing => match self.material(assets, ctx, path) {
+                Some(Some(mat)) => assets.thumbnail(ctx, &mat),
+                Some(None) => ThumbState::Missing,
+                None => ThumbState::Loading,
+            },
+            t => t,
+        }
     }
 }
 
@@ -173,7 +186,7 @@ fn build_rows(
     folder: Option<&str>,
     collapsed: &HashSet<String>,
 ) -> Vec<Row> {
-    build_rows_where(models, order, search, folder, collapsed, &|_| true)
+    build_rows_where(models, order, search, folder, collapsed, &|_, _| true)
 }
 
 fn build_rows_where(
@@ -182,7 +195,7 @@ fn build_rows_where(
     search: &str,
     folder: Option<&str>,
     collapsed: &HashSet<String>,
-    pass: &dyn Fn(u32) -> bool,
+    pass: &dyn Fn(u32, &AssetEntry) -> bool,
 ) -> Vec<Row> {
     let search = WordSearch::parse(search);
     let mut rows = Vec::new();
@@ -198,7 +211,7 @@ fn build_rows_where(
         }
         if !search.terms.iter().all(|w| contains_ignore_case(name, w))
             || search.excluded.iter().any(|w| contains_ignore_case(name, w))
-            || !pass(m.source)
+            || !pass(i, m)
         {
             continue;
         }
@@ -261,6 +274,8 @@ pub struct ModelBrowser {
     sources: Sources,
     source: SourceFilter,
     rows_gmod_only: bool,
+    filter: ModelFilter,
+    facts: ModelFacts,
     tiles: ModelTiles,
     tab: DetailTab,
     body: Vec<usize>,
@@ -303,6 +318,8 @@ impl ModelBrowser {
             sources: Sources::default(),
             source: SourceFilter::All,
             rows_gmod_only: false,
+            filter: ModelFilter::default(),
+            facts: ModelFacts::default(),
             tiles: ModelTiles::default(),
             tab: DetailTab::Info,
             body: Vec::new(),
@@ -419,6 +436,12 @@ impl ModelBrowser {
             self.rows_gmod_only = state.settings.browser.gmod_only;
             self.rows_dirty = true;
         }
+        if self.filter.ui(ui) {
+            self.rows_dirty = true;
+        }
+        if self.filter.needs_facts() && self.facts.sync(ui.ctx(), state.assets.as_ref(), &self.models) {
+            self.rows_dirty = true;
+        }
         let row_h = ui.spacing().interact_size.y;
         let layout = egui::Layout::right_to_left(egui::Align::Center);
         let mut folder_below = false;
@@ -456,7 +479,17 @@ impl ModelBrowser {
             && let Some(index) = &self.index
         {
             let (sources, source, gmod_only) = (&self.sources, self.source, self.rows_gmod_only);
-            let pass = |s: u32| sources.passes(source, gmod_only, Some(s));
+            let (filter, facts) = (self.filter, &self.facts);
+            let favorites: HashSet<String> = if filter.favorites {
+                state.settings.browser.favorite_models.iter().map(|f| f.to_ascii_lowercase()).collect()
+            } else {
+                HashSet::new()
+            };
+            let pass = |i: u32, m: &AssetEntry| {
+                sources.passes(source, gmod_only, Some(m.source))
+                    && (!filter.favorites || favorites.contains(&m.name.to_ascii_lowercase()))
+                    && (!filter.needs_facts() || facts.get(i).is_some_and(|f| filter.passes(f)))
+            };
             self.rows = build_rows_where(
                 &self.models,
                 &index.order,
@@ -473,14 +506,14 @@ impl ModelBrowser {
             self.rows_dirty = false;
         }
 
-        let recent_len = crate::cx::recent_models_len(ui.ctx());
+        let recent_len = state.settings.browser.recent_models.len();
         if recent_len > 0 {
             let header = egui::CollapsingHeader::new(tf!("entities.recent_count", recent_len))
                 .id_salt("hp_ui_entities.recent_models")
                 .default_open(self.show_recent)
                 .show(ui, |ui| {
-                    let recent = recent_models(ui.ctx());
-                    for m in recent.iter().take(8) {
+                    let recent: Vec<String> = state.settings.browser.recent_models.iter().take(8).cloned().collect();
+                    for m in &recent {
                         let resp = list_row(ui, model_file_stem(m), m, self.selected.as_deref() == Some(m), false);
                         if resp.clicked() {
                             self.select(m);
@@ -522,6 +555,8 @@ impl ModelBrowser {
                 hp_app::widgets::spinner(ui);
                 ui.label(t!("entities.indexing_models"));
             });
+        } else if let Some(done) = self.facts.progress().filter(|_| self.filter.needs_facts()) {
+            ui.add(hp_app::widgets::progress_bar(done).text(t!("entities.reading_models")));
         } else if self.rows.is_empty() {
             ui.label(RichText::new(t!("entities.no_models")).weak());
         }
@@ -670,15 +705,13 @@ impl ModelBrowser {
                         painter.rect_filled(cell, CornerRadius::same(4), ui.visuals().widgets.hovered.bg_fill);
                     }
                     let img = Rect::from_min_size(cell.min + vec2(4.0, 4.0), vec2(tile - 8.0, tile - 8.0));
-                    let thumb = match state.assets.model_thumbnail(&ctx, path) {
-                        ThumbState::Missing => match self.tiles.material(state.assets.as_ref(), &ctx, path) {
-                            Some(Some(mat)) => state.assets.thumbnail(&ctx, &mat),
-                            Some(None) => ThumbState::Missing,
-                            None => ThumbState::Loading,
-                        },
-                        t => t,
-                    };
+                    let thumb = self.tiles.thumb(state.assets.as_mut(), &ctx, path);
                     paint_tile(&painter, img, thumb);
+                    if state.settings.browser.is_favorite_model(path) {
+                        let star = img.right_top() + vec2(-8.0, 8.0);
+                        painter.circle_filled(star, 7.5, Color32::from_black_alpha(160));
+                        paint_star(&painter, Rect::from_center_size(star, vec2(10.0, 10.0)), theme::accent());
+                    }
                     let mut job = egui::text::LayoutJob::simple_singleline(
                         model_file_stem(path).to_owned(),
                         egui::FontId::proportional(11.0 * text_zoom),
@@ -698,14 +731,15 @@ impl ModelBrowser {
                             ui.ctx(),
                             DragPayload::Model { path: path.to_owned(), skin: self.drag_skin(path) },
                         );
-                        push_recent_model(ui.ctx(), path);
+                        push_recent_model(&mut state.settings, &mut state.settings_dirty, path);
                     }
-                    let sources = &self.sources;
-                    let resp = if resp.hovered() || resp.ctx.has_accesskit_node(resp.id) {
-                        resp.on_hover_text(format!("{path}\n{}", sources.badge_str(Some(entry.source))))
-                    } else {
-                        resp
-                    };
+                    let badge = self.sources.badge_str(Some(entry.source));
+                    describe(&resp, path, badge);
+                    let tiles = &mut self.tiles;
+                    let resp = resp.on_hover_ui(|ui| model_tip(ui, state.assets.as_mut(), tiles, path, badge));
+                    if model_menu(&resp, state, path) && self.filter.favorites {
+                        self.rows_dirty = true;
+                    }
                     if resp.clicked() {
                         clicked = Some(path.to_owned());
                     }
@@ -777,20 +811,26 @@ impl ModelBrowser {
                     let selected = self.selected.as_deref() == Some(path);
                     let detail =
                         if self.sources.table.is_empty() { "" } else { self.sources.badge_str(Some(m.source)) };
+                    let glyph = if state.settings.browser.is_favorite_model(path) { "★" } else { "" };
                     let look =
-                        RowLook { main: model_file_stem(path), detail, selected, indent: 12.0, ..RowLook::default() };
+                        RowLook { glyph, main: model_file_stem(path), detail, selected, indent: 12.0, strong: false };
                     let resp = list_row_look(ui, look, CLICK | Sense::DRAG);
                     if resp.drag_started() {
                         egui::DragAndDrop::set_payload(
                             ui.ctx(),
                             DragPayload::Model { path: path.to_owned(), skin: self.drag_skin(path) },
                         );
-                        push_recent_model(ui.ctx(), path);
+                        push_recent_model(&mut state.settings, &mut state.settings_dirty, path);
                     }
                     if resp.dragged() {
                         ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
                     }
-                    let resp = resp.on_hover_text(path);
+                    let (tiles, badge) = (&mut self.tiles, self.sources.badge_str(Some(m.source)));
+                    describe(&resp, path, badge);
+                    let resp = resp.on_hover_ui(|ui| model_tip(ui, state.assets.as_mut(), tiles, path, badge));
+                    if model_menu(&resp, state, path) && self.filter.favorites {
+                        self.rows_dirty = true;
+                    }
                     if resp.clicked() {
                         self.select_with(path, ScrollTo::Visible);
                     }
@@ -843,7 +883,7 @@ impl ModelBrowser {
         let skin = if self.selected.as_deref() == Some(path) { self.camera.skin } else { 0 };
         match pick {
             Some(p) => apply_pick(ctx, state, p, path, skin),
-            None => use_for_new_props(ctx, state, path, skin),
+            None => use_for_new_props(state, path, skin),
         }
     }
 
@@ -880,6 +920,11 @@ impl ModelBrowser {
     ) {
         let mut close = false;
         ui.horizontal(|ui| {
+            let favorite = state.settings.browser.is_favorite_model(path);
+            if star_button(ui, favorite, favorite_label(favorite)).clicked() {
+                toggle_favorite(state, path);
+                self.rows_dirty |= self.filter.favorites;
+            }
             ui.label(RichText::new(model_file_stem(path)).strong()).on_hover_text(path);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.small_button("✖").on_hover_text(t!("common.close")).clicked() {
@@ -910,7 +955,7 @@ impl ModelBrowser {
             let class = chosen.unwrap_or(if is_static { "prop_static" } else { "prop_physics" });
             let use_btn = ui.button(format!("+ {}", t!("entities.use_for_new_props")));
             if use_btn.on_hover_text(tf!("entities.use_for_new_props_tip", class)).clicked() {
-                use_for_new_props(ui.ctx(), state, path, self.camera.skin);
+                use_for_new_props(state, path, self.camera.skin);
             }
             let apply_btn =
                 ui.add_enabled(!props.is_empty(), egui::Button::new(tf!("entities.apply_to_props", props.len())));
@@ -920,7 +965,7 @@ impl ModelBrowser {
                     keys: model_keys("model", path, self.camera.skin),
                 };
                 match apply(&mut state.doc, None, op) {
-                    Ok(_) => push_recent_model(ui.ctx(), path),
+                    Ok(_) => push_recent_model(&mut state.settings, &mut state.settings_dirty, path),
                     Err(e) => state.notify(Severity::Error, tf!("entities.edit_failed", e)),
                 }
             }
@@ -1245,6 +1290,59 @@ impl ModelBrowser {
     }
 }
 
+fn model_tip(ui: &mut Ui, assets: &mut dyn hp_app::AssetsApi, tiles: &mut ModelTiles, path: &str, source: &str) {
+    let ctx = ui.ctx().clone();
+    let thumb = match assets.model_thumbnail_large(&ctx, path) {
+        ready @ ThumbState::Ready { .. } => ready,
+        // The small one is often there already: it stands in until the sharp one is drawn.
+        ThumbState::Loading | ThumbState::Missing => tiles.thumb(assets, &ctx, path),
+    };
+    ui.set_max_width(TIP_IMAGE);
+    let (rect, _) = ui.allocate_exact_size(vec2(TIP_IMAGE, TIP_IMAGE), Sense::hover());
+    paint_tile(ui.painter(), rect, thumb);
+    ui.label(RichText::new(model_file_stem(path)).strong());
+    ui.label(RichText::new(path).small());
+    if !source.is_empty() {
+        ui.label(RichText::new(source).small().weak());
+    }
+}
+
+/// The tooltip is a picture: screen readers get its text on the tile itself.
+fn describe(resp: &egui::Response, path: &str, source: &str) {
+    if resp.ctx.has_accesskit_node(resp.id) {
+        resp.ctx.accesskit_node_builder(resp.id, |node| {
+            node.set_label(path);
+            node.set_description(source);
+        });
+    }
+}
+
+fn favorite_label(favorite: bool) -> &'static str {
+    if favorite { t!("entities.unfavorite") } else { t!("entities.favorite") }
+}
+
+fn toggle_favorite(state: &mut AppState, path: &str) {
+    state.settings.browser.toggle_favorite_model(path);
+    state.settings_dirty = true;
+}
+
+/// The right-click menu of a model. True when the favourites changed.
+fn model_menu(resp: &egui::Response, state: &mut AppState, path: &str) -> bool {
+    let mut changed = false;
+    resp.context_menu(|ui| {
+        if ui.button(favorite_label(state.settings.browser.is_favorite_model(path))).clicked() {
+            toggle_favorite(state, path);
+            changed = true;
+            ui.close();
+        }
+        if ui.button(t!("entities.copy_path")).clicked() {
+            ui.ctx().copy_text(path.to_owned());
+            ui.close();
+        }
+    });
+    changed
+}
+
 fn paint_tile(painter: &egui::Painter, rect: Rect, thumb: ThumbState) {
     match thumb {
         ThumbState::Ready { texture, size } => {
@@ -1338,7 +1436,7 @@ pub(crate) fn preview_overlays(ui: &mut Ui, camera: &mut PreviewCamera, info: Op
                 });
             ui.horizontal(|ui| {
                 ui.label(t!("entities.preview_fov"));
-                ui.add(egui::Slider::new(&mut camera.fov_deg, 10.0..=120.0).step_by(1.0).suffix("°"));
+                ui.add(hp_app::number::slider(&mut camera.fov_deg, 10.0..=120.0).step_by(1.0).suffix("°"));
             });
         });
 }
@@ -1400,7 +1498,7 @@ pub(crate) fn model_info_grid(ui: &mut Ui, info: &ModelInfo) {
     }
 }
 
-fn use_for_new_props(ctx: &egui::Context, state: &mut AppState, path: &str, skin: u32) {
+fn use_for_new_props(state: &mut AppState, path: &str, skin: u32) {
     let is_static = match state.assets.model_info(path) {
         ModelState::Ready(i) => i.is_static_prop,
         _ => true,
@@ -1414,7 +1512,7 @@ fn use_for_new_props(ctx: &egui::Context, state: &mut AppState, path: &str, skin
     state.current_model_skin = skin;
     state.current_entity_class = choice.class;
     state.set_tool(ToolId::Entity);
-    push_recent_model(ctx, path);
+    push_recent_model(&mut state.settings, &mut state.settings_dirty, path);
 }
 
 fn prop_type_row(ui: &mut Ui, state: &mut AppState) {
@@ -1472,7 +1570,7 @@ fn apply_pick(ctx: &egui::Context, state: &mut AppState, pick: &crate::cx::Model
     let op = Op::SetKeys { target: pick.target.clone(), keys: model_keys(&pick.key, path, skin) };
     match apply(&mut state.doc, None, op) {
         Ok(_) => {
-            push_recent_model(ctx, path);
+            push_recent_model(&mut state.settings, &mut state.settings_dirty, path);
             set_model_pick(ctx, None);
             state.ui.right_tab = RightTab::Entity;
         }
@@ -1533,7 +1631,7 @@ mod tests {
         let none = HashSet::new();
         let rows = build_rows(&models, &order, "vent office !dynamic", None, &none);
         assert_eq!(rows.iter().filter(|r| matches!(r, Row::Model(_))).count(), 1);
-        let rows = build_rows_where(&models, &order, "", None, &none, &|_| false);
+        let rows = build_rows_where(&models, &order, "", None, &none, &|_, _| false);
         assert!(rows.is_empty(), "every source filtered out");
     }
 
@@ -1609,13 +1707,12 @@ mod tests {
     #[test]
     fn use_for_new_props_sets_the_model_and_skin() {
         let mut state = hp_app::testing::test_state();
-        let ctx = egui::Context::default();
-        use_for_new_props(&ctx, &mut state, "models/props_c17/oildrum001.mdl", 2);
+        use_for_new_props(&mut state, "models/props_c17/oildrum001.mdl", 2);
         assert_eq!(state.current_model.as_deref(), Some("models/props_c17/oildrum001.mdl"));
         assert_eq!(state.current_model_skin, 2);
         assert_eq!(state.current_entity_class, "prop_static");
         assert_eq!(state.requested_tool, Some(ToolId::Entity));
-        use_for_new_props(&ctx, &mut state, "models/props_junk/wood_crate001a.mdl", 0);
+        use_for_new_props(&mut state, "models/props_junk/wood_crate001a.mdl", 0);
         assert_eq!(state.current_model.as_deref(), Some("models/props_junk/wood_crate001a.mdl"));
         assert_eq!(state.current_model_skin, 0);
     }

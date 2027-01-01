@@ -1,4 +1,4 @@
-use egui::{DragValue, Id, RichText, Ui};
+use egui::{Id, RichText, Ui};
 use hp_app::{AppState, Severity, t, tf};
 use hp_editor::max_distance::{DistanceKind, MAX_DISTANCE, MaxDistanceReport, edits, rule_for};
 use hp_fgd::ResolvedFgd;
@@ -120,7 +120,11 @@ impl MaxDistanceWindow {
         ui.horizontal(|ui| {
             ui.label(t!("entities.maxdist_distance"));
             ui.add(
-                DragValue::new(&mut self.distance).range(0.0..=MAX_DISTANCE).speed(8.0).max_decimals(0).suffix(" u"),
+                hp_app::number::number(&mut self.distance)
+                    .range(0.0..=MAX_DISTANCE)
+                    .speed(8.0)
+                    .max_decimals(0)
+                    .suffix(" u"),
             );
             if ui.small_button("0").on_hover_text(t!("entities.maxdist_unlimited")).clicked() {
                 self.distance = 0.0;

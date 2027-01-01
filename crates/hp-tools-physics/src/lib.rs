@@ -514,7 +514,7 @@ impl Tool for PhysicsTool {
                 ui.allocate_ui_with_layout(size, layout, |ui| {
                     ui.add(egui::Label::new(hp_app::i18n::tr(key)).truncate()).on_hover_text(hp_app::i18n::tr(key))
                 });
-                ui.add(egui::DragValue::new(value).range(min..=max).speed(speed));
+                ui.add(hp_app::number::number(value).range(min..=max).speed(speed));
                 ui.end_row();
             }
         });

@@ -59,7 +59,7 @@ impl SettingsPage for LightingPage {
         super::form_grid(ui, "hp_shell_lighting").show(ui, |ui| {
             ui.label(t!("shell.lighting.threads"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.threads).range(0..=LightingSettings::MAX_THREADS))
+                .add(hp_app::number::number(&mut s.threads).range(0..=LightingSettings::MAX_THREADS))
                 .on_hover_text(t!("shell.lighting.threads_tip"))
                 .changed();
             ui.end_row();
@@ -80,14 +80,18 @@ impl SettingsPage for LightingPage {
             ui.end_row();
             ui.label(t!("shell.lighting.drag_pause"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.drag_pause_ms).range(LightingSettings::DRAG_PAUSE_RANGE).suffix(" ms"))
+                .add(
+                    hp_app::number::number(&mut s.drag_pause_ms)
+                        .range(LightingSettings::DRAG_PAUSE_RANGE)
+                        .suffix(" ms"),
+                )
                 .on_hover_text(t!("shell.lighting.drag_pause_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.lighting.upload"));
             changed |= ui
                 .add(
-                    egui::DragValue::new(&mut s.upload_mb_per_frame)
+                    hp_app::number::number(&mut s.upload_mb_per_frame)
                         .range(LightingSettings::UPLOAD_RANGE)
                         .suffix(" MB"),
                 )
@@ -96,19 +100,21 @@ impl SettingsPage for LightingPage {
             ui.end_row();
             ui.label(t!("shell.lighting.max_luxels"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.max_luxels_millions).range(LightingSettings::LUXELS_RANGE))
+                .add(hp_app::number::number(&mut s.max_luxels_millions).range(LightingSettings::LUXELS_RANGE))
                 .on_hover_text(t!("shell.lighting.max_luxels_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.lighting.auto_scope_luxels"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.auto_scope_luxels_millions).range(LightingSettings::LUXELS_RANGE))
+                .add(hp_app::number::number(&mut s.auto_scope_luxels_millions).range(LightingSettings::LUXELS_RANGE))
                 .on_hover_text(t!("shell.lighting.auto_scope_luxels_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.lighting.auto_scope_radius"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.auto_scope_radius).range(LightingSettings::RADIUS_RANGE).suffix(" u"))
+                .add(
+                    hp_app::number::number(&mut s.auto_scope_radius).range(LightingSettings::RADIUS_RANGE).suffix(" u"),
+                )
                 .on_hover_text(t!("shell.lighting.auto_scope_radius_tip"))
                 .changed();
             ui.end_row();
@@ -126,13 +132,13 @@ impl SettingsPage for LightingPage {
         super::form_grid(ui, "hp_shell_lighting_budget").show(ui, |ui| {
             ui.label(t!("shell.lighting.tiny_scale"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.tiny_scale).range(1..=64))
+                .add(hp_app::number::number(&mut s.tiny_scale).range(1..=64))
                 .on_hover_text(t!("shell.lighting.tiny_scale_tip"))
                 .changed();
             ui.end_row();
             ui.label(t!("shell.lighting.styles"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.budget_styles).range(1..=4))
+                .add(hp_app::number::number(&mut s.budget_styles).range(1..=4))
                 .on_hover_text(t!("shell.lighting.styles_tip"))
                 .changed();
             ui.end_row();

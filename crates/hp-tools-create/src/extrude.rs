@@ -914,7 +914,7 @@ impl Tool for ExtrudeTool {
             let carve = self.options.mode == ExtrudeMode::Carve;
             let through = carve && self.options.through;
             ui.label(t!("create.extrude.depth")).on_hover_text(t!("create.extrude.depth_tip"));
-            let drag = egui::DragValue::new(&mut self.options.depth)
+            let drag = hp_app::number::number(&mut self.options.depth)
                 .speed(1.0)
                 .range(MIN_EXTRUDE_DEPTH..=MAX_EXTRUDE_DEPTH)
                 .max_decimals(3);

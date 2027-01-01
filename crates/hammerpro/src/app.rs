@@ -117,6 +117,8 @@ pub struct HammerProApp {
     script_idle: Option<(Instant, u64)>,
     script_input_frame: Option<u64>,
     pub(crate) persist_settings: bool,
+    /// A saved map was open in this run: until then, the maps of the last session stay remembered.
+    pub(crate) session_started: bool,
     save_preferences: bool,
     pub(crate) opener: crate::opening::Opener,
     pub(crate) startup: crate::timing::StartupReport,
@@ -314,7 +316,10 @@ impl HammerProApp {
         hp_app::fonts::install(&cc.egui_ctx);
         hp_app::hover::install(&cc.egui_ctx);
         hp_app::theme::apply(&cc.egui_ctx, settings.ui.theme, settings.ui.ui_scale);
-        cc.egui_ctx.options_mut(|o| o.quit_shortcuts.clear());
+        cc.egui_ctx.options_mut(|o| {
+            o.quit_shortcuts.clear();
+            o.zoom_with_keyboard = false;
+        });
         #[cfg(windows)]
         {
             use wgpu::rwh::{HasWindowHandle as _, RawWindowHandle};
@@ -359,6 +364,8 @@ impl HammerProApp {
             requested: false,
             done: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         });
+        let already_running = !automated
+            && crash::other_session(&Settings::crash_dir(), std::process::id(), &hp_mcp::registry::pid_alive);
         let crash_prompt = if automated {
             None
         } else {
@@ -449,6 +456,7 @@ impl HammerProApp {
             script_idle: None,
             script_input_frame: None,
             persist_settings: !automated,
+            session_started: false,
             save_preferences: !cli.no_save_settings,
             opener: crate::opening::Opener::default(),
             startup,
@@ -481,6 +489,8 @@ impl HammerProApp {
         }
         if let Some(list) = cli_restore {
             app.restore_session(&list);
+        } else if !automated && app.initial_open.is_none() && app.crash_prompt.is_none() && !already_running {
+            app.reopen_maps();
         }
         app.viewports.add_layer(Box::new(crate::collaboration::TeamLayer));
         crate::dispatch::init(&mut app);
@@ -1502,15 +1512,26 @@ impl HammerProApp {
             c.original = None;
         }
         self.initial_open = None;
-        for (i, e) in entries.into_iter().enumerate() {
+        self.queue_maps(entries.into_iter().map(|e| match e {
+            crate::restart::Entry::Map(p) => (p, files::OpenKind::Map),
+            crate::restart::Entry::Recovered { save, original } => (save, files::OpenKind::Recovered { original }),
+        }));
+        self.state.notify(Severity::Info, t!("app.restored_session"));
+    }
+
+    fn queue_maps(&mut self, maps: impl Iterator<Item = (PathBuf, files::OpenKind)>) {
+        for (i, (path, kind)) in maps.enumerate() {
             let target = if i == 0 { OpenTarget::Replace(self.tabs.active_id()) } else { OpenTarget::NewTab };
-            let (path, kind) = match e {
-                crate::restart::Entry::Map(p) => (p, files::OpenKind::Map),
-                crate::restart::Entry::Recovered { save, original } => (save, files::OpenKind::Recovered { original }),
-            };
             self.open_queue.push_back((path, kind, target));
         }
-        self.state.notify(Severity::Info, t!("app.restored_session"));
+    }
+
+    fn reopen_maps(&mut self) {
+        let workflow = &self.state.settings.workflow;
+        if workflow.reopen_maps {
+            let maps: Vec<PathBuf> = workflow.session_maps.iter().filter(|p| p.is_file()).cloned().collect();
+            self.queue_maps(maps.into_iter().map(|p| (p, files::OpenKind::Map)));
+        }
     }
 
     pub(crate) fn restart_session(&self) -> Vec<crate::restart::Entry> {

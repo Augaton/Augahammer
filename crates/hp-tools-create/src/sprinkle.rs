@@ -856,12 +856,12 @@ impl Tool for SprinkleTool {
             ui.separator();
             ui.label(t!("sprinkle.density"));
             changed |= ui
-                .add(egui::Slider::new(&mut s.density, 0.0..=100.0).suffix("%").integer())
+                .add(hp_app::number::slider(&mut s.density, 0.0..=100.0).suffix("%").integer())
                 .on_hover_text(t!("sprinkle.density_tip"))
                 .changed();
             ui.label(t!("sprinkle.radius"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.radius).range(SprinkleSettings::RADIUS_RANGE).speed(2.0))
+                .add(hp_app::number::number(&mut s.radius).range(SprinkleSettings::RADIUS_RANGE).speed(2.0))
                 .on_hover_text(t!("sprinkle.radius_tip"))
                 .changed();
             ui.separator();
@@ -873,12 +873,12 @@ impl Tool for SprinkleTool {
             changed |= ui.checkbox(&mut s.random_yaw, t!("sprinkle.random_yaw")).changed();
             ui.label(t!("sprinkle.offset"));
             changed |= ui
-                .add(egui::Slider::new(&mut s.random_offset, 0.0..=100.0).suffix("%").integer())
+                .add(hp_app::number::slider(&mut s.random_offset, 0.0..=100.0).suffix("%").integer())
                 .on_hover_text(t!("sprinkle.offset_tip"))
                 .changed();
             ui.label(t!("sprinkle.z_offset"));
             changed |= ui
-                .add(egui::DragValue::new(&mut s.z_offset).range(-4096.0..=4096.0).speed(0.5))
+                .add(hp_app::number::number(&mut s.z_offset).range(-4096.0..=4096.0).speed(0.5))
                 .on_hover_text(t!("sprinkle.z_offset_tip"))
                 .changed();
             changed |= ui
