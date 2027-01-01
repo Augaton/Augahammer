@@ -8,13 +8,15 @@ use hp_tools_mesh::terrain::import::{HeightValues, ImportOptions, import_as, pla
 use hp_tools_mesh::terrain::masks::{
     Levels, MaskExportOptions, MaskOptions, MaskSource, MaskTarget, WeightMode, export_masks, import_masks,
 };
-use hp_tools_mesh::terrain::{PixelGrid, TexMode, TileSetup};
+use hp_tools_mesh::terrain::{Hole, PixelGrid, TexMode, TileSetup};
 use serde_json::json;
 
 use super::semantic::*;
-use super::tools::{Args, R, undo_label};
+use super::tools::{Args, R, args, undo_label};
 
 const MAX_PATH: usize = 1024;
+/// Tiles an answer names.
+const MAX_LISTED: usize = 256;
 
 domain! { "terrain";
     import_heightmap: Edit, "Import heightmap",
@@ -136,6 +138,7 @@ domain! { "terrain";
             "size_y": number("Terrain size along Y in units (default 4096).", 16.0, 32768.0),
             "origin": vec3("Position of the terrain (default [0, 0, 0])."),
             "centered": boolean("origin is the center (default true) instead of the lowest X and Y corner."),
+            "around": region("Make a ring: nothing in this box (its z is ignored), a building with its yard. The ground rises from its edges, at the height of origin, to the heights asked at the far edges; a side that reaches the edge of the terrain stays open. With auto_texture the first layer of the blend goes on from the yard, the second one covers what is far."),
             "min_height": number("Lowest height (default 0).", -16384.0, 16384.0),
             "max_height": number("Highest height (default 768).", -16384.0, 16384.0),
             "height_scale": number("Alternative to max_height: max_height = min_height + height_scale.", 0.0, 32768.0),
@@ -677,12 +680,19 @@ fn gen_options(a: &Args<'_>) -> R<GenOptions> {
             *slot = v;
         }
     }
+    if let Some(v) = a.get("around") {
+        let at = |e: String| format!("around: {e}");
+        let r = args(v, &["min", "max"]).map_err(at)?;
+        let corner = |k: &str| r.vec3(k).map(|p| p.truncate().round()).map_err(at);
+        o.setup.hole = Some(Hole { min: corner("min")?, max: corner("max")? });
+        o.setup.validate()?;
+    }
     o.auto_texture = a.opt_bool("auto_texture")?.unwrap_or(true);
     auto_from(a, &mut o.auto)?;
     Ok(o)
 }
 
-fn random_seed() -> u64 {
+pub(super) fn random_seed() -> u64 {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     u64::from(now.subsec_nanos() ^ (now.as_secs() as u32).wrapping_mul(2_654_435_761))
 }
@@ -726,9 +736,11 @@ fn generate_terrain(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
         generate_as(state, &opts, &label)?
     };
     state.runtime.mesh.terrain_preview = None;
-    Ok(ToolResult::json(
-        json!({ "seed": report.seed, "tiles": report.tiles, "faces": report.faces, "replaced": replace }),
-    ))
+    let mut out = json!({ "seed": report.seed, "tiles": report.tiles, "faces": report.faces, "replaced": replace });
+    if (1..=MAX_LISTED).contains(&report.ids.len()) {
+        out["solid_ids"] = json!(report.ids);
+    }
+    Ok(ToolResult::json(out))
 }
 
 #[cfg(test)]
@@ -782,6 +794,30 @@ mod tests {
             .flat_map(|m| m.positions.iter().map(|p| p.z).collect::<Vec<_>>())
             .collect();
         assert_eq!(first, second);
+    }
+
+    #[test]
+    fn a_terrain_goes_around_a_building() {
+        let mut s = hp_app::testing::test_state();
+        let ring = json!({ "origin": [0, 0, 32], "min_height": 100, "seed": 5, "material": "custom/blend",
+            "around": { "min": [-128, -512, 0], "max": [200, 100, 300] } });
+        let r = ok(&mut s, "generate_terrain", merge(small(), ring.clone()));
+        let tiles = r["solid_ids"].as_array().unwrap().len();
+        assert!(tiles >= 5 && r["tiles"] == tiles, "{r}");
+        let far: Vec<f64> = s
+            .doc
+            .disp_faces()
+            .iter()
+            .filter_map(|f| s.doc.scene().solid(f.solid)?.disp_mesh(f.side))
+            .flat_map(|m| m.positions.iter().filter(|p| p.y > 511.0).map(|p| p.z).collect::<Vec<_>>())
+            .collect();
+        assert!(!far.is_empty() && far.iter().all(|z| *z > 131.0), "{far:?}");
+        let mut all = ring.clone();
+        all["around"] = json!({ "min": [-512, -512, 0], "max": [512, 512, 0] });
+        assert!(err(&mut s, "generate_terrain", merge(small(), all)).contains("no room"));
+        let mut out = ring;
+        out["around"] = json!({ "min": [-900, 0, 0], "max": [0, 9, 0] });
+        assert!(err(&mut s, "generate_terrain", merge(small(), out)).contains("inside"));
     }
 
     #[test]

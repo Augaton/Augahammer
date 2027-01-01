@@ -386,9 +386,8 @@ fn render_shader_graph(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     }))
 }
 
-fn bake_shader_graph(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
-    let mut g = graph_source(state, a)?;
-    let index = a.opt_u64("folder", 0, 255)?.ok_or("folder is required")? as usize;
+/// Where baked textures go: the folder, the start of their names and the surface property they get.
+pub(super) fn bake_target(state: &AppState, a: &Args<'_>, index: usize) -> R<(PathBuf, String, Option<String>)> {
     let dir =
         state.settings.game.custom_texture_dirs.get(index).ok_or("folder: no custom texture folder has this index")?;
     if !dir.enabled {
@@ -406,6 +405,13 @@ fn bake_shader_graph(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     if surface_prop.as_deref().is_some_and(|s| !s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
         return Err("surface_prop must be letters, digits and underscores".to_owned());
     }
+    Ok((dest, prefix, surface_prop))
+}
+
+fn bake_shader_graph(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
+    let mut g = graph_source(state, a)?;
+    let index = a.opt_u64("folder", 0, 255)?.ok_or("folder is required")? as usize;
+    let (dest, prefix, surface_prop) = bake_target(state, a, index)?;
     let name = hp_shader::sanitize_stem(a.str("name", 64)?);
     if name.is_empty() {
         return Err("name must contain letters or digits".to_owned());
@@ -422,6 +428,8 @@ fn bake_shader_graph(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         prefix,
         stem: name.clone(),
         surface_prop,
+        unlit: false,
+        params: Vec::new(),
         overwrite,
         width: 0,
         height: 0,

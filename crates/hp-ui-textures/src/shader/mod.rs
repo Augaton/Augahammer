@@ -486,6 +486,8 @@ impl ShaderEditor {
             prefix,
             stem: stem.clone(),
             surface_prop: (!sp.is_empty()).then(|| sp.to_owned()),
+            unlit: false,
+            params: Vec::new(),
             overwrite: self.export.overwrite,
             width: 0,
             height: 0,
@@ -714,16 +716,25 @@ impl ShaderEditor {
         ui.horizontal_wrapped(|ui| {
             ui.menu_button(t!("shader.tb.new"), |ui| {
                 let source = self.first_source();
+                let mut chosen = None;
                 for p in hp_shader::PRESETS {
                     if ui.button(labels::preset(p.id)).on_hover_text(labels::preset_tip(p.id)).clicked() {
-                        if let Some(g) = hp_shader::preset(p.id, &source) {
-                            self.doc.replace(g);
-                            self.canvas.selected.clear();
-                            self.canvas.want_fit = true;
-                            self.probe = None;
-                        }
+                        chosen = hp_shader::preset(p.id, &source);
                         ui.close();
                     }
+                }
+                ui.separator();
+                for s in hp_shader::SURFACES {
+                    if ui.button(labels::surface(s.id)).on_hover_text(labels::surface_tip(s.id)).clicked() {
+                        chosen = hp_shader::surface(s.id, &s.spec());
+                        ui.close();
+                    }
+                }
+                if let Some(g) = chosen {
+                    self.doc.replace(g);
+                    self.canvas.selected.clear();
+                    self.canvas.want_fit = true;
+                    self.probe = None;
                 }
                 ui.separator();
                 if ui.button(labels::preset("empty")).clicked() {

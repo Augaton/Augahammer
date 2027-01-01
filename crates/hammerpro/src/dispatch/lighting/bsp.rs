@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::{DVec3, Vec3};
-use hp_render::lightmap::{LightmapVertex, face_flags, pack_blend};
+use hp_render::lightmap::{LightmapVertex, face_flags, pack_blend, pack_normal_alpha};
 
 pub(crate) mod lump {
     pub const PLANES: usize = 1;
@@ -109,7 +109,7 @@ pub(crate) struct Vert {
     pub pos: [f32; 3],
     pub uv: [f32; 2],
     pub lm: [f32; 2],
-    pub alpha: f32,
+    pub nrm_alpha: u32,
     pub blend: u32,
 }
 
@@ -427,7 +427,7 @@ fn read_face(
                 pos: (*p + offset).as_vec3().to_array(),
                 uv: proj.uv(*p),
                 lm: proj.luxel(*p, mins),
-                alpha: 0.0,
+                nrm_alpha: pack_normal_alpha(normal.as_vec3().to_array(), 0.0),
                 blend: 0,
             })
             .collect();
@@ -478,7 +478,7 @@ fn disp_mesh(
     let (sw, sh) = (f64::from(dims[0].max(1) - 1), f64::from(dims[1].max(1) - 1));
     let blend = blend.filter(|b| b.len() == n * n);
     let mut vertices = Vec::with_capacity(n * n);
-    let mut flat = Vec::with_capacity(n * n);
+    let (mut flat, mut raised, mut alphas) = (Vec::new(), Vec::new(), Vec::new());
     for row in 0..n {
         let e0 = c[0].lerp(c[1], row as f64 * inv);
         let e1 = c[3].lerp(c[2], row as f64 * inv);
@@ -493,17 +493,23 @@ fn disp_mesh(
                 p = base;
             }
             flat.push(base);
+            raised.push(p);
+            alphas.push((alpha / 255.0).clamp(0.0, 1.0));
             vertices.push(Vert {
                 pos: (p + offset).as_vec3().to_array(),
                 uv: proj.uv(base),
                 lm: [(col as f64 * inv * sw) as f32, (row as f64 * inv * sh) as f32],
-                alpha: (alpha / 255.0).clamp(0.0, 1.0),
+                nrm_alpha: 0,
                 blend: blend.and_then(|b| b.get(row * n + col)).copied().unwrap_or(0),
             });
         }
     }
     let mut indices = grid_indices(n as u32);
     orient(&mut indices, &flat, normal);
+    let normals = hp_geom::smooth_normals(&raised, &indices, normal);
+    for ((v, n), a) in vertices.iter_mut().zip(normals).zip(alphas) {
+        v.nrm_alpha = pack_normal_alpha(n.as_vec3().to_array(), a);
+    }
     let flags = face_flags::DISP | (((power as u32) << face_flags::POWER_SHIFT) & face_flags::POWER_MASK);
     Some((vertices, indices, flags))
 }
@@ -565,7 +571,7 @@ pub(crate) fn blocks(faces: &mut [GeoFace]) -> Vec<Block> {
                     pos: v.pos,
                     uv: v.uv,
                     lm: v.lm,
-                    alpha: v.alpha,
+                    nrm_alpha: v.nrm_alpha,
                     face: i,
                     blend: v.blend,
                 }));

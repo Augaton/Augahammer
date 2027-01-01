@@ -32,6 +32,14 @@ pub fn preset_tip(id: &str) -> &'static str {
     tr(&format!("shader.preset.{id}.tip"))
 }
 
+pub fn surface(id: &str) -> &'static str {
+    tr(&format!("shader.surface.{id}"))
+}
+
+pub fn surface_tip(id: &str) -> &'static str {
+    tr(&format!("shader.surface.{id}.tip"))
+}
+
 pub fn diagnostic(d: &hp_shader::Diagnostic) -> String {
     let key = format!("shader.diag.{}", d.code);
     if hp_app::i18n::has_key(&key) { hp_app::i18n::tf(&key, &[&d.detail]) } else { d.message() }
@@ -72,6 +80,10 @@ mod tests {
         for p in hp_shader::PRESETS {
             need(format!("shader.preset.{}", p.id));
             need(format!("shader.preset.{}.tip", p.id));
+        }
+        for s in hp_shader::SURFACES {
+            need(format!("shader.surface.{}", s.id));
+            need(format!("shader.surface.{}.tip", s.id));
         }
         missing.sort();
         missing.dedup();

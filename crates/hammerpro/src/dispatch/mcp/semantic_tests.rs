@@ -75,6 +75,7 @@ const SEMANTIC: &[&Domain] = &[
     &super::tools_weld::DOMAIN,
     &super::tools_loops::DOMAIN,
     &super::tools_roadside::DOMAIN,
+    &super::tools_make::DOMAIN,
     &super::tools_pipe::DOMAIN,
     &super::tools_spline::DOMAIN,
     &super::tools_slice::DOMAIN,

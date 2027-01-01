@@ -91,7 +91,8 @@ pub(crate) fn grid_indices(n: usize) -> Vec<u32> {
     idx
 }
 
-fn smooth_normals(positions: &[DVec3], indices: &[u32], fallback: DVec3) -> Vec<DVec3> {
+/// The normal of every vertex, from the triangles around it weighted by their area.
+pub fn smooth_normals(positions: &[DVec3], indices: &[u32], fallback: DVec3) -> Vec<DVec3> {
     let mut normals = vec![DVec3::ZERO; positions.len()];
     for t in indices.chunks_exact(3) {
         let (a, b, c) = (t[0] as usize, t[1] as usize, t[2] as usize);

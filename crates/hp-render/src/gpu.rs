@@ -85,7 +85,7 @@ pub(crate) struct MaterialUniform {
     pub alpha_ref: f32,
     pub detail_mode: u32,
     pub detail_flags: u32,
-    pub pad: u32,
+    pub seamless: f32,
     pub detail_uv: [f32; 4],
     pub detail_tint: [f32; 4],
     pub bump_uv: [f32; 4],

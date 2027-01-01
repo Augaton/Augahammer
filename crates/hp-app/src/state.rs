@@ -74,6 +74,8 @@ pub struct MaterialInfo {
     pub decal_scale: Option<f32>,
     pub self_illum: bool,
     pub env_map: bool,
+    /// Projected along the axes of the map ($seamless_scale): the texture axes of the faces do nothing.
+    pub seamless: bool,
 }
 
 pub type CollisionTriangles = Arc<Vec<[[f32; 3]; 3]>>;

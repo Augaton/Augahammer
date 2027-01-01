@@ -24,14 +24,6 @@ struct VsOut {
     @location(13) @interpolate(flat) cube: u32,
 };
 
-fn unpack_normal(p: u32) -> vec3<f32> {
-    return unpack4x8snorm(p).xyz;
-}
-
-fn unpack_alpha(p: u32) -> f32 {
-    return f32(p >> 24u) / 255.0;
-}
-
 fn tint_kept(alpha: f32) -> bool {
     if TINT_FILTER == 1u {
         return alpha >= 0.999;
@@ -339,10 +331,11 @@ fn controlled_shadow(world: vec3<f32>) -> vec3<f32> {
 @fragment
 fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let uv = in.uv * material.inv_tex_size;
-    var albedo = textureSample(tex, samp, base_uv_of(uv));
+    set_seam(in.world, normalize(in.normal));
+    var albedo = base_layer(tex, uv);
     var cover = vec4<f32>(1.0, 0.0, 0.0, 0.0);
     if material.has_tex2 != 0u {
-        let b = textureSample(tex2, samp, base_uv_of(uv));
+        let b = base_layer(tex2, uv);
         if material.blend4 != 0u {
             let fw = four_way_blend(uv + material.scroll * view.sky.z, blend_layers(in.blend, in.alpha));
             albedo = fw.color;

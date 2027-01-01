@@ -2,20 +2,26 @@ use glam::DVec3;
 use hp_app::AppState;
 use hp_editor::{EditError, ObjRef, Owner, SelectOp};
 use hp_geom::Aabb;
-use hp_geom::layout::{Board, Layout, Opening, Outside, Room};
+use hp_geom::cave::{Cave, CaveRock, Mound};
+use hp_geom::layout::{Board, Layout, Opening, Outside, Pit, Room};
 use hp_mcp::protocol::ToolResult;
+use hp_tools_mesh::terrain::generate::{GenOptions, new_terrain};
+use hp_tools_mesh::terrain::{Hole, TileSetup, create};
 use serde_json::{Value, json};
 
 use super::semantic::*;
-use super::tools::{Args, MAX_NAME, R, args, bounds_json, edit, material_name, material_warning, v3};
+use super::tools::{Args, MAX_NAME, R, args, bounds_json, edit, material_name, material_warning, undo_label, v3};
 
 const MAX_ROOMS: usize = 64;
 const MAX_OPENINGS: usize = 256;
 /// The Source engine compiles nothing beyond this.
 const WORLD: f64 = 16_384.0;
 const SKY: &str = "tools/toolsskybox";
+const NODRAW: &str = "tools/toolsnodraw";
 const OUTSIDE: &str = "outside";
 const SIDES: [&str; 4] = ["-x", "+x", "-y", "+y"];
+/// Rock is large and matt: coarse light saves a lot of memory.
+const ROCK_LIGHTMAP: i32 = 32;
 const DOOR_MODEL: &str = "models/props_doors/door01_dynamic.mdl";
 /// The leaf of the door models of the game: the origin is on the hinge, at half the height.
 const LEAF: [f64; 2] = [48.0, 108.0];
@@ -43,7 +49,9 @@ domain! { "layout";
         shared wall, hatch goes through a floor. Overlapping rooms open into each other (L and T shapes). Everything \
         is one undo step and one group; boards are func_detail. The answer gives the exact box of every opening. \
         outside puts the rooms in the open air, as a building with its facades and its roof on a ground under the sky; \
-        an opening between a room and \"outside\" names the side of the room. dry_run checks the plan without building.",
+        an opening between a room and \"outside\" names the side of the room; its terrain raises hills around the yard. \
+        cave turns a room into a natural cavern of rock around its openings. \
+        dry_run checks the plan without building.",
         {
             "rooms": {
                 "type": "array", "minItems": 1, "maxItems": MAX_ROOMS,
@@ -54,6 +62,24 @@ domain! { "layout";
                     "ceiling": string("Material, or sky for an outdoor room."),
                     "chamfer": number("Cut the vertical corners by this length.", 0.0, 512.0),
                     "trims": boolean("false: no baseboard and no crown here."),
+                    "cave": with_text(
+                        object(json!({
+                            "material": string("Rock (default: the walls). One with $seamless_scale is not stretched on steep parts, like nature/blendrockdirt_tunnel03a."),
+                            "depth": number("How far the rock comes out (default: an eighth of the smallest size).", 4.0, 2048.0),
+                            "roughness": number("0 smooth, 1 jagged (default 0.5).", 0.0, 1.0),
+                            "stalactites": integer("How many hang from the ceiling (default: by its area).", 0, 400),
+                            "mounds": { "type": "array", "maxItems": 32, "description": "Hills on the floor, flat on top, to stand a pylon or a building on.",
+                                "items": object(json!({
+                                    "at": vec3("Middle of the top."), "radius": number("Of the flat top (default 96).", 8.0, 4096.0),
+                                    "slope": number("Units down per unit away (default 1.5).", 0.05, 16.0),
+                                }), &["at"]) },
+                            "clear": { "type": "array", "maxItems": 64, "description": "Boxes the rock never enters, like the way of a cabin.",
+                                "items": object(json!({ "min": vec3("Lowest corner."), "max": vec3("Highest corner.") }), &["min", "max"]) },
+                            "tile": number("Width of a displacement (default: from the depth).", 32.0, 1024.0),
+                            "seed": integer("Another seed makes another cave (default: a new one each call).", 0, i64::from(u32::MAX)),
+                        }), &[]),
+                        "Covers the room with natural rock made of displacements; its openings stay flush and free, the rooms behind them are the tunnels and buildings. {} takes the defaults.",
+                    ),
                 }), &["name", "min", "max"]),
                 "description": "The rooms.",
             },
@@ -77,6 +103,16 @@ domain! { "layout";
                     "min": vec3("Lowest corner of the air, on the ground."), "max": vec3("Highest corner of the air, at the sky."),
                     "ground": string("Material of the ground."), "facade": string("Material of the outer walls of the rooms."),
                     "roof": string("Material of the roofs (default: the facade)."), "walls": string("Material of the far walls (default: sky)."),
+                    "terrain": with_text(
+                        object(json!({
+                            "yard": number("Flat ground kept around the rooms (default 256).", 0.0, 8192.0),
+                            "open": { "type": "array", "items": { "type": "string", "enum": SIDES }, "maxItems": 4, "description": "Sides that stay flat up to the far wall, like the one of the street." },
+                            "height": number("Height of the hills at the far walls (default 256).", 16.0, 8192.0),
+                            "material": string("Material of the hills (default: the ground). A blend as ground does both: the yard shows its first layer, the second one covers the hills."),
+                            "seed": integer("Another seed makes other hills (default: a new one each call).", 0, i64::from(u32::MAX)),
+                        }), &[]),
+                        "Hills all around the yard, made of displacements, that hide the far walls. {} takes the defaults.",
+                    ),
                 }), &["min", "max", "ground", "facade"]),
                 "The open air around the rooms. Put their floor some units above the ground, and leave room for streets.",
             ),
@@ -130,7 +166,16 @@ struct Cut {
     kind: String,
 }
 
+/// The rock of a room.
+struct Rock {
+    room: usize,
+    material: String,
+    cave: Cave,
+}
+
 struct Plan {
+    terrain: Option<GenOptions>,
+    rocks: Vec<Rock>,
     names: Vec<String>,
     layout: Layout,
     cuts: Vec<Cut>,
@@ -146,11 +191,81 @@ fn air_box(r: &Args<'_>) -> R<Aabb> {
     Ok(air)
 }
 
+/// The hills around the yard of the rooms, and the bed they need in the ground.
+fn terrain(
+    t: &Args<'_>,
+    air: &Aabb,
+    rooms: &[Room],
+    wall: f64,
+    ground: &str,
+    notes: &mut Vec<String>,
+) -> R<(Pit, GenOptions)> {
+    /// What stands between the yard and the far wall must leave room for a slope.
+    const SLOPE: f64 = 128.0;
+    const GRID: f64 = 16.0;
+    let margin = t.opt_f64("yard", 0.0, 8192.0)?.unwrap_or(256.0) + wall;
+    let open = t.strings("open", 4)?;
+    if let Some(s) = open.iter().find(|s| !SIDES.contains(&s.as_str())) {
+        return Err(format!("open: \"{s}\" is not a side: {}", SIDES.join(", ")));
+    }
+    let free = air.size().z - 64.0;
+    let height = t.opt_f64("height", 16.0, 8192.0)?.unwrap_or(256.0_f64.min(free));
+    if height > free || height < 16.0 {
+        return Err(format!("the hills reach the sky: height up to {free}, or a higher max"));
+    }
+    // A cellar takes no place on the ground.
+    let houses = rooms.iter().map(|r| r.air).filter(|r| r.max.z + wall > air.min.z);
+    let house = houses.fold(Aabb::EMPTY, |b, r| Aabb::from_points([b.min.min(r.min), b.max.max(r.max)]));
+    let (min, max) = (air.min.truncate(), air.max.truncate());
+    let lo = ((house.min.truncate() - margin) / GRID).floor() * GRID;
+    let hi = ((house.max.truncate() + margin) / GRID).ceil() * GRID;
+    let mut yard = [lo, hi];
+    for (i, side) in SIDES.iter().enumerate() {
+        let (axis, up) = (i / 2, i % 2);
+        let edge = [min, max][up][axis];
+        let gap = (edge - yard[up][axis]) * if up == 1 { 1.0 } else { -1.0 };
+        let asked = open.iter().any(|s| s == side);
+        if asked || gap < SLOPE {
+            yard[up][axis] = edge;
+        }
+        if !asked && gap < SLOPE {
+            notes.push(format!(
+                "no hills on the side {side}: less than {SLOPE} units between the yard and the far wall"
+            ));
+        }
+    }
+    if yard == [min, max] {
+        return Err("the yard takes the whole ground: make outside larger, or yard smaller".to_owned());
+    }
+    let seed = t.opt_u64("seed", 0, u64::from(u32::MAX))?.unwrap_or_else(super::tools_terrain::random_seed);
+    let mut hills = GenOptions::default();
+    hills.params.seed = seed;
+    hills.setup = TileSetup {
+        size: max - min,
+        origin: air.min,
+        centered: false,
+        tile_size: ((max - min).max_element() / 8.0).clamp(256.0, 512.0),
+        h_min: (height * 0.5).round(),
+        h_max: height,
+        material: surface(t, "material")?.unwrap_or_else(|| ground.to_owned()),
+        hole: Some(Hole { min: yard[0], max: yard[1] }),
+        ..TileSetup::default()
+    };
+    hills.setup.validate()?;
+    Ok((Pit { yard, depth: hills.setup.thickness }, hills))
+}
+
 /// The open air becomes the last room.
-fn outside(a: &Args<'_>, names: &mut Vec<String>, rooms: &mut Vec<Room>, wall: f64) -> R<Option<Outside>> {
+fn outside(
+    a: &Args<'_>,
+    names: &mut Vec<String>,
+    rooms: &mut Vec<Room>,
+    wall: f64,
+    notes: &mut Vec<String>,
+) -> R<Option<(Outside, Option<GenOptions>)>> {
     let Some(v) = a.get("outside") else { return Ok(None) };
     let at = |e: String| format!("outside: {e}");
-    let o = args(v, &["min", "max", "ground", "facade", "roof", "walls"]).map_err(at)?;
+    let o = args(v, &["min", "max", "ground", "facade", "roof", "walls", "terrain"]).map_err(at)?;
     let air = air_box(&o).map_err(at)?;
     for (n, r) in names.iter().zip(rooms.iter()) {
         let (b, w) = (r.air, wall);
@@ -166,28 +281,77 @@ fn outside(a: &Args<'_>, names: &mut Vec<String>, rooms: &mut Vec<Room>, wall: f
     let needed = |key: &str| surface(&o, key).and_then(|m| m.ok_or_else(|| format!("{key} is required"))).map_err(at);
     let facade = needed("facade")?;
     let roof = surface(&o, "roof").map_err(at)?.unwrap_or_else(|| facade.clone());
+    let ground = needed("ground")?;
+    let hills = match o.get("terrain") {
+        Some(t) => {
+            let at = |e: String| at(format!("terrain: {e}"));
+            let t = args(t, &["yard", "open", "height", "material", "seed"]).map_err(at)?;
+            Some(terrain(&t, &air, rooms, wall, &ground, notes).map_err(at)?)
+        }
+        None => None,
+    };
     names.push(OUTSIDE.to_owned());
     rooms.push(Room {
         air,
-        floor: needed("ground")?,
+        floor: ground,
         walls: surface(&o, "walls").map_err(at)?.unwrap_or_else(|| SKY.to_owned()),
         ceiling: SKY.to_owned(),
         chamfer: 0.0,
         baseboard: None,
         crown: None,
     });
-    Ok(Some(Outside { room: rooms.len() - 1, facade, roof }))
+    let (pit, hills) = hills.unzip();
+    Ok(Some((Outside { room: rooms.len() - 1, facade, roof, pit }, hills)))
 }
 
-fn rooms(state: &AppState, a: &Args<'_>) -> R<(Vec<String>, Vec<Room>)> {
+/// The rock that covers a room. Its openings are only known later.
+fn cave(c: &Args<'_>, air: Aabb, walls: &str) -> R<(String, Cave)> {
+    let mut mounds = Vec::new();
+    for (i, v) in list(c, "mounds", 32)?.iter().enumerate() {
+        let at = |e: String| format!("mounds[{i}]: {e}");
+        let m = args(v, &["at", "radius", "slope"]).map_err(at)?;
+        let top = m.vec3("at").map_err(at)?;
+        if top.cmplt(air.min).any() || top.cmpgt(air.max).any() {
+            return Err(at("at is outside the room".to_owned()));
+        }
+        mounds.push(Mound {
+            at: top.truncate(),
+            top: top.z,
+            radius: m.opt_f64("radius", 8.0, 4096.0).map_err(at)?.unwrap_or(96.0),
+            slope: m.opt_f64("slope", 0.05, 16.0).map_err(at)?.unwrap_or(1.5),
+        });
+    }
+    let mut clear = Vec::new();
+    for (i, v) in list(c, "clear", 64)?.iter().enumerate() {
+        let at = |e: String| format!("clear[{i}]: {e}");
+        let b = args(v, &["min", "max"]).map_err(at)?;
+        clear.push(Aabb::new(b.vec3("min").map_err(at)?, b.vec3("max").map_err(at)?));
+    }
+    let small = air.size().min_element();
+    let cave = Cave {
+        air,
+        depth: c.opt_f64("depth", 4.0, 2048.0)?.unwrap_or((small / 8.0).round().max(4.0)),
+        roughness: c.opt_f64("roughness", 0.0, 1.0)?.unwrap_or(0.5),
+        stalactites: c.opt_u64("stalactites", 0, 400)?.map(|n| n as u32),
+        mounds,
+        open: Vec::new(),
+        clear,
+        tile: c.opt_f64("tile", 32.0, 1024.0)?,
+        seed: c.opt_u64("seed", 0, u64::from(u32::MAX))?.unwrap_or_else(super::tools_terrain::random_seed),
+    };
+    Ok((surface(c, "material")?.unwrap_or_else(|| walls.to_owned()), cave))
+}
+
+fn rooms(state: &AppState, a: &Args<'_>) -> R<(Vec<String>, Vec<Room>, Vec<Rock>)> {
     let base = [surface(a, "floor")?, surface(a, "walls")?, surface(a, "ceiling")?];
     let walls = base[1].clone().unwrap_or_else(|| state.current_material.clone());
     let or_walls = |own: Option<String>, i: usize, w: &str| own.or_else(|| base[i].clone()).unwrap_or(w.to_owned());
     let (baseboard, crown) = (board_arg(a, "baseboard", 6.0, 1.0)?, board_arg(a, "crown", 6.0, 3.0)?);
-    let (mut names, mut out) = (Vec::new(), Vec::new());
+    let (mut names, mut out, mut rocks) = (Vec::new(), Vec::new(), Vec::new());
     for (i, v) in list(a, "rooms", MAX_ROOMS)?.iter().enumerate() {
         let at = |e: String| format!("rooms[{i}]: {e}");
-        let r = args(v, &["name", "min", "max", "floor", "walls", "ceiling", "chamfer", "trims"]).map_err(at)?;
+        let r =
+            args(v, &["name", "min", "max", "floor", "walls", "ceiling", "chamfer", "trims", "cave"]).map_err(at)?;
         let name = r.str("name", 64).map_err(at)?.trim().to_owned();
         let at = |e: String| format!("room \"{name}\": {e}");
         if name.is_empty() || names.contains(&name) || name == OUTSIDE {
@@ -201,7 +365,17 @@ fn rooms(state: &AppState, a: &Args<'_>) -> R<(Vec<String>, Vec<Room>)> {
         if chamfer * 2.0 > size.x.min(size.y) - 8.0 {
             return Err(at(format!("a chamfer of {chamfer} leaves no wall")));
         }
-        let trims = r.opt_bool("trims").map_err(at)?.unwrap_or(true);
+        let mut trims = r.opt_bool("trims").map_err(at)?.unwrap_or(true);
+        if let Some(c) = r.get("cave") {
+            let at = |e: String| at(format!("cave: {e}"));
+            let keys = ["material", "depth", "roughness", "stalactites", "mounds", "clear", "tile", "seed"];
+            let (material, cave) = cave(&args(c, &keys).map_err(at)?, air, &own).map_err(at)?;
+            if chamfer > 0.0 {
+                return Err(at("the rock rounds the corners itself: no chamfer".to_owned()));
+            }
+            rocks.push(Rock { room: i, material, cave });
+            trims = false;
+        }
         out.push(Room {
             air,
             floor: or_walls(surface(&r, "floor").map_err(at)?, 0, &own),
@@ -216,7 +390,14 @@ fn rooms(state: &AppState, a: &Args<'_>) -> R<(Vec<String>, Vec<Room>)> {
     if out.is_empty() {
         return Err("rooms is empty".to_owned());
     }
-    Ok((names, out))
+    // Nobody sees the walls behind the rock.
+    for r in &rocks {
+        let room = &mut out[r.room];
+        for m in [&mut room.floor, &mut room.walls, &mut room.ceiling] {
+            *m = NODRAW.to_owned();
+        }
+    }
+    Ok((names, out, rocks))
 }
 
 /// The part of the open air a room sees through one of its walls: what `place` needs to open it.
@@ -326,9 +507,10 @@ fn place(a: &Args<'_>, kind: &str, names: &[String], rooms: &[Room], pair: [usiz
 }
 
 fn plan(state: &AppState, a: &Args<'_>) -> R<Plan> {
-    let (mut names, mut rooms) = rooms(state, a)?;
+    let (mut names, mut rooms, mut rocks) = rooms(state, a)?;
     let wall = a.opt_f64("wall", 1.0, 512.0)?.unwrap_or(16.0).round();
-    let outside = outside(a, &mut names, &mut rooms, wall)?;
+    let mut notes = Vec::new();
+    let (outside, terrain) = outside(a, &mut names, &mut rooms, wall, &mut notes)?.unzip();
     let frame = board_arg(a, "frame", 6.0, 2.0)?;
     let reveal = surface(a, "reveal")?;
     let (mut openings, mut cuts): (Vec<Opening>, Vec<Cut>) = (Vec::new(), Vec::new());
@@ -378,6 +560,8 @@ fn plan(state: &AppState, a: &Args<'_>) -> R<Plan> {
         let reveal = reveal
             .clone()
             .or_else(|| frame.as_ref().map(|f| f.material.clone()))
+            .or_else(|| order.iter().map(|r| &rooms[*r].walls).find(|m| *m != NODRAW).cloned())
+            .or_else(|| rocks.iter().find(|r| order.contains(&r.room)).map(|r| r.material.clone()))
             .unwrap_or_else(|| rooms[order[0]].walls.clone());
         let arch = axis < 2 && o.opt_bool("arch").map_err(at)?.unwrap_or(false);
         if arch && kind.ends_with("door") {
@@ -391,10 +575,22 @@ fn plan(state: &AppState, a: &Args<'_>) -> R<Plan> {
             return Err(format!("room \"{n}\" leaves the world: the walls included, stay within {WORLD} units"));
         }
     }
+    for rock in &mut rocks {
+        let own = openings.iter().filter(|o| o.rooms.contains(&rock.room)).map(|o| o.air);
+        // A room that reaches into the cave opens its walls as well.
+        let others = rooms.iter().enumerate().filter(|(i, r)| *i != rock.room && r.air.intersects(&rock.cave.air));
+        rock.cave.open = own.chain(others.map(|(_, r)| r.air)).collect();
+    }
     let tex_scale = a.opt_f64("texture_scale", 0.01, 16.0)?.unwrap_or(0.25);
-    let mut notes = Vec::new();
     unreachable(&names, &rooms, &openings, outside.as_ref().map(|o| o.room), &mut notes);
-    Ok(Plan { names, layout: Layout { rooms, openings, outside, wall, tex_scale }, cuts, notes })
+    Ok(Plan {
+        terrain: terrain.flatten(),
+        rocks,
+        names,
+        layout: Layout { rooms, openings, outside, wall, tex_scale },
+        cuts,
+        notes,
+    })
 }
 
 /// Tells which rooms nobody can walk into from the first one.
@@ -443,6 +639,8 @@ fn build_layout(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
         .flatten()
         .flatten()
         .map(|s| s.material.as_str())
+        .chain(p.terrain.iter().map(|t| t.setup.material.as_str()))
+        .chain(p.rocks.iter().map(|r| r.material.as_str()))
         .collect();
     names.sort_unstable();
     names.dedup();
@@ -472,9 +670,29 @@ fn build_layout(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     let counts = json!({ "world": brushes.structure.len(), "detail": brushes.frames.len() + brushes.trims.len() });
     let mut door_ids = vec![Vec::new(); p.cuts.len()];
     let mut group = None;
+    let hills = p.terrain.as_ref().map(|t| new_terrain(t).map(|surface| (&t.setup, surface))).transpose()?;
+    let (mut tiles, mut hills_group) = (Vec::new(), None);
+    let mut caves = Vec::new();
+    for r in std::mem::take(&mut p.rocks) {
+        let name = &p.names[r.room];
+        let seed = r.cave.seed;
+        caves.push((name, r.material, seed, r.cave.build().map_err(|e| format!("room \"{name}\": cave: {e}"))?));
+    }
+    let mut rock_groups = vec![None; caves.len()];
     if !a.opt_bool("dry_run")?.unwrap_or(false) {
         let base = super::tools_entities::fgd_defaults(state, "prop_door_rotating");
         group = Some(edit(state, "build_layout", |doc| {
+            if let Some((setup, surface)) = &hills {
+                tiles = create(doc, setup, surface, &undo_label("build_layout")).map_err(EditError::Invalid)?;
+            }
+            let solids = |ids: &[hp_editor::Id]| ids.iter().copied().map(ObjRef::Solid).collect::<Vec<_>>();
+            if !tiles.is_empty() {
+                hills_group = Some(doc.group(&solids(&tiles))?);
+            }
+            for (group, (_, material, _, rock)) in rock_groups.iter_mut().zip(&caves) {
+                let ids = doc.create_cave(rock, material, ROCK_LIGHTMAP, &undo_label("build_layout"))?;
+                *group = Some(doc.group(&solids(&ids))?);
+            }
             let mut objs: Vec<ObjRef> =
                 doc.create_solids(brushes.structure, Owner::World)?.into_iter().map(ObjRef::Solid).collect();
             for solids in [brushes.frames, brushes.trims] {
@@ -521,6 +739,15 @@ fn build_layout(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     match group {
         Some(g) => out["group_id"] = json!(g),
         None => out["dry_run"] = json!(true),
+    }
+    if let Some((t, hole)) = p.terrain.as_ref().and_then(|t| Some((t, t.setup.hole?))) {
+        let yard = json!({ "min": hole.min.to_array(), "max": hole.max.to_array() });
+        out["terrain"] =
+            json!({ "seed": t.params.seed, "yard": yard, "displacements": tiles.len(), "group_id": hills_group });
+    }
+    if !caves.is_empty() {
+        let one = |((name, _, seed, rock), group): (&(&String, String, u64, CaveRock), &Option<hp_editor::Id>)| json!({ "room": name, "seed": seed, "displacements": rock.tiles.len(), "tile": rock.tile, "stalactites": rock.stalactites(), "group_id": group });
+        out["caves"] = caves.iter().zip(&rock_groups).map(one).collect();
     }
     if !p.notes.is_empty() {
         out["notes"] = json!(p.notes);
@@ -636,11 +863,127 @@ mod tests {
     }
 
     #[test]
+    fn hills_go_around_the_yard() {
+        let mut s = hp_app::testing::test_state();
+        let plan = json!({
+            "rooms": [{ "name": "shop", "min": [4000, 0, 4], "max": [4400, 256, 132], "walls": "custom/paper", "floor": "custom/f" }],
+            "outside": {
+                "min": [3000, -1000, 0], "max": [5400, 1200, 700], "ground": "custom/dirt", "facade": "custom/brick",
+                "terrain": { "open": ["-y"], "height": 200, "material": "custom/hills", "seed": 3 },
+            },
+            "openings": [{ "between": ["shop", "outside"], "side": "-y" }],
+        });
+        let mut tried = plan.clone();
+        tried["dry_run"] = json!(true);
+        let yard = json!({ "min": [3728.0, -1000.0], "max": [4672.0, 528.0] });
+        let r = ok(&mut s, "build_layout", tried);
+        assert_eq!(r["terrain"], json!({ "seed": 3, "yard": yard, "displacements": 0, "group_id": null }));
+        assert!(s.doc.disp_faces().is_empty());
+
+        let before = s.doc.history_len().0;
+        let r = ok(&mut s, "build_layout", plan.clone());
+        assert_eq!(s.doc.history_len().0, before + 1, "one undo step");
+        let tiles = r["terrain"]["displacements"].as_u64().unwrap() as usize;
+        assert!(tiles > 10 && tiles == s.doc.disp_faces().len(), "{r}");
+        let mut below = |x: f64, y: f64| {
+            let one = json!({ "position": [x, y, 600], "yaw": 0, "pitch": -89.99, "points": [[0.5, 0.5]] });
+            let r = ok(&mut s, "what_is_at", one);
+            let hit = &r["points"][0];
+            (hit["material"].as_str().unwrap_or_default().to_ascii_lowercase(), hit["point"][2].as_f64().unwrap())
+        };
+        assert_eq!(below(4200.0, -900.0), ("custom/dirt".to_owned(), 0.0), "the street stays flat");
+        assert_eq!(below(3800.0, 500.0), ("custom/dirt".to_owned(), 0.0));
+        for (x, y) in [(3010.0, 100.0), (5390.0, 1190.0), (4200.0, 1190.0), (3010.0, -990.0)] {
+            let (material, z) = below(x, y);
+            assert!(material == "custom/hills" && (90.0..=201.0).contains(&z), "{x} {y}: {material} {z}");
+        }
+
+        let with = |key: &str, v: serde_json::Value| {
+            let mut p = plan.clone();
+            p["outside"]["terrain"][key] = v;
+            p["dry_run"] = json!(true);
+            p
+        };
+        let (high, side, wide) = (with("height", json!(690)), with("open", json!(["up"])), with("yard", json!(500)));
+        let all = with("yard", json!(3000));
+        assert!(err(&mut s, "build_layout", high).contains("reach the sky"));
+        assert!(err(&mut s, "build_layout", side).contains("not a side"));
+        assert!(err(&mut s, "build_layout", all).contains("whole ground"));
+        let r = ok(&mut s, "build_layout", wide);
+        assert!(!r["notes"].to_string().contains("no hills"), "{r}");
+        let mut near = plan.clone();
+        near["outside"]["min"] = json!([3650, -1000, 0]);
+        near["dry_run"] = json!(true);
+        let notes = ok(&mut s, "build_layout", near)["notes"].to_string();
+        assert!(notes.contains("no hills on the side -x"), "{notes}");
+    }
+
+    #[test]
     fn rooms_without_a_way_in_are_reported() {
         let mut s = hp_app::testing::test_state();
         let mut p = flat();
         p["openings"].as_array_mut().unwrap().truncate(1);
         let r = ok(&mut s, "build_layout", p);
         assert!(r["notes"].to_string().contains("no opening leads from hall to: yard"), "{r}");
+    }
+
+    #[test]
+    fn a_cave_meets_the_rooms_that_lead_into_it() {
+        let mut s = hp_app::testing::test_state();
+        let plan = json!({
+            "rooms": [
+                { "name": "cave", "min": [0, 0, 0], "max": [2048, 1536, 1024], "walls": "custom/rock",
+                  "cave": { "depth": 128, "seed": 4, "stalactites": 6, "mounds": [{ "at": [500, 400, 200] }],
+                            "clear": [{ "min": [0, 700, 500], "max": [2048, 860, 760] }] } },
+                { "name": "station", "min": [2064, 600, 0], "max": [2500, 1000, 200], "walls": "custom/white", "floor": "custom/floor" },
+            ],
+            "openings": [{ "between": ["cave", "station"], "kind": "doorway", "width": 128, "height": 128 }],
+            "baseboard": { "material": "custom/board" },
+        });
+        let before = (s.doc.history_len().0, s.doc.stats().solids);
+        let r = ok(&mut s, "build_layout", plan.clone());
+        assert_eq!(s.doc.history_len().0, before.0 + 1, "one undo step");
+        let cave = &r["caves"][0];
+        let tiles = cave["displacements"].as_u64().unwrap() as usize;
+        assert_eq!(
+            (cave["room"].as_str(), cave["seed"].as_u64(), cave["stalactites"].as_u64()),
+            (Some("cave"), Some(4), Some(6))
+        );
+        assert!(tiles > 50 && tiles == s.doc.disp_faces().len(), "{cave}");
+        // One id stands for the whole rock, in ids as in solid_ids.
+        let group = json!([cave["group_id"]]);
+        let plants = json!({ "items": [{ "classname": "info_target" }], "count": 20, "seed": 1, "solid_ids": group, "preview": true });
+        assert!(ok(&mut s, "sprinkle", plants).to_string().contains("20"));
+        ok(&mut s, "delete_objects", json!({ "ids": group }));
+        assert!(s.doc.disp_faces().is_empty());
+        ok(&mut s, "undo", json!({}));
+        // From the middle of the cave: rock all around, and the station through its opening.
+        let mut look = |from: [f64; 3], yaw: f64, pitch: f64| {
+            let one = json!({ "position": from, "yaw": yaw, "pitch": pitch, "points": [[0.5, 0.5]] });
+            ok(&mut s, "what_is_at", one)["points"][0]["material"].as_str().unwrap_or_default().to_ascii_lowercase()
+        };
+        for (yaw, pitch) in [(0.0, 0.0), (90.0, 10.0), (180.0, 0.0), (270.0, -10.0), (0.0, 89.9), (0.0, -89.9)] {
+            assert_eq!(look([1000.0, 780.0, 600.0], yaw, pitch), "custom/rock", "{yaw} {pitch}");
+        }
+        assert_eq!(look([1990.0, 800.0, 60.0], 0.0, 0.0), "custom/white", "through the doorway");
+        assert_eq!(look([2200.0, 700.0, 60.0], 90.0, 0.0), "custom/white");
+
+        let with = |key: &str, v: serde_json::Value| {
+            let mut p = plan.clone();
+            p["rooms"][0]["cave"][key] = v;
+            p["dry_run"] = json!(true);
+            p
+        };
+        assert!(err(&mut s, "build_layout", with("depth", json!(900))).contains("4 to 409"));
+        assert!(
+            err(&mut s, "build_layout", with("mounds", json!([{ "at": [500, 400, 2000] }])))
+                .contains("outside the room")
+        );
+        assert!(err(&mut s, "build_layout", with("tile", json!(32))).contains("larger tile"));
+        let mut cut = plan.clone();
+        cut["rooms"][0]["chamfer"] = json!(64);
+        assert!(err(&mut s, "build_layout", cut).contains("no chamfer"));
+        ok(&mut s, "undo", json!({}));
+        assert_eq!(s.doc.stats().solids, before.1);
     }
 }

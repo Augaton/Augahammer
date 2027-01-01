@@ -178,11 +178,14 @@ fn icons_fitting(icons: &[u8], text: RowMetrics) -> Option<Vec<u8>> {
     Some(out)
 }
 
-pub fn install(ctx: &egui::Context) {
+/// The fonts of this computer, with those of the application for what they lack.
+pub fn definitions() -> FontDefinitions {
     let dirs = font_dirs();
-    let ui = load(&UI_CANDIDATES, &dirs);
-    let symbols = load(&SYMBOL_CANDIDATES, &dirs);
-    ctx.set_fonts(definitions_with(ui, symbols));
+    definitions_with(load(&UI_CANDIDATES, &dirs), load(&SYMBOL_CANDIDATES, &dirs))
+}
+
+pub fn install(ctx: &egui::Context) {
+    ctx.set_fonts(definitions());
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 use glam::{DVec2, DVec3};
 use hp_app::runtime::TerrainPreview;
 use hp_app::state::AppState;
-use hp_editor::{Document, FaceRef};
+use hp_editor::{Document, FaceRef, Id};
 use hp_geom::{AutoTexture, GenParams, HydraulicParams, TerrainPreset, ThermalParams, generate_field};
 
 use super::{Source, Terrain, TileSetup, UNDO_GENERATE, create, replace};
@@ -57,6 +57,8 @@ pub struct GenReport {
     pub tiles: usize,
     pub faces: usize,
     pub seed: u64,
+    /// The new tiles.
+    pub ids: Vec<Id>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -127,7 +129,15 @@ pub fn terrain_for(
         bilinear: true,
         grid: super::PixelGrid::Corner,
         source: if opts.auto_texture { Source::Auto(opts.auto) } else { Source::None },
+        hole: opts.setup.hole,
     }
+}
+
+/// The surface of a new terrain, for `create`.
+pub fn new_terrain(opts: &GenOptions) -> Result<Terrain, String> {
+    let s = &opts.setup;
+    s.validate()?;
+    Ok(terrain_for(opts, s.min(), s.size, s.cells(), s.spacing().min_element(), None))
 }
 
 pub fn generate(state: &mut AppState, opts: &GenOptions) -> Result<GenReport, String> {
@@ -150,19 +160,11 @@ pub fn generate_as(state: &mut AppState, opts: &GenOptions, label: &str) -> Resu
         let spacing = (extent.size.x / (cx - 1) as f64).min(extent.size.y / (cy - 1) as f64);
         let terrain = terrain_for(opts, extent.min, extent.size, (cx, cy), spacing, None);
         let n = replace(state, &terrain, &faces, label)?;
-        return Ok(GenReport { tiles: 0, faces: n, seed: opts.params.seed });
+        return Ok(GenReport { tiles: 0, faces: n, seed: opts.params.seed, ids: Vec::new() });
     }
-    opts.setup.validate()?;
-    let terrain = terrain_for(
-        opts,
-        opts.setup.min(),
-        opts.setup.size,
-        opts.setup.cells(),
-        opts.setup.spacing().min_element(),
-        None,
-    );
-    let n = create(state, &opts.setup, &terrain, label)?;
-    Ok(GenReport { tiles: n, faces: n, seed: opts.params.seed })
+    let terrain = new_terrain(opts)?;
+    let ids = create(&mut state.doc, &opts.setup, &terrain, label)?;
+    Ok(GenReport { tiles: ids.len(), faces: ids.len(), seed: opts.params.seed, ids })
 }
 
 pub fn preview(doc: &Document, opts: &GenOptions, version: u64) -> Option<TerrainPreview> {
@@ -181,8 +183,15 @@ pub fn preview(doc: &Document, opts: &GenOptions, version: u64) -> Option<Terrai
     let ny = ((size.y / long * (PREVIEW_SIDE - 1) as f64).round() as usize + 1).clamp(2, PREVIEW_SIDE);
     let spacing = (size.x / (nx - 1) as f64).min(size.y / (ny - 1) as f64);
     let terrain = terrain_for(opts, min, size, (nx, ny), spacing, Some(PREVIEW_PASSES));
-    let range = opts.setup.h_max - opts.setup.h_min;
-    let heights = terrain.field.data.iter().map(|v| (plane_z + range * v) as f32).collect();
+    let at = |i: usize, j: usize| {
+        let share = DVec2::new(i as f64 / (nx - 1) as f64, j as f64 / (ny - 1) as f64);
+        min + size * share
+    };
+    let heights = (0..ny)
+        .flat_map(|j| (0..nx).map(move |i| (i, j)))
+        .map(|(i, j)| at(i, j))
+        .map(|p| (plane_z + terrain.above(p.x, p.y)) as f32)
+        .collect();
     Some(TerrainPreview { version, min: [min.x, min.y], size: [size.x, size.y], nx, ny, heights })
 }
 
@@ -201,6 +210,37 @@ mod tests {
         o.setup.tile_power = 2;
         o.setup.h_max = 300.0;
         o
+    }
+
+    #[test]
+    fn a_ring_rises_from_the_yard_to_the_far_edges() {
+        let mut s = test_state();
+        let mut o = small();
+        (o.setup.h_min, o.setup.h_max, o.setup.origin.z) = (100.0, 200.0, 10.0);
+        o.setup.tile_size = 128.0;
+        // The yard reaches the edge of the terrain on the low Y side.
+        o.setup.hole = Some(super::super::Hole { min: DVec2::new(-128.0, -512.0), max: DVec2::new(256.0, 128.0) });
+        let report = generate(&mut s, &o).unwrap();
+        assert_eq!(report.ids.len(), report.tiles);
+        let mut points = Vec::new();
+        for f in s.doc.disp_faces() {
+            let side = &s.doc.scene().solid(f.solid).unwrap().solid.sides[f.side];
+            let mesh = s.doc.scene().solid(f.solid).unwrap().disp_mesh(f.side).unwrap();
+            points.extend(mesh.positions.iter().copied().zip(side.disp.as_ref().unwrap().alphas.iter().copied()));
+        }
+        let of = |f: &dyn Fn(DVec3) -> bool| points.iter().filter(|(p, _)| f(*p)).collect::<Vec<_>>();
+        let inside = of(&|p| p.x > -127.0 && p.x < 255.0 && p.y < 127.0);
+        assert!(inside.is_empty(), "the yard stays empty");
+        let yard = of(&|p| (-128.0..=256.0).contains(&p.x) && p.y <= 128.0);
+        assert!(yard.len() > 20 && yard.iter().all(|(p, a)| p.z == 10.0 && *a == 0.0), "{yard:?}");
+        let far = of(&|p| p.x < -511.0 || p.x > 511.0 || p.y > 511.0);
+        assert!(far.iter().all(|(p, a)| p.z >= 109.9 && p.z <= 210.1 && *a > 200.0), "{far:?}");
+        // The hills rise little by little, beside the open side too: no cliff, never half of the rise in one step.
+        for (p, _) in &points {
+            let near = of(&|q| (q.truncate() - p.truncate()).length() < 33.0);
+            let step = near.iter().map(|(q, _)| (q.z - p.z).abs()).fold(0.0, f64::max);
+            assert!(step < 50.0, "{step} at {p}");
+        }
     }
 
     fn heights(state: &AppState) -> Vec<f64> {

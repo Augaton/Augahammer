@@ -387,7 +387,14 @@ fn wall_lightmap_with_alpha(r: &mut Renderer, light: &[f32], bumped: bool, blend
     r.add_lightmap_faces(&[(0, LightmapFace { object: 1, generation, scale: 16.0, flags: 0 })]);
     let verts: Vec<LightmapVertex> = wall_vertices()
         .iter()
-        .map(|v| LightmapVertex { pos: v.pos, uv: v.uv, lm: [0.0, 0.0], alpha, face: 0, blend })
+        .map(|v| LightmapVertex {
+            pos: v.pos,
+            uv: v.uv,
+            lm: [0.0, 0.0],
+            nrm_alpha: hp_render::lightmap::pack_normal_alpha(v.normal, alpha),
+            face: 0,
+            blend,
+        })
         .collect();
     r.add_lightmap_block(1, &[LightmapBatch { material: WALL, vertices: &verts, indices: &[0, 1, 2, 0, 2, 3] }]);
     assert!(r.ensure_lightmap_layers(64, 1));

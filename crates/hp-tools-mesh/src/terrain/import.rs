@@ -318,6 +318,7 @@ pub fn build_terrain(opts: &ImportOptions, state: &AppState) -> Result<(Terrain,
         bilinear: opts.bilinear,
         grid: opts.grid,
         source,
+        hole: plan.setup.hole,
     };
     Ok((terrain, plan))
 }

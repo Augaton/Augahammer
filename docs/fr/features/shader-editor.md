@@ -128,6 +128,9 @@ Les rayons sont donnés pour une image de 1024 pixels et suivent la taille, donc
 |---|---|---|---|
 | Bruit | UV | Type (Perlin, Simplex, Voronoi, Bruit blanc), Échelle, Octaves, Lacunarité, Gain, Graine, Sortie Voronoi (Distance, Bords, Cellules), Variation | Perlin, Voronoi et le bruit blanc se répètent exactement ; le simplex est aussi rendu répétable. L'échelle est le nombre de cellules sur la largeur de l'image. |
 | Damier | UV | Cases X, Cases Y, Couleur A, Couleur B | Un damier ; sorties : la couleur et un masque 0/1. |
+| Plaques | UV | Colonnes, Rangées, Largeur du joint, Décalage des rangées, Rayon des trous, Retrait des trous, Graine | Une grille de plaques, pour des panneaux, des carreaux ou du béton banché ; sorties : une hauteur pour la normal map, les joints, les trous et une valeur au hasard par plaque. |
+| Bandes | UV | Nombre X, Nombre Y, Largeur | Des bandes droites ou en biais qui se répètent ; 0 sur un axe les rend droites. |
+| Tôle larmée | UV | Nombre | Les barrettes en relief d'une tôle antidérapante. |
 | Dégradé | UV | Type (Linéaire, Radial, Angulaire, Losange), Angle | Un dégradé de 0 à 1. |
 
 ### Canaux
@@ -191,6 +194,8 @@ Le titre de la fenêtre indique le fichier et `*` quand des modifications ne son
 | Saleté | Bruit et bruit de Voronoi passés dans une rampe de couleurs, incrustés sur l'image. |
 | Jeu de matériau | Une texture de base, une normal map et un masque de reflets depuis une image. |
 | Graphe vide | Rien. |
+
+En dessous, huit surfaces propres n'ont besoin d'aucune image : béton banché, béton lisse, panneaux muraux, sol en résine, dalles de plafond, tôle larmée, métal peint et bandes de danger. Le nœud **Couleur** règle la teinte de toute la surface.
 
 Choisir un préréglage remplace le graphe ; **Annuler** rend l'ancien.
 

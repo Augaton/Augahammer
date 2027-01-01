@@ -262,6 +262,7 @@ fn build_scene(r: &mut Renderer) {
         envmap: None,
         self_illum: None,
         four_way: None,
+        seamless: 0.0,
     };
     r.set_material(MAT_BRICK, &mat(brick, 64.0, MaterialFlags::empty()));
     r.set_material(MAT_CHECK, &mat(check, 64.0, MaterialFlags::empty()));
@@ -693,6 +694,31 @@ fn resize_generation_edit_and_destroy() {
     r.remove_view(9);
     assert!(r.view_texture(9).is_none());
     assert!(r.read_view_rgba8(9).is_err());
+}
+
+#[test]
+fn seamless_materials_follow_the_map_and_not_the_face() {
+    let (device, queue) = gpu_or_skip!();
+    let mut r = Renderer::new(&device, &queue);
+    let tex = r.create_texture(&checker(64, 32, [255, 0, 0, 255], [0, 0, 255, 255]));
+    // Every vertex has the same texture coordinates: a stretched face.
+    let mut mesh = box_mesh([0.0, 0.0, 0.0], [128.0, 128.0, 128.0], MAT_CHECK, [255; 3]);
+    for v in mesh.batches.iter_mut().flat_map(|b| &mut b.vertices) {
+        v.uv = [5.0, 5.0];
+    }
+    r.upsert_object(OBJ_CUBE, mesh);
+    let mut both = Vec::new();
+    for seamless in [0.0, 1.0 / 128.0] {
+        let flags = MaterialFlags::UNLIT;
+        let desc = MaterialDesc { texture: Some(tex), tex_size: [64.0; 2], flags, seamless, ..Default::default() };
+        r.set_material(MAT_CHECK, &desc);
+        let p = ViewParams { size: [320, 240], grid: None, ..params(persp(), RenderMode::Textured, false) };
+        r.render_view(9, &p, &Overlay::default());
+        let img = save(&r, 9, &format!("seamless_{}", seamless > 0.0));
+        both.push((find_color(&img, [255, 0, 0], 60).is_some(), find_color(&img, [0, 0, 255], 60).is_some()));
+    }
+    assert!(both[0].0 != both[0].1, "one color on a stretched face: {both:?}");
+    assert_eq!(both[1], (true, true), "the checker shows again");
 }
 
 struct Rng(u64);
@@ -1495,7 +1521,10 @@ fn collision_only_draws_hulls_instead_of_models() {
     let mut p = params(kind, RenderMode::Flat, false);
     p.grid = None;
     let orange = |c: [u8; 3]| c[0] > 200 && c[1] > 60 && c[1] < 200 && c[2] < 90;
-    let green = |c: [u8; 3]| c[1] > 90 && c[1] > c[2] + 40 && c[0] + 20 < c[1] + 60;
+    let green = |c: [u8; 3]| {
+        let [r, g, b] = c.map(i32::from);
+        g > 90 && g > b + 40 && r < g + 40
+    };
 
     r.render_view(0, &p, &Overlay::default());
     let normal = save(&r, 0, "collision_off");

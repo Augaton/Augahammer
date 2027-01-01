@@ -11,6 +11,10 @@ pub struct BakeOptions {
     pub prefix: String,
     pub stem: String,
     pub surface_prop: Option<String>,
+    /// Shines by itself: the lamps of the map do not change it.
+    pub unlit: bool,
+    /// More parameters of the material, like $envmap.
+    pub params: Vec<(String, String)>,
     pub overwrite: bool,
     pub width: u32,
     pub height: u32,
@@ -181,6 +185,7 @@ pub fn bake(
             surfaceprop: opts.surface_prop.clone().filter(|s| !s.trim().is_empty()),
             alphatest: kind == AlphaKind::Binary,
             translucent: kind == AlphaKind::Blended,
+            shader: if opts.unlit { "UnlitGeneric".to_owned() } else { String::new() },
             ..hp_vmt::ImageMaterialOptions::default()
         };
         let name = tex_name("");
@@ -199,6 +204,7 @@ pub fn bake(
                 _ => {}
             }
         }
+        mat.params.extend(opts.params.iter().cloned());
         write_atomic(&vmt_path, hp_vmt::write(&mat).as_bytes())?;
         report.material = Some((name, vmt_path));
     } else {
@@ -247,6 +253,8 @@ mod tests {
             prefix: "Custom/Shader".into(),
             stem: "Brick Wall".into(),
             surface_prop: Some("brick".into()),
+            unlit: false,
+            params: vec![("$envmap".into(), "env_cubemap".into())],
             overwrite: false,
             width: 0,
             height: 0,
@@ -260,6 +268,7 @@ mod tests {
         assert_eq!(m.base_texture().as_deref(), Some("custom/shader/brick_wall"));
         assert_eq!(m.surface_prop(), Some("brick"));
         assert!(m.params.iter().any(|(k, v)| k == "$bumpmap" && v == "custom/shader/brick_wall_normal"));
+        assert!(m.params.iter().any(|(k, v)| k == "$envmap" && v == "env_cubemap"));
         let info = hp_vtf::read_info(&std::fs::read(dir.join("brick_wall_normal.vtf")).unwrap()).unwrap();
         assert_ne!(info.flags & flags::NORMAL, 0);
         assert_eq!((info.width, info.height), (32, 32));

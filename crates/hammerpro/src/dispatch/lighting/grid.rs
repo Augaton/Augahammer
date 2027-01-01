@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use glam::{DVec3, IVec3};
 use hp_editor::SolidNode;
 use hp_editor::luxels::{LuxelAxes, LuxelGrid, MAX_BRUSH_LIGHTMAP_DIM, lightmap_scale};
-use hp_render::lightmap::{LightmapBatch, LightmapFace, LightmapVertex, face_flags};
+use hp_render::lightmap::{LightmapBatch, LightmapFace, LightmapVertex, face_flags, pack_normal_alpha};
 use hp_render::{MaterialId, Renderer};
 
 const CELL: f64 = 1024.0;
@@ -51,12 +51,12 @@ fn orient(indices: &mut [u32], flat: &[DVec3], normal: DVec3) {
     }
 }
 
-fn vertex(pos: DVec3, uv: glam::DVec2, lm: glam::DVec2, alpha: f64) -> LightmapVertex {
+fn vertex(pos: DVec3, uv: glam::DVec2, lm: glam::DVec2, normal: DVec3, alpha: f64) -> LightmapVertex {
     LightmapVertex {
         pos: pos.as_vec3().to_array(),
         uv: uv.as_vec2().to_array(),
         lm: lm.as_vec2().to_array(),
-        alpha: alpha as f32,
+        nrm_alpha: pack_normal_alpha(normal.as_vec3().to_array(), alpha as f32),
         face: 0,
         blend: 0,
     }
@@ -92,7 +92,13 @@ pub(crate) fn solid_faces(node: &SolidNode, lit: &mut dyn FnMut(&str) -> Option<
                     .map(|(i, (p, b))| {
                         let p = if p.is_finite() { *p } else { *b };
                         let alpha = d.alphas.get(i).copied().unwrap_or(0.0);
-                        vertex(p, hp_geom::texel_uv(side, *b), lm(*b), alpha)
+                        vertex(
+                            p,
+                            hp_geom::texel_uv(side, *b),
+                            lm(*b),
+                            d.normals.get(i).copied().unwrap_or(normal),
+                            alpha,
+                        )
                     })
                     .collect();
                 let power = (d.row_len - 1).trailing_zeros();
@@ -100,8 +106,11 @@ pub(crate) fn solid_faces(node: &SolidNode, lit: &mut dyn FnMut(&str) -> Option<
                 (vertices, d.indices.clone(), d.base_positions.clone(), flags)
             }
             None => {
-                let vertices: Vec<LightmapVertex> =
-                    face.vertices.iter().map(|p| vertex(*p, hp_geom::texel_uv(side, *p), lm(*p), 0.0)).collect();
+                let vertices: Vec<LightmapVertex> = face
+                    .vertices
+                    .iter()
+                    .map(|p| vertex(*p, hp_geom::texel_uv(side, *p), lm(*p), normal, 0.0))
+                    .collect();
                 let n = face.vertices.len() as u32;
                 let indices: Vec<u32> = (1..n - 1).flat_map(|i| [0, i, i + 1]).collect();
                 let wide = grid.size[0].max(grid.size[1]) > MAX_BRUSH_LIGHTMAP_DIM;

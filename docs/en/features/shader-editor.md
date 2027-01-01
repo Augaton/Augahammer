@@ -128,6 +128,9 @@ Radii are given for a 1024 pixel image and scale with the size, so the preview m
 |---|---|---|---|
 | Noise | UV | Type (Perlin, Simplex, Voronoi, White noise), Scale, Octaves, Lacunarity, Gain, Seed, Voronoi output (Distance, Edges, Cells), Jitter | Perlin, Voronoi and white noise tile exactly; simplex is made to tile too. Scale is the number of cells across the image. |
 | Checker | UV | Tiles X, Tiles Y, Color A, Color B | A checkerboard; outputs the color and a 0/1 mask. |
+| Panels | UV | Columns, Rows, Joint width, Row shift, Hole radius, Hole inset, Seed | A grid of plates, for wall panels, tiles and cast concrete; outputs a height for the normal map, the joints, the holes and a random value per plate. |
+| Stripes | UV | Count X, Count Y, Width | Straight or slanted stripes that tile; 0 on one axis makes them straight. |
+| Tread plate | UV | Count | The raised bars of a metal tread plate. |
 | Gradient | UV | Type (Linear, Radial, Angular, Diamond), Angle | A 0 to 1 gradient. |
 
 ### Channels
@@ -191,6 +194,8 @@ The window title shows the file and `*` when there are unsaved changes.
 | Grunge | Noise and Voronoi noise through a color ramp, overlaid on the image. |
 | Material set | A base texture, a normal map and a reflection mask from one image. |
 | Empty graph | Nothing. |
+
+Below them, eight clean surfaces need no image: cast concrete, smooth concrete, wall panels, resin floor, ceiling tiles, tread plate, painted metal and hazard stripes. The **Color** node sets the color of the whole surface.
 
 Choosing a preset replaces the graph; **Undo** brings the old one back.
 

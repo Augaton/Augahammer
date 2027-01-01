@@ -131,6 +131,7 @@ pub(crate) const DOMAINS: &[&Domain] = &[
     &super::tools_edit::DOMAIN,
     &super::tools_weld::DOMAIN,
     &super::tools_loops::DOMAIN,
+    &super::tools_make::DOMAIN,
     &super::tools_pipe::DOMAIN,
     &super::tools_spline::DOMAIN,
     &super::tools_slice::DOMAIN,
@@ -462,25 +463,30 @@ pub(super) fn material_name(m: &str) -> R<String> {
 }
 
 pub(super) fn objects(doc: &Document, a: &Args<'_>) -> R<Vec<ObjRef>> {
-    let mut out: Vec<ObjRef> = Vec::new();
+    let (mut out, mut seen) = (Vec::new(), std::collections::HashSet::new());
+    let mut add = |o: ObjRef| {
+        if seen.insert(o) {
+            out.push(o);
+        }
+    };
     for id in a.ids("ids")? {
-        let obj = if doc.scene().entity(id).is_some() {
-            ObjRef::Entity(id)
+        if doc.scene().entity(id).is_some() {
+            add(ObjRef::Entity(id));
         } else if doc.scene().solid(id).is_some() {
-            ObjRef::Solid(id)
+            add(ObjRef::Solid(id));
+        } else if doc.scene().group(id).is_some() {
+            doc.scene().group_members(id).into_iter().for_each(&mut add);
         } else {
-            return Err(format!("no entity or solid has the id {id}"));
-        };
-        if !out.contains(&obj) {
-            out.push(obj);
+            return Err(format!("no entity, solid or group has the id {id}"));
         }
     }
     for id in a.ids("solid_ids")? {
-        if doc.scene().solid(id).is_none() {
-            return Err(format!("no solid has the id {id}"));
-        }
-        if !out.contains(&ObjRef::Solid(id)) {
-            out.push(ObjRef::Solid(id));
+        if doc.scene().solid(id).is_some() {
+            add(ObjRef::Solid(id));
+        } else if doc.scene().group(id).is_some() {
+            doc.scene().expand_solids(&doc.scene().group_members(id)).into_iter().map(ObjRef::Solid).for_each(&mut add);
+        } else {
+            return Err(format!("no solid or group has the id {id}"));
         }
     }
     Ok(out)

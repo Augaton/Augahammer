@@ -251,6 +251,14 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     return select(hi, lo, c <= vec3<f32>(0.04045));
 }
 
+fn unpack_normal(p: u32) -> vec3<f32> {
+    return unpack4x8snorm(p).xyz;
+}
+
+fn unpack_alpha(p: u32) -> f32 {
+    return f32(p >> 24u) / 255.0;
+}
+
 fn unpack_srgba(c: u32) -> vec4<f32> {
     let v = unpack4x8unorm(c);
     return vec4<f32>(srgb_to_linear(v.rgb), v.a);

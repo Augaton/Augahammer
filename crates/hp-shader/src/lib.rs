@@ -7,6 +7,7 @@ mod eval;
 mod graph;
 mod ops;
 mod presets;
+mod surfaces;
 
 pub use bake::{BakeOptions, BakeReport, BakedFile, bake, sanitize_stem};
 pub use edit::{MAX_OPS, apply_ops, describe_graph, describe_nodes, describe_presets, node_json};
@@ -20,6 +21,7 @@ pub use graph::{
 };
 pub use hp_vtf::RgbaImage;
 pub use presets::{PRESETS, PresetInfo, preset};
+pub use surfaces::{SURFACES, SurfaceInfo, SurfaceSpec, surface, surface_info};
 
 pub const MAX_BAKE_SIZE: u32 = 2048;
 pub const DEFAULT_BAKE_SIZE: u32 = 512;

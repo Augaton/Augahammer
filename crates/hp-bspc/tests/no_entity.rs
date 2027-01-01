@@ -15,6 +15,7 @@ fn terrain_map(tiles: u32) -> hp_vmf::Map {
         thickness: 16.0,
         material: "dev/dev_measuregeneric01b".to_owned(),
         lightmap_scale: 16,
+        hole: None,
     };
     let height = |x: f64, y: f64| 40.0 + (x * 0.01).sin() * 30.0 + (y * 0.013).cos() * 20.0;
     let surface = TerrainSurface { height: &height, weights: None };

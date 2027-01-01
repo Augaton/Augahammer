@@ -239,6 +239,53 @@ pub fn noise(spec: &NoiseSpec<'_>, u: f32, v: f32) -> f32 {
     if norm <= 0.0 { 0.0 } else { (sum / norm).clamp(0.0, 1.0) }
 }
 
+/// A grid of plates. Lengths are fractions of the width of the texture, the inset a fraction of a plate.
+pub struct PanelSpec {
+    pub cells: [f32; 2],
+    pub joint: f32,
+    /// How much every second row moves, in plates.
+    pub shift: f32,
+    pub hole: f32,
+    pub inset: f32,
+    pub seed: u32,
+    pub pixel: [f32; 2],
+}
+
+/// Height, joint, hole and the value of the plate at a point.
+pub fn panels(s: &PanelSpec, u: f32, v: f32) -> [f32; 4] {
+    let (v, [nx, ny]) = (v.rem_euclid(1.0), s.cells);
+    let row = (v * ny).floor();
+    let x = (u + if row as i32 % 2 == 1 { s.shift / nx } else { 0.0 }).rem_euclid(1.0);
+    let col = (x * nx).floor().min(nx - 1.0);
+    // Where the point is in its plate, in fractions of the texture.
+    let aspect = s.pixel[0] / s.pixel[1];
+    let size = [1.0 / nx, aspect / ny];
+    let at = [x - col / nx, (v - row / ny) * aspect];
+    let soft = s.pixel[0] * 1.5;
+    let cover = |d: f32, r: f32| if r > 0.0 { ((r - d) / soft + 0.5).clamp(0.0, 1.0) } else { 0.0 };
+    let edge = (0..2).map(|k| at[k].min(size[k] - at[k])).fold(f32::INFINITY, f32::min);
+    let joint = cover(edge, s.joint * 0.5);
+    // A hole near each corner.
+    let corner = [0, 1].map(|k| at[k].min(size[k] - at[k]) - s.inset * size[k]);
+    let hole = cover(corner[0].hypot(corner[1]), s.hole);
+    [1.0 - joint.max(hole), joint, hole, unit(hash(col as i32, row as i32, s.seed))]
+}
+
+/// 1 on the stripe: `t` counts the stripes, `soft` is the size of a pixel in the same unit.
+pub fn stripe(t: f32, width: f32, soft: f32) -> f32 {
+    let d = (t.rem_euclid(1.0) - 0.5).abs();
+    ((width * 0.5 - d) / soft.max(1e-6) + 0.5).clamp(0.0, 1.0)
+}
+
+/// The height of a tread plate: a short slanted bar per cell, turned in every second cell.
+pub fn tread(x: f32, y: f32, soft: f32) -> f32 {
+    let turned = (x.floor() + y.floor()).rem_euclid(2.0) > 0.5;
+    let (a, b) = (x.rem_euclid(1.0) - 0.5, y.rem_euclid(1.0) - 0.5);
+    let (along, across) = if turned { (a + b, a - b) } else { (a - b, a + b) };
+    let inside = |d: f32, r: f32| ((r - d.abs()) / (soft * 1.5).max(1e-6) + 0.5).clamp(0.0, 1.0);
+    inside(across, 0.14) * inside(along, 0.57)
+}
+
 pub fn ramp(stops: &[(f32, V4)], t: f32, constant: bool) -> V4 {
     let Some(first) = stops.first() else { return fv(t) };
     if t <= first.0 {
@@ -403,5 +450,31 @@ mod tests {
         assert_eq!(blend_channel("normal", 0.1, 0.9), 0.9);
         assert!((blend_channel("soft_light", 0.5, 0.5) - 0.5).abs() < 1e-6);
         assert_eq!(blend_channel("difference", 0.2, 0.7), 0.5);
+    }
+
+    #[test]
+    fn plates_have_joints_holes_and_their_own_value() {
+        let px = 1.0 / 1024.0;
+        let s =
+            PanelSpec { cells: [2.0, 2.0], joint: 0.01, shift: 0.0, hole: 0.02, inset: 0.2, seed: 1, pixel: [px, px] };
+        assert_eq!(panels(&s, 0.5, 0.3)[..2], [0.0, 1.0], "on a joint");
+        assert_eq!(panels(&s, 0.25, 0.25)[..3], [1.0, 0.0, 0.0], "in the middle of a plate");
+        assert_eq!(panels(&s, 0.1, 0.1)[..3], [0.0, 0.0, 1.0], "in a tie hole");
+        assert_eq!(panels(&s, 0.1, 0.3)[3], panels(&s, 0.4, 0.45)[3], "one value per plate");
+        assert_ne!(panels(&s, 0.1, 0.3)[3], panels(&s, 0.6, 0.3)[3]);
+        // Plates tile, and a shifted row breaks the joints like bricks.
+        assert_eq!(panels(&s, 0.13, 0.7), panels(&s, 1.13, 1.7));
+        let bricks = PanelSpec { shift: 0.5, hole: 0.0, ..s };
+        assert_eq!((panels(&bricks, 0.5, 0.25)[1], panels(&bricks, 0.5, 0.75)[1]), (1.0, 0.0));
+        assert_eq!(panels(&bricks, 0.25, 0.75)[1], 1.0);
+    }
+
+    #[test]
+    fn stripes_and_treads_tile() {
+        assert_eq!((stripe(0.5, 0.5, 0.01), stripe(0.01, 0.5, 0.01)), (1.0, 0.0));
+        assert_eq!(stripe(3.3, 0.5, 0.01), stripe(7.3, 0.5, 0.01));
+        assert_eq!((tread(0.5, 0.5, 0.01), tread(0.05, 0.05, 0.01)), (1.0, 0.0));
+        assert_eq!(tread(0.7, 0.3, 0.01), 1.0);
+        assert_eq!(tread(1.7, 0.3, 0.01), 0.0, "the next cell is turned");
     }
 }

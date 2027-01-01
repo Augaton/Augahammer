@@ -6,6 +6,7 @@ mod bevel;
 mod blend;
 mod boolean;
 mod brush;
+pub mod cave;
 mod coverage;
 mod csg;
 mod decompose;
@@ -17,6 +18,7 @@ mod hull;
 mod inset;
 pub mod layout;
 mod normal_extrude;
+pub mod parts;
 mod pick;
 mod plane;
 mod plane_points;
@@ -66,8 +68,8 @@ pub use disp::{
     DISP_TAG_FORCE_BUILDABLE_VAL, DISP_TAG_FORCE_REMOVE_BIT, DISP_TAG_FORCE_WALKABLE_BIT, DISP_TAG_FORCE_WALKABLE_VAL,
     DISP_TAG_WALKABLE, DISPTRI_TAG_BUILDABLE, DISPTRI_TAG_WALKABLE, DispMesh, DispWalk, Falloff, PaintBrush, PaintMode,
     add_height_fn, add_noise, build_disp, compiled_disp_tags, create_disp, create_disp_with_axes, disp_paint,
-    disp_tag_state, disp_tri_states, disp_walk, invert_alpha, ray_disp, scale_disp, slope_walk, update_disp_tags,
-    vmf_tags_from_compiled,
+    disp_tag_state, disp_tri_states, disp_walk, invert_alpha, ray_disp, scale_disp, slope_walk, smooth_normals,
+    update_disp_tags, vmf_tags_from_compiled,
 };
 pub use disp_cut::{MIN_CUT_DISP_POWER, displaced_surface_point, keep_cut_displacements};
 pub use edge_net::{EdgeNet, EdgeRun, NET_EPS, NetSolid, SlideVertex};

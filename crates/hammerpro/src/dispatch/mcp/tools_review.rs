@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use glam::{DVec3, Vec3A};
 use hp_app::AppState;
@@ -91,6 +91,8 @@ struct Seen {
     rays: usize,
     faces: HashMap<FaceRef, Face>,
     far: f64,
+    /// Materials whose texture does not follow the faces: none of them is stretched.
+    seamless: HashSet<String>,
 }
 
 struct Face {
@@ -98,6 +100,8 @@ struct Face {
     from: DVec3,
     material: String,
     normal: DVec3,
+    /// Natural ground or rock: one material over all of it is what one expects.
+    terrain: bool,
 }
 
 fn directions(n: usize) -> impl Iterator<Item = DVec3> {
@@ -124,12 +128,13 @@ fn look(state: &AppState, places: &[Spot]) -> Seen {
             };
             seen.rays += 1;
             seen.far = seen.far.max(h.t);
-            let normal = h.normal;
-            seen.faces.entry(FaceRef::new(solid, side)).and_modify(|f| f.hits += 1).or_insert(Face {
+            let (face, normal) = (FaceRef::new(solid, side), h.normal);
+            seen.faces.entry(face).and_modify(|f| f.hits += 1).or_insert_with(|| Face {
                 hits: 1,
                 from: eye,
                 material: material.trim().to_ascii_lowercase(),
                 normal,
+                terrain: state.doc.face_side(face).is_some_and(|s| s.disp.is_some()),
             });
         }
     }
@@ -210,7 +215,7 @@ fn textures(state: &AppState, seen: &Seen, out: &mut Rows) {
         out.fix.push(r.at(places(&dev)).objects(solids_of(&dev)));
     }
     let bad = |r: &FaceRef, f: &Face| -> Option<f64> {
-        if is_tool_material(&f.material) {
+        if is_tool_material(&f.material) || seen.seamless.contains(&f.material) {
             return None;
         }
         let [u, v] = texel_size(state.doc.face_side(*r)?, f.normal);
@@ -234,7 +239,7 @@ fn textures(state: &AppState, seen: &Seen, out: &mut Rows) {
         ("one_floor_material", "floors", |n: DVec3| n.z >= 0.7),
     ] {
         let mut by: HashMap<&str, (usize, usize)> = HashMap::new();
-        for f in seen.faces.values().filter(|f| keep(f.normal) && !is_tool_material(&f.material)) {
+        for f in seen.faces.values().filter(|f| keep(f.normal) && !f.terrain && !is_tool_material(&f.material)) {
             let e = by.entry(&f.material).or_default();
             (e.0, e.1) = (e.0 + f.hits, e.1 + 1);
         }
@@ -334,7 +339,7 @@ fn space(state: &AppState, places: &[Spot], seen: &Seen, region: Option<Aabb>, o
         out.improve.push(r.at(apart(empty.iter().map(|(_, s)| s.eye()), EMPTY * 2.0, 4)));
     }
     let mut bare: Vec<(f64, DVec3, u32)> = Vec::new();
-    for (r, f) in seen.sorted(|f| f.normal.z.abs() < 0.3 && !is_tool_material(&f.material)) {
+    for (r, f) in seen.sorted(|f| f.normal.z.abs() < 0.3 && !f.terrain && !is_tool_material(&f.material)) {
         let Some(n) = state.doc.scene().solid(r.solid) else { continue };
         let Some(g) = n.geom.faces.iter().find(|g| g.side_index == r.side) else { continue };
         if let Some((length, at)) = bare_run(&g.vertices, f.normal, &things) {
@@ -679,7 +684,10 @@ fn review_map(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
              material other than tools)"
             .to_owned());
     }
-    let seen = look(state, &places);
+    let mut seen = look(state, &places);
+    let materials: HashSet<String> = seen.faces.values().map(|f| f.material.clone()).collect();
+    seen.seamless =
+        materials.into_iter().filter(|m| state.assets.material_info_now(m).is_some_and(|i| i.seamless)).collect();
     let outdoor = seen.faces.values().any(|f| is_sky(&f.material));
     textures(state, &seen, &mut out);
     let empty = space(state, &places, &seen, region, &mut out);
@@ -764,6 +772,19 @@ mod tests {
         assert!(
             err(&mut s, "review_map", json!({ "region": { "min": [9, 0, 0], "max": [0, 9, 9] } })).contains("lowest")
         );
+    }
+
+    #[test]
+    fn the_rock_of_a_cave_is_no_bare_wall() {
+        let mut s = hp_app::testing::test_state();
+        let plan = json!({ "rooms": [{ "name": "cave", "min": [4000, 0, 0], "max": [6048, 1536, 1024],
+            "walls": "custom/rock", "cave": { "seed": 2, "depth": 128 } }] });
+        ok(&mut s, "build_layout", plan);
+        let r = ok(&mut s, "review_map", json!({ "region": { "min": [4000, 0, 0], "max": [6048, 1536, 1024] } }));
+        let told = r.to_string();
+        for code in ["bare_walls", "one_wall_material", "one_floor_material", "nodraw_seen"] {
+            assert!(!told.contains(code), "{code}: {told}");
+        }
     }
 
     #[test]

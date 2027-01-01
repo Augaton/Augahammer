@@ -41,6 +41,27 @@ pub struct Outside {
     /// What the walls of the buildings show outside.
     pub facade: String,
     pub roof: String,
+    pub pit: Option<Pit>,
+}
+
+/// Around a flat yard, the ground is lower: the bed of a terrain, which closes the map and shows nothing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pit {
+    pub yard: [DVec2; 2],
+    pub depth: f64,
+}
+
+impl Pit {
+    /// The boxes dug in the ground of the open air.
+    fn boxes(&self, air: &Aabb) -> Vec<Aabb> {
+        let ([lo, hi], z) = (self.yard, air.min.z);
+        let (a, b) = (air.min, air.max);
+        [[a.x, a.y, lo.x, b.y], [hi.x, a.y, b.x, b.y], [lo.x, a.y, hi.x, lo.y], [lo.x, hi.y, hi.x, b.y]]
+            .into_iter()
+            .filter(|[x0, y0, x1, y1]| x1 - x0 > 1e-6 && y1 - y0 > 1e-6)
+            .map(|[x0, y0, x1, y1]| Aabb::new(DVec3::new(x0, y0, z - self.depth), DVec3::new(x1, y1, z)))
+            .collect()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -86,16 +107,17 @@ struct Grid {
 
 impl Grid {
     /// `around` is the box of the open air: it gives way to the walls of the boxes before `rooms`, and to the walls of
-    /// the openings that do not lead to it.
+    /// the openings that do not lead to it. `pits` are dug in its ground, the faces beside them show nothing.
     fn new(
         boxes: &[Aabb],
+        pits: &[Aabb],
         wall: f64,
         around: Option<usize>,
         leads_out: &dyn Fn(usize) -> bool,
     ) -> Result<Self, GeomError> {
         let at: [Vec<f64>; 3] = std::array::from_fn(|a| {
             let mut v: Vec<f64> =
-                boxes.iter().flat_map(|b| [b.min[a] - wall, b.min[a], b.max[a], b.max[a] + wall]).collect();
+                boxes.iter().chain(pits).flat_map(|b| [b.min[a] - wall, b.min[a], b.max[a], b.max[a] + wall]).collect();
             v.sort_by(f64::total_cmp);
             v.dedup_by(|x, y| (*x - *y).abs() < 1e-6);
             v
@@ -108,15 +130,16 @@ impl Grid {
             ));
         }
         let mut g = Self { at, n, cells: vec![0; total], used: vec![false; total] };
+        let all: Vec<&Aabb> = boxes.iter().chain(pits).collect();
         let air = |g: &mut Self, i: usize| {
-            g.fill(&boxes[i], |c| {
+            g.fill(all[i], |c| {
                 if *c == 0 {
                     *c = i as u16 + 2;
                 }
             });
         };
         let walls = |g: &mut Self, i: usize| {
-            let b = &boxes[i];
+            let b = all[i];
             g.fill(&Aabb::new(b.min - DVec3::splat(wall), b.max + DVec3::splat(wall)), |c| {
                 if *c == 0 {
                     *c = 1;
@@ -128,8 +151,9 @@ impl Grid {
         // An opening to the open air goes through the wall of its room: it has no walls of its own.
         inside().filter(|i| !leads_out(*i)).for_each(|i| walls(&mut g, i));
         if let Some(i) = around {
-            air(&mut g, i);
-            walls(&mut g, i);
+            let open = || std::iter::once(i).chain(boxes.len()..all.len());
+            open().for_each(|i| air(&mut g, i));
+            open().for_each(|i| walls(&mut g, i));
         }
         Ok(g)
     }
@@ -286,7 +310,8 @@ impl Layout {
 
     /// The surface a face of a brush shows to the air box behind it.
     fn shown(&self, g: &Grid, cell: [usize; 3], dir: usize) -> u16 {
-        let Some(air) = g.behind(cell, dir) else { return 0 };
+        let pits = self.rooms.len() + self.openings.len();
+        let Some(air) = g.behind(cell, dir).filter(|air| *air < pits) else { return 0 };
         if self.is_outside(air) {
             let b = g.bounds(cell, cell);
             let around = self.rooms[air].air;
@@ -341,7 +366,9 @@ impl Layout {
             1 => &r.walls,
             _ => &r.ceiling,
         };
-        Some(Paint { material, anchor: r.air.min })
+        // The tiles of a terrain follow the grid of the world: the same texture goes on from the yard without a seam.
+        let goes_on = i % 3 == 0 && self.outside.as_ref().is_some_and(|o| o.room == i / 3 && o.pit.is_some());
+        Some(Paint { material, anchor: if goes_on { DVec3::ZERO } else { r.air.min } })
     }
 
     pub fn build(&self) -> Result<LayoutBrushes, GeomError> {
@@ -352,14 +379,25 @@ impl Layout {
         if boxes.len() > 4096 || boxes.iter().any(|b| b.size().min_element() < 1.0 || !b.size().is_finite()) {
             return Err(GeomError::InvalidInput("a room or an opening is empty".to_owned()));
         }
-        if self.outside.as_ref().is_some_and(|o| o.room >= self.rooms.len()) {
-            return Err(GeomError::InvalidInput("the open air is not one of the rooms".to_owned()));
+        let mut pits = Vec::new();
+        if let Some(o) = &self.outside {
+            let Some(r) = self.rooms.get(o.room) else {
+                return Err(GeomError::InvalidInput("the open air is not one of the rooms".to_owned()));
+            };
+            if let Some(p) = &o.pit {
+                let ([lo, hi], air) = (p.yard, r.air);
+                let inside = lo.cmpge(air.min.truncate()).all() && hi.cmple(air.max.truncate()).all();
+                if !inside || !lo.cmplt(hi).all() || !(p.depth >= 1.0 && p.depth.is_finite()) {
+                    return Err(GeomError::InvalidInput("the yard is not inside the open air".to_owned()));
+                }
+                pits = p.boxes(&air);
+            }
         }
         let mut out = LayoutBrushes::default();
         let leads_out = |i: usize| {
             i.checked_sub(self.rooms.len()).is_some_and(|o| self.openings[o].rooms.iter().any(|r| self.is_outside(*r)))
         };
-        let mut g = Grid::new(&boxes, self.wall, self.outside.as_ref().map(|o| o.room), &leads_out)?;
+        let mut g = Grid::new(&boxes, &pits, self.wall, self.outside.as_ref().map(|o| o.room), &leads_out)?;
         for z in 0..g.n[2] {
             for y in 0..g.n[1] {
                 for x in 0..g.n[0] {
@@ -702,7 +740,8 @@ mod tests {
             ceiling: SKY.to_owned(),
             ..room([-800., -700., 0.], [1200., 1100., 640.], "out")
         });
-        l.outside = Some(Outside { room: 2, facade: "house/facade".to_owned(), roof: "house/roof".to_owned() });
+        let [facade, roof] = ["house/facade", "house/roof"].map(str::to_owned);
+        l.outside = Some(Outside { room: 2, facade, roof, pit: None });
         // The front door, in the wall of the first room.
         l.openings.push(Opening { rooms: [2, 0], axis: 1, ..door([100., -16., 4.], [148., 0., 112.]) });
         l.rooms[0].baseboard = Some(Board { material: "trim/base".to_owned(), size: 8.0, depth: 1.0 });
@@ -741,6 +780,29 @@ mod tests {
         for s in b.structure.iter().filter(|s| s.iter().any(|x| x.material == SKY)) {
             assert!(s.iter().all(|x| x.material != NODRAW), "{s:?}");
         }
+        // A yard, open toward -y, and the bed of a terrain around it.
+        let yard = [DVec2::new(-200., -700.), DVec2::new(700., 500.)];
+        l.outside.as_mut().unwrap().pit = Some(Pit { yard, depth: 16.0 });
+        let p = l.build().unwrap();
+        let solids = planes(&p.structure);
+        for (x, y) in [(-500., 0.), (1000., -600.), (0., 800.), (-199., 800.), (-799., 1099.)] {
+            let column = [8., -8., -24., -40.].map(|z| holding(&solids, DVec3::new(x, y, z)));
+            assert_eq!(column, [0, 0, 1, 0], "{x} {y}");
+            assert_eq!(material_at(&p, DVec3::new(x, y, -16.), DVec3::Z), NODRAW);
+        }
+        for (x, y) in [(600., 400.), (0., -690.), (-199., 0.), (690., 490.)] {
+            assert_eq!(holding(&solids, DVec3::new(x, y, -8.)), 1, "{x} {y}");
+            assert_eq!(material_at(&p, DVec3::new(x, y, 0.), DVec3::Z), "out/floor");
+        }
+        for s in p.structure.iter().flatten().filter(|s| s.material == "out/floor") {
+            assert_eq!([s.uaxis.shift, s.vaxis.shift], [0.0; 2], "the texture of the terrain goes on");
+        }
+        assert_eq!(holding(&solids, DVec3::new(-201., 0., -17.)), 1, "the bed goes under the edge of the yard");
+        assert_eq!(holding(&solids, DVec3::new(-199., 0., -17.)), 1);
+        assert_eq!(holding(&solids, DVec3::new(-808., 0., -8.)), 1, "the far wall goes down to the bed");
+        assert!(p.structure.len() < b.structure.len() + 12, "{} then {}", b.structure.len(), p.structure.len());
+        l.outside.as_mut().unwrap().pit = Some(Pit { yard: [yard[0], DVec2::splat(5000.)], depth: 16.0 });
+        assert!(l.build().is_err());
         // The board follows the walls of the room and stops at both doors.
         let trims = planes(&b.trims);
         assert_eq!(holding(&trims, DVec3::new(50., 0.5, 8.)), 1);

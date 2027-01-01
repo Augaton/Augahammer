@@ -61,7 +61,7 @@ fn floor_lm(face: u32) -> Vec<LightmapVertex> {
             pos: *p,
             uv: [p[0] / 4.0, p[1] / 4.0],
             lm: [(p[0] + 256.0) / 16.0, (p[1] + 256.0) / 16.0],
-            alpha: 0.0,
+            nrm_alpha: hp_render::lightmap::pack_normal_alpha([0.0, 0.0, 1.0], 0.0),
             face,
             blend: 0,
         })

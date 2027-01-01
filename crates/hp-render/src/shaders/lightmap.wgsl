@@ -38,6 +38,7 @@ struct LmOut {
     @location(4) @interpolate(flat) face: u32,
     @location(5) @interpolate(flat) state: vec2<u32>,
     @location(6) blend: vec4<f32>,
+    @location(7) normal: vec3<f32>,
 };
 
 fn lm_face(i: u32) -> LmFace {
@@ -52,7 +53,7 @@ fn vs_lm(
     @location(0) pos: vec3<f32>,
     @location(1) uv: vec2<f32>,
     @location(2) coords: vec2<f32>,
-    @location(3) alpha: f32,
+    @location(3) nrm_alpha: u32,
     @location(4) face: u32,
     @location(5) blend: u32,
 ) -> LmOut {
@@ -63,7 +64,8 @@ fn vs_lm(
     out.world = pos;
     out.uv = uv;
     out.lm = coords;
-    out.alpha = alpha;
+    out.alpha = unpack_alpha(nrm_alpha);
+    out.normal = unpack_normal(nrm_alpha);
     out.face = face;
     out.state = vec2<u32>(st.flags, st.tint);
     out.blend = unpack_blend_layers(blend);
@@ -132,10 +134,11 @@ fn finish(rgb_in: vec3<f32>, in: LmOut) -> vec4<f32> {
 fn fs_baked(in: LmOut) -> @location(0) vec4<f32> {
     let tuv = in.uv * material.inv_tex_size;
     let uv = tuv;
-    var albedo = textureSample(tex, samp, base_uv_of(uv));
+    set_seam(in.world, normalize(in.normal + vec3<f32>(0.0, 0.0, 1e-6)));
+    var albedo = base_layer(tex, uv);
     var cover = vec4<f32>(1.0, 0.0, 0.0, 0.0);
     if material.has_tex2 != 0u {
-        let b = textureSample(tex2, samp, base_uv_of(uv));
+        let b = base_layer(tex2, uv);
         if material.blend4 != 0u {
             let fw = four_way_blend(uv + material.scroll * view.sky.z, blend_layers(in.blend, in.alpha));
             albedo = fw.color;

@@ -10,7 +10,7 @@ pub mod ui;
 use glam::{DVec2, DVec3};
 use hp_app::state::AppState;
 use hp_editor::terrain_ops::{MAX_TERRAIN_TILES, TerrainLayout, TerrainSurface};
-use hp_editor::{EditError, FaceRef};
+use hp_editor::{Document, EditError, FaceRef, Id};
 use hp_geom::{AutoTexture, HeightField, auto_weights, slope_degrees};
 
 use crate::common::edit_error_text;
@@ -68,6 +68,8 @@ pub struct TileSetup {
     pub thickness: f64,
     pub material: String,
     pub lightmap_scale: i32,
+    /// Makes a ring: no tile here, and the ground rises from these edges, at the height of the origin.
+    pub hole: Option<Hole>,
 }
 
 impl Default for TileSetup {
@@ -84,7 +86,32 @@ impl Default for TileSetup {
             thickness: 16.0,
             material: "DEV/DEV_BLENDMEASURE".to_owned(),
             lightmap_scale: 16,
+            hole: None,
         }
+    }
+}
+
+/// A rectangle in the middle of a terrain. A side that reaches the edge of the terrain is open: nothing rises there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hole {
+    pub min: DVec2,
+    pub max: DVec2,
+}
+
+impl Hole {
+    /// From 0 at the hole to 1 at the edges of the terrain, without a step on the way.
+    fn rise(&self, p: DVec2, min: DVec2, size: DVec2) -> f64 {
+        let end = min + size;
+        let out = (self.min - p).max(p - self.max).max(DVec2::ZERO).length();
+        let sides = [
+            (self.min.x - min.x, p.x - min.x),
+            (end.x - self.max.x, end.x - p.x),
+            (self.min.y - min.y, p.y - min.y),
+            (end.y - self.max.y, end.y - p.y),
+        ];
+        let near: f64 = sides.iter().filter(|(gap, _)| *gap > 0.5).map(|(_, d)| 1.0 / d.max(1e-6)).sum();
+        let t = out * near / (1.0 + out * near);
+        t * t * (3.0 - 2.0 * t)
     }
 }
 
@@ -114,7 +141,7 @@ impl TileSetup {
     }
 
     pub fn plane_z(&self) -> f64 {
-        self.origin.z + self.h_min
+        self.origin.z + if self.hole.is_some() { 0.0 } else { self.h_min }
     }
 
     pub fn validate(&self) -> Result<(), String> {
@@ -149,6 +176,15 @@ impl TileSetup {
         if min.abs().max_element() > MAP_LIMIT || max.abs().max_element() > MAP_LIMIT {
             return Err(format!("the terrain must stay within +-{MAP_LIMIT} units of the map center"));
         }
+        if let Some(h) = self.hole {
+            let inside = h.min.is_finite() && h.max.is_finite() && h.min.cmpge(min).all() && h.max.cmple(max).all();
+            if !inside || h.min.cmpge(h.max).any() {
+                return Err("the empty rectangle must be inside the terrain".to_owned());
+            }
+            if h.min.cmple(min).all() && h.max.cmpge(max).all() {
+                return Err("the empty rectangle leaves no room for the terrain".to_owned());
+            }
+        }
         let (tx, ty) = self.tiles();
         if (tx as usize) * (ty as usize) > MAX_TERRAIN_TILES {
             return Err(format!(
@@ -175,6 +211,7 @@ impl TileSetup {
             thickness: self.thickness,
             material: self.material.trim().to_owned(),
             lightmap_scale: self.lightmap_scale,
+            hole: self.hole.map(|h| [h.min, h.max]),
         }
     }
 }
@@ -226,6 +263,7 @@ pub struct Terrain {
     pub bilinear: bool,
     pub grid: PixelGrid,
     pub source: Source,
+    pub hole: Option<Hole>,
 }
 
 impl Terrain {
@@ -238,8 +276,12 @@ impl Terrain {
         sample_field(&self.field, u, v, self.grid, self.bilinear)
     }
 
+    fn rise(&self, x: f64, y: f64) -> f64 {
+        self.hole.map_or(1.0, |h| h.rise(DVec2::new(x, y), self.min, self.size))
+    }
+
     pub fn world(&self, x: f64, y: f64) -> f64 {
-        self.h_min + (self.h_max - self.h_min) * self.norm(x, y)
+        (self.h_min + (self.h_max - self.h_min) * self.norm(x, y)) * self.rise(x, y)
     }
 
     fn on_edge(&self, x: f64, y: f64) -> bool {
@@ -250,8 +292,13 @@ impl Terrain {
             || (y - self.min.y - self.size.y).abs() < eps
     }
 
+    /// The height over the plane of the tiles.
+    pub(super) fn above(&self, x: f64, y: f64) -> f64 {
+        if self.hole.is_some() { self.world(x, y) } else { (self.h_max - self.h_min) * self.norm(x, y) }
+    }
+
     pub fn height(&self, x: f64, y: f64) -> f64 {
-        let h = (self.h_max - self.h_min) * self.norm(x, y);
+        let h = self.above(x, y);
         if self.skirt > 0.0 && self.on_edge(x, y) { h - self.skirt } else { h }
     }
 
@@ -262,6 +309,12 @@ impl Terrain {
     pub fn weights(&self, x: f64, y: f64) -> [f64; 4] {
         match &self.source {
             Source::None => [1.0, 0.0, 0.0, 0.0],
+            // The first layer of the blend goes on from the ground in the hole, the second one covers what is far.
+            Source::Auto(_) if self.hole.is_some() => {
+                let t = ((self.rise(x, y) * (0.5 + self.norm(x, y)) - 0.05) / 0.4).clamp(0.0, 1.0);
+                let far = t * t * (3.0 - 2.0 * t);
+                [1.0 - far, far, 0.0, 0.0]
+            }
             Source::Auto(tex) => {
                 let d = self.spacing.max(1e-6);
                 let dx = (self.world(x + d, y) - self.world(x - d, y)) / (2.0 * d);
@@ -283,13 +336,10 @@ fn edit_failed(e: &EditError) -> String {
     edit_error_text(e)
 }
 
-pub fn create(state: &mut AppState, setup: &TileSetup, terrain: &Terrain, label: &str) -> Result<usize, String> {
+pub fn create(doc: &mut Document, setup: &TileSetup, terrain: &Terrain, label: &str) -> Result<Vec<Id>, String> {
     setup.validate()?;
     let layout = setup.layout();
-    terrain
-        .run(|surface| state.doc.create_terrain(&layout, surface, label))
-        .map(|ids| ids.len())
-        .map_err(|e| edit_failed(&e))
+    terrain.run(|surface| doc.create_terrain(&layout, surface, label)).map_err(|e| edit_failed(&e))
 }
 
 pub fn replace(state: &mut AppState, terrain: &Terrain, faces: &[FaceRef], label: &str) -> Result<usize, String> {

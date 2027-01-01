@@ -1,4 +1,5 @@
 use glam::{DVec2, DVec3};
+use hp_geom::cave::CaveRock;
 use hp_geom::{Aabb, Primitive, PrimitiveParams, build_disp, make_primitive, update_disp_tags};
 use hp_vmf::multiblend::MultiBlend;
 use hp_vmf::{DispInfo, Side, Solid};
@@ -21,6 +22,8 @@ pub struct TerrainLayout {
     pub thickness: f64,
     pub material: String,
     pub lightmap_scale: i32,
+    /// A rectangle without tiles, from its lowest to its highest corner. Tiles end on its edges.
+    pub hole: Option<[DVec2; 2]>,
 }
 
 pub struct TerrainSurface<'a> {
@@ -38,7 +41,82 @@ fn edges(min: f64, size: f64, count: u32) -> Vec<f64> {
         .collect()
 }
 
+/// The edges of the tiles on one axis, those of a hole included.
+fn edges_around(min: f64, size: f64, count: u32, hole: Option<[f64; 2]>) -> Vec<f64> {
+    let Some(hole) = hole else { return edges(min, size, count) };
+    let step = size / f64::from(count);
+    let mut out = vec![min];
+    for end in [hole[0], hole[1], min + size] {
+        let from = out[out.len() - 1];
+        if end - from > 1e-6 {
+            let n = ((end - from) / step).round().max(1.0) as u32;
+            out.extend(edges(from, end - from, n).into_iter().skip(1));
+        }
+    }
+    out
+}
+
+/// A block with a material on the side that faces `normal` and on `rims`, nodraw on the rest. Gives that side too.
+fn tile_brush(
+    bounds: Aabb,
+    normal: DVec3,
+    rims: &[DVec3],
+    material: &str,
+    lightmap_scale: i32,
+    next: &mut u32,
+) -> EditResult<(Vec<Side>, usize)> {
+    let params = PrimitiveParams {
+        kind: Primitive::Block,
+        bounds,
+        material: material.to_owned(),
+        lightmap_scale,
+        ..PrimitiveParams::default()
+    };
+    let mut made = make_primitive(&params, &mut || {
+        let id = *next;
+        *next = next.saturating_add(1);
+        id
+    })?;
+    let mut sides = made.pop().ok_or(EditError::Nothing("no solid created"))?;
+    let faces = |s: &Side, n: &DVec3| s.normal().dot(*n) > 0.99;
+    let top = sides
+        .iter()
+        .position(|s| faces(s, &normal))
+        .ok_or_else(|| EditError::Invalid("the tile has no top face".to_owned()))?;
+    for (i, s) in sides.iter_mut().enumerate() {
+        if i != top && !rims.iter().any(|r| faces(s, r)) {
+            s.material = NODRAW.to_owned();
+        }
+    }
+    Ok((sides, top))
+}
+
 impl Document {
+    /// Covers the inside of a box with rock, one displacement per tile.
+    pub fn create_cave(
+        &mut self,
+        rock: &CaveRock,
+        material: &str,
+        lightmap_scale: i32,
+        label: &str,
+    ) -> EditResult<Vec<Id>> {
+        const POWER: u32 = 3;
+        let mut next = self.next_side_id;
+        let (mut pieces, mut tops) = (Vec::new(), Vec::new());
+        for t in &rock.tiles {
+            let (sides, top) = tile_brush(t.bounds, t.normal, &t.rims, material, lightmap_scale, &mut next)?;
+            pieces.push(sides);
+            tops.push(top);
+        }
+        self.tx(label, |doc| {
+            let ids = doc.create_solids(pieces, Owner::World)?;
+            let faces: Vec<FaceRef> = ids.iter().zip(&tops).map(|(id, top)| FaceRef::new(*id, *top)).collect();
+            doc.create_displacements(&faces, POWER)?;
+            doc.reshape(&faces, label, &|disp, poly| move_points(disp, poly, &|p| rock.surface(p)))?;
+            Ok(ids)
+        })
+    }
+
     pub fn create_terrain(
         &mut self,
         layout: &TerrainLayout,
@@ -60,42 +138,33 @@ impl Document {
         if layout.min.abs().max_element() > 16384.0 || layout.size.max_element() > 32768.0 {
             return Err(EditError::Invalid("the terrain is outside the map limits".to_owned()));
         }
-        let xs = edges(layout.min.x, layout.size.x, tx);
-        let ys = edges(layout.min.y, layout.size.y, ty);
+        let max = layout.min + layout.size;
+        if layout.hole.is_some_and(|[lo, hi]| lo.cmplt(layout.min).any() || hi.cmpgt(max).any() || lo.cmpge(hi).any()) {
+            return Err(EditError::Invalid("the hole is not inside the terrain".to_owned()));
+        }
+        let xs = edges_around(layout.min.x, layout.size.x, tx, layout.hole.map(|h| h.map(|p| p.x)));
+        let ys = edges_around(layout.min.y, layout.size.y, ty, layout.hole.map(|h| h.map(|p| p.y)));
+        let empty = |xw: &[f64], yw: &[f64]| {
+            let middle = DVec2::new((xw[0] + xw[1]) / 2.0, (yw[0] + yw[1]) / 2.0);
+            layout.hole.is_some_and(|[lo, hi]| middle.cmpgt(lo).all() && middle.cmplt(hi).all())
+        };
         let mut next = self.next_side_id;
         let mut pieces: Vec<Vec<Side>> = Vec::with_capacity(count);
         let mut tops: Vec<usize> = Vec::with_capacity(count);
         for yw in ys.windows(2) {
-            for xw in xs.windows(2) {
+            for xw in xs.windows(2).filter(|xw| !empty(xw, yw)) {
                 let bounds = Aabb::new(
                     DVec3::new(xw[0], yw[0], layout.plane_z - layout.thickness),
                     DVec3::new(xw[1], yw[1], layout.plane_z),
                 );
-                let params = PrimitiveParams {
-                    kind: Primitive::Block,
-                    bounds,
-                    material: layout.material.clone(),
-                    lightmap_scale: layout.lightmap_scale,
-                    ..PrimitiveParams::default()
-                };
-                let mut made = make_primitive(&params, &mut || {
-                    let id = next;
-                    next = next.saturating_add(1);
-                    id
-                })?;
-                let mut sides = made.pop().ok_or(EditError::Nothing("no solid created"))?;
-                let top = sides
-                    .iter()
-                    .position(|s| s.normal().z > 0.99)
-                    .ok_or_else(|| EditError::Invalid("the tile has no top face".to_owned()))?;
-                for (i, s) in sides.iter_mut().enumerate() {
-                    if i != top {
-                        s.material = NODRAW.to_owned();
-                    }
-                }
+                let (sides, top) =
+                    tile_brush(bounds, DVec3::Z, &[], &layout.material, layout.lightmap_scale, &mut next)?;
                 tops.push(top);
                 pieces.push(sides);
             }
+        }
+        if pieces.is_empty() {
+            return Err(EditError::Invalid("the hole leaves no room for the terrain".to_owned()));
         }
         self.tx(label, |doc| {
             let ids = doc.create_solids(pieces, Owner::World)?;
@@ -112,6 +181,16 @@ impl Document {
         surface: &TerrainSurface<'_>,
         label: &str,
     ) -> EditResult<usize> {
+        self.reshape(faces, label, &|disp, poly| apply_surface(disp, poly, surface))
+    }
+
+    /// Changes the displacements of some faces; `change` tells whether it could.
+    fn reshape(
+        &mut self,
+        faces: &[FaceRef],
+        label: &str,
+        change: &dyn Fn(&mut DispInfo, &[DVec3]) -> bool,
+    ) -> EditResult<usize> {
         let mut updates: Vec<(Id, Solid)> = Vec::new();
         let mut count = 0;
         let mut seen = std::collections::HashSet::new();
@@ -123,7 +202,7 @@ impl Document {
             let Some(poly) = n.geom.face_for_side(f.side) else { continue };
             let Some(old) = n.solid.sides.get(f.side).and_then(|s| s.disp.as_deref()) else { continue };
             let mut disp = old.clone();
-            if !apply_surface(&mut disp, &poly.vertices, surface) {
+            if !change(&mut disp, &poly.vertices) {
                 continue;
             }
             let idx = match updates.iter().position(|(id, _)| *id == f.solid) {
@@ -188,6 +267,26 @@ fn apply_surface(disp: &mut DispInfo, poly: &[DVec3], surface: &TerrainSurface<'
     true
 }
 
+/// Moves every point of a displacement: `to` gives its place and its alpha.
+fn move_points(disp: &mut DispInfo, poly: &[DVec3], to: &dyn Fn(DVec3) -> (DVec3, f64)) -> bool {
+    let Some(mesh) = build_disp(poly, disp) else { return false };
+    let count = mesh.base_positions.len();
+    let lists = [disp.normals.len(), disp.distances.len(), disp.offsets.len(), disp.alphas.len()];
+    if lists.iter().any(|n| *n != count) {
+        return false;
+    }
+    for (k, base) in mesh.base_positions.iter().enumerate() {
+        let (p, alpha) = to(*base);
+        let way = p - *base;
+        disp.normals[k] = way.normalize_or(mesh.face_normal);
+        disp.distances[k] = way.length();
+        disp.offsets[k] = DVec3::ZERO;
+        disp.alphas[k] = alpha;
+    }
+    update_disp_tags(disp, poly);
+    true
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::float_cmp)]
@@ -204,6 +303,7 @@ mod tests {
             thickness: 16.0,
             material: "DEV/DEV_BLENDMEASURE".to_owned(),
             lightmap_scale: 16,
+            hole: None,
         }
     }
 
@@ -246,6 +346,26 @@ mod tests {
         let xs: Vec<f64> = all.iter().map(|p| p.x).collect();
         assert_eq!(xs.iter().copied().fold(f64::MAX, f64::min), -512.0);
         assert_eq!(xs.iter().copied().fold(f64::MIN, f64::max), 512.0);
+    }
+
+    #[test]
+    fn a_hole_has_no_tiles_and_no_crack_around_it() {
+        let mut doc = Document::new_empty();
+        let hole = [DVec2::new(-100.0, -60.0), DVec2::new(220.0, 256.0)];
+        let surface = TerrainSurface { height: &ramp, weights: None };
+        let l = TerrainLayout { hole: Some(hole), ..layout((4, 2), 2) };
+        let ids = doc.create_terrain(&l, &surface, "Generate terrain").unwrap();
+        let all = positions(&doc, &ids);
+        assert!(!all.iter().any(|p| p.x > -99.0 && p.x < 219.0 && p.y > -59.0 && p.y < 255.0));
+        let at = |x: f64, y: f64| all.iter().filter(|p| (p.x - x).abs() < 1e-6 && (p.y - y).abs() < 1e-6).count();
+        assert!(at(-100.0, -60.0) == 3 && at(220.0, -60.0) == 3, "three tiles meet at a corner of the hole");
+        assert_eq!(at(-100.0, 256.0), 1, "the hole reaches this edge");
+        let area: f64 = ids.iter().map(|id| doc.scene().solid(*id).unwrap().bounds.size()).map(|s| s.x * s.y).sum();
+        assert!((area - (1024.0 * 512.0 - 320.0 * 316.0)).abs() < 1e-3, "{area}");
+        let out = TerrainLayout { hole: Some([DVec2::splat(-900.0), DVec2::ZERO]), ..layout((4, 2), 2) };
+        assert!(doc.create_terrain(&out, &surface, "x").is_err());
+        let all_of_it = TerrainLayout { hole: Some([l.min, l.min + l.size]), ..l };
+        assert!(doc.create_terrain(&all_of_it, &surface, "x").is_err());
     }
 
     #[test]
@@ -296,5 +416,49 @@ mod tests {
         assert!(doc.create_terrain(&layout((0, 1), 2), &surface, "x").is_err());
         assert!(doc.create_terrain(&layout((1, 1), 5), &surface, "x").is_err());
         assert!(doc.create_terrain(&layout((100, 100), 2), &surface, "x").is_err());
+    }
+
+    #[test]
+    fn a_cave_is_sewn_and_opens_where_asked() {
+        let mut doc = Document::new_empty();
+        let cave = hp_geom::cave::Cave {
+            air: Aabb::new(DVec3::ZERO, DVec3::new(1024.0, 768.0, 512.0)),
+            depth: 96.0,
+            roughness: 0.5,
+            stalactites: None,
+            mounds: Vec::new(),
+            open: vec![Aabb::new(DVec3::new(-16.0, 300.0, 0.0), DVec3::new(0.0, 396.0, 128.0))],
+            clear: Vec::new(),
+            tile: None,
+            seed: 2,
+        };
+        let rock = cave.build().unwrap();
+        let ids = doc.create_cave(&rock, "nature/rock", 32, "Cave").unwrap();
+        assert_eq!(ids.len(), rock.tiles.len());
+        // Every border point of a displacement is a point of another one, but around the opening.
+        let mut seen: std::collections::HashMap<[i64; 3], usize> = std::collections::HashMap::new();
+        let mut border = Vec::new();
+        for f in doc.disp_faces() {
+            let m = doc.scene().solid(f.solid).unwrap().disp_mesh(f.side).unwrap();
+            let n = m.row_len;
+            for (k, p) in m.positions.iter().enumerate() {
+                let (i, j) = (k % n, k / n);
+                if i == 0 || j == 0 || i == n - 1 || j == n - 1 {
+                    let key = (*p * 8.0).round().to_array().map(|v| v as i64);
+                    *seen.entry(key).or_default() += 1;
+                    border.push((*p, key));
+                }
+            }
+        }
+        for (p, key) in border {
+            let beside = p.x < 2.0 && (299.0..=397.0).contains(&p.y) && p.z < 129.0;
+            assert!(seen[&key] > 1 || beside, "a seam opens at {p}");
+        }
+        let rims = |id: &Id| {
+            let node = doc.scene().solid(*id).unwrap();
+            node.solid.sides.iter().filter(|s| s.material == "nature/rock").count() > 1
+        };
+        assert!(ids.iter().filter(|id| rims(id)).count() >= 3);
+        assert!(doc.undo() && doc.disp_faces().is_empty());
     }
 }

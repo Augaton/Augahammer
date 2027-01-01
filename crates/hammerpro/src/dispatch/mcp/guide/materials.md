@@ -1,5 +1,6 @@
 - Few materials, one family: one for walls, one for floors, one for ceilings, one for trims, one accent. Another set for another kind of room, joined by a common trim.
 - Look before you choose: `browse_assets` kind materials, for example query "concrete floor". Names lie, and dev/ textures never stay in a finished map.
+- Nothing clean enough in the game content? `create_surface` makes plain concrete, panels, resin floors and painted metal in your colors, `create_sign` the writing.
 - Scale 0.25 is the norm: a 512 texture then covers 128 units, one wall height. 0.5 is only for ground and huge walls. Unequal scales look stretched.
 - The brightness of materials decides the light: very dark materials swallow lamps, white ones burn. Keep walls middle bright, floors darker than walls, ceilings lighter.
 - Align: textures with panels, bricks or tiles start at the floor and end at a corner or a trim. `build_layout` does it; for the rest `set_face_texture` align face, `justify_texture`, `fit_texture` for doors, posters and screens, `wrap_texture` around columns.

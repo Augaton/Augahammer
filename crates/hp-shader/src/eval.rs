@@ -906,6 +906,36 @@ impl Eval<'_> {
                 };
                 vec![color, mask]
             }
+            "panels" => {
+                let spec = ops::PanelSpec {
+                    cells: [p.i("columns") as f32, p.i("rows") as f32],
+                    joint: p.f("joint"),
+                    shift: p.f("shift"),
+                    hole: p.f("hole"),
+                    inset: p.f("hole_inset"),
+                    seed: p.i("seed") as u32,
+                    pixel: [1.0 / self.w as f32, 1.0 / self.h as f32],
+                };
+                (0..4)
+                    .map(|k| {
+                        if need.get(k).copied().unwrap_or(false) {
+                            self.map1(&ins[0], |c| fv(ops::panels(&spec, c[0], c[1])[k]))
+                        } else {
+                            Val::C(fv(0.0))
+                        }
+                    })
+                    .collect()
+            }
+            "stripes" => {
+                let (nx, ny, width) = (p.i("count_x") as f32, p.i("count_y") as f32, p.f("width"));
+                let soft = nx / self.w as f32 + ny / self.h as f32;
+                one(self.map1(&ins[0], |c| fv(ops::stripe(c[0] * nx + c[1] * ny, width, soft))))
+            }
+            "tread" => {
+                let n = (p.i("count") / 2 * 2) as f32;
+                let soft = n / self.w as f32;
+                one(self.map1(&ins[0], |c| fv(ops::tread(c[0] * n, c[1] * n, soft))))
+            }
             "gradient" => {
                 let kind = p.s("kind");
                 let a = p.f("angle").to_radians();

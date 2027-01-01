@@ -14,6 +14,7 @@ Rules:
 - Relief beats texture: a panel 4 deep, a frame 2 thick, a window 8 back in the wall catch light and shadow.
 - Repeat a motif (the same column, the same lamp) through the map for unity; change it once where it matters.
 - Props: prop_static for what never moves (cheap, takes baked light), prop_physics for the few small things to push, prop_dynamic only for animation. Check that the model allows it (`get_model_info`).
+- Railings, desks, racks, frames, machines, masts: `build_object` makes them from parts at exact places, and copies them.
 - Small brushes and everything decorative: `make_func_detail`. Keep the shell that touches the void as world brushes.
 - Put each object with `place_object` (drop, on, against, next_to): it touches exactly. `check_placement` and `find_floating_objects` verify.
 - `browse_assets` kind models shows them with their size; compare with a table (30 high) and a door (108).

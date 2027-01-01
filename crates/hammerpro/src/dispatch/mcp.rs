@@ -28,6 +28,7 @@ mod schema;
 mod semantic;
 #[cfg(test)]
 mod semantic_tests;
+mod sign;
 mod spots;
 mod tools;
 mod tools_actions;
@@ -65,6 +66,7 @@ mod tools_layout;
 mod tools_livelink;
 mod tools_look;
 mod tools_loops;
+mod tools_make;
 mod tools_media;
 mod tools_meshdisp;
 mod tools_optimize;
@@ -144,6 +146,9 @@ pub(crate) fn inject_input(app: &mut HammerProApp, ctx: &egui::Context, raw: &mu
 const READS_BUDGET: Duration = Duration::from_millis(10);
 const NEXT_CALL: Duration = Duration::from_millis(2);
 const WORKER_FALLBACK: Duration = Duration::from_millis(250);
+/// How long calls wait for content that a tool just wrote, and how often they look.
+const MOUNT_WAIT: Duration = Duration::from_secs(20);
+const MOUNT_POLL: Duration = Duration::from_millis(30);
 const RECORD_INTERVAL: Duration = Duration::from_millis(500);
 
 #[derive(Debug)]
@@ -162,6 +167,8 @@ pub(crate) struct State {
     window: window::McpWindow,
     ui: automation::UiAutomation,
     workers: Vec<(tools::Worker, ToolRequest)>,
+    /// Since when calls wait for content that a tool just wrote.
+    mounting: Option<Instant>,
 }
 
 const HANDLED: &[Action] = &[Action::ToggleMcpServer, Action::McpInstall, Action::McpPanel];
@@ -284,7 +291,15 @@ impl HammerProApp {
         rt.clients = server.clients();
         rt.calls = server.calls();
         let deadline = Instant::now() + READS_BUDGET;
-        let mut next = server.try_recv();
+        // A tool that writes textures reads the content again: the next call must find them.
+        let was_mounting = self.content_is_mounting();
+        let wait = was_mounting && self.pkg.mcp.mounting.is_some_and(|t| t.elapsed() < MOUNT_WAIT);
+        if wait {
+            ctx.request_repaint_after(MOUNT_POLL);
+        } else {
+            self.pkg.mcp.mounting = None;
+        }
+        let mut next = self.pkg.mcp.server.as_ref().filter(|_| !wait).and_then(|s| s.try_recv());
         while let Some(request) = next {
             ctx.request_repaint();
             let name = request.name.clone();
@@ -306,6 +321,13 @@ impl HammerProApp {
         }
         self.poll_ui_ops(ctx);
         self.poll_workers(ctx);
+        if !was_mounting && self.content_is_mounting() {
+            self.pkg.mcp.mounting = Some(Instant::now());
+        }
+    }
+
+    fn content_is_mounting(&self) -> bool {
+        self.state.assets.status() == hp_app::state::AssetStatus::Mounting
     }
 
     fn poll_workers(&mut self, ctx: &egui::Context) {

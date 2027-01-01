@@ -17,6 +17,7 @@ fn terrain_doc() -> Document {
         thickness: 16.0,
         material: "dev/dev_measuregeneric01b".to_owned(),
         lightmap_scale: 16,
+        hole: None,
     };
     let height = |x: f64, y: f64| 8.0 + (x * 0.01).sin() * 6.0 + (y * 0.013).cos() * 4.0;
     let surface = TerrainSurface { height: &height, weights: None };

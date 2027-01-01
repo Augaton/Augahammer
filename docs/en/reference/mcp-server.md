@@ -148,9 +148,12 @@ An AI knows many facts about mapping, but it does not see the map and guesses si
 
 | Tool | What it does |
 |---|---|
-| `mapping_guide` | Short topics read when they are needed: the order of the work, player and room sizes, materials, light values and colors, detail, outdoor areas, sound, gameplay, optimization, ready made styles. It also says which of the named materials and models your content does not have. |
+| `mapping_guide` | Short topics read when they are needed: the order of the work, player and room sizes, materials, light values and colors, detail, outdoor areas, sound, gameplay, optimization, ready made styles, clean modern buildings, caves. It also says which of the named materials and models your content does not have. |
 | `browse_assets` | One picture with many numbered materials or models, with their size: the AI chooses with its eyes, not from a name. |
-| `build_layout` | Whole rooms from a floor plan: sealed walls, floors and ceilings with their materials, doors, windows, arches, frames, baseboards and crowns, without gap or overlap, in one undo step. With an outside, the rooms become a building with its facades and its roof, on a ground under the sky. |
+| `build_layout` | Whole rooms from a floor plan: sealed walls, floors and ceilings with their materials, doors, windows, arches, frames, baseboards and crowns, without gap or overlap, in one undo step. With an outside, the rooms become a building with its facades and its roof, on a ground under the sky, with hills around its yard if you want. A room can also be a cavern: natural rock grows from its walls and stays clear of the rooms that lead into it. |
+| `create_surface` | Clean and realistic materials made without any image: concrete, wall panels, resin floors, ceiling tiles, tread plate, painted metal, warning stripes, in the color you want, with relief and reflections. They go to a custom texture folder together with their shader graph, which the shader editor opens. |
+| `create_sign` | A sign with text in any language, a style, a symbol and a band, drawn as a texture and hung on a wall. It also makes screens that shine by themselves. |
+| `build_object` | One object made of many small brushes, and its copies: beams, cylinders, railings, lattice masts, desks, cabinets, shelves, glass cases. |
 | `look_around` | One picture with several numbered views of the map, taken from places where a player can stand, and the plan from above. It waits for the textures and shows only what the game shows: no icons, no selection. |
 | `what_is_at` | Which object, face, material or model a point of such a picture shows, to correct what the AI sees without searching for it. |
 | `review_map` | Reads the map like an experienced mapper: dev or nodraw textures in sight, stretched textures, dark or evenly lit places, lights without a lamp, bare walls, empty floors, low ceilings, missing sounds or reflections... with the places, the ids and what to do. |
@@ -207,7 +210,7 @@ Every change the AI makes is **one undo step** named "MCP:" followed by what was
 | Games | List the supported games, read and change the game of the map. |
 | Diagnostics | The crash reports of the crash folder (list and read one) and the last lines of Hammer Pro's own log. See [Crashes and logs](../troubleshooting/crashes-and-logs.md). |
 | Tool options | Read and change the options of the editing tools. |
-| Seeing and layout | `look_around`, `what_is_at`, `browse_assets`, `review_map`, `build_layout`, `mapping_guide`: see [Building maps that look good](#building-maps-that-look-good). |
+| Seeing and layout | `look_around`, `what_is_at`, `browse_assets`, `review_map`, `build_layout`, `create_surface`, `create_sign`, `build_object`, `mapping_guide`: see [Building maps that look good](#building-maps-that-look-good). |
 | Placement | Exact shapes of any object or model measured on the real mesh (`get_object_shape`), drawings with dimensions (`render_shape`), placing on, against or next to anything with real contact (`place_object`, `drop_to_surface`), checking how objects sit (`check_placement`) and finding floating or sunk ones (`find_floating_objects`). The tools that create or move props and brushes add a `placement_note` to their result when one ends floating, sunk or overlapping, naming the fix (see [Placement on real shapes](../features/real-shape-placement.md#for-the-ai-mcp)). |
 
 The full list of every tool with its description and arguments is in [docs/MCP.md](../../MCP.md) (English).

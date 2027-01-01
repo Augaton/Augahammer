@@ -486,7 +486,7 @@ fn material_uniform(desc: Option<&MaterialDesc>, env_cube: u32) -> MaterialUnifo
             alpha_ref: 0.5,
             detail_mode: u32::MAX,
             detail_flags: 0,
-            pad: 0,
+            seamless: 0.0,
             detail_uv: [1.0, 1.0, 0.0, 0.0],
             detail_tint: [1.0; 4],
             bump_uv: [1.0, 1.0, 0.0, 0.0],
@@ -521,7 +521,7 @@ fn material_uniform(desc: Option<&MaterialDesc>, env_cube: u32) -> MaterialUnifo
         alpha_ref: if d.alpha_ref.is_finite() { d.alpha_ref.clamp(0.0, 1.0) } else { 0.5 },
         detail_mode: detail.map_or(u32::MAX, |dd| dd.mode),
         detail_flags: detail.map_or(0, |dd| u32::from(dd.raw) | u32::from(dd.sets_alpha) << 1),
-        pad: 0,
+        seamless: finite(d.seamless, 0.0),
         detail_uv: detail.map_or([1.0, 1.0, 0.0, 0.0], |dd| {
             [finite(dd.uv[0], 1.0), finite(dd.uv[1], 1.0), finite(dd.uv[2], 0.0), finite(dd.uv[3], 0.0)]
         }),

@@ -9,7 +9,7 @@ struct Material {
     alpha_ref: f32,
     detail_mode: u32,
     detail_flags: u32,
-    pad: u32,
+    seamless: f32,
     detail_uv: vec4<f32>,
     detail_tint: vec4<f32>,
     bump_uv: vec4<f32>,
@@ -60,6 +60,29 @@ fn base_uv_of(uv: vec2<f32>) -> vec2<f32> {
 @group(1) @binding(7) var tex_bump2: texture_2d<f32>;
 @group(1) @binding(8) var tex_env_mask: texture_2d<f32>;
 @group(1) @binding(9) var tex_self_illum: texture_2d<f32>;
+
+// $seamless_scale: the texture is projected along the axes of the map, mixed by the direction of the surface, like
+// the game does, instead of following the face.
+var<private> seam_at: vec3<f32>;
+var<private> seam_weights: vec3<f32>;
+
+fn set_seam(world: vec3<f32>, normal: vec3<f32>) {
+    let w = max(normal * normal - 0.3, vec3<f32>(0.0));
+    seam_weights = w / max(w.x + w.y + w.z, 1e-6);
+    seam_at = world * material.seamless;
+}
+
+fn seam_sample(t: texture_2d<f32>) -> vec4<f32> {
+    return textureSample(t, samp, seam_at.zy) * seam_weights.x + textureSample(t, samp, seam_at.xz) * seam_weights.y
+        + textureSample(t, samp, seam_at.xy) * seam_weights.z;
+}
+
+fn base_layer(t: texture_2d<f32>, uv: vec2<f32>) -> vec4<f32> {
+    if material.seamless != 0.0 {
+        return seam_sample(t);
+    }
+    return textureSample(t, samp, base_uv_of(uv));
+}
 
 const M_ALPHA_TEST: u32 = 2u;
 const M_UNLIT: u32 = 16u;
@@ -193,7 +216,12 @@ fn bump_mix(alpha: f32, weights: vec4<f32>) -> f32 {
 fn bump_texel(base_uv: vec2<f32>, alpha: f32, weights: vec4<f32>) -> vec3<f32> {
     let uv = affine_uv(base_uv, material.bump_uv, material.base_bump_cross.zw) + material.bump_scroll * view.sky.z;
     var t = textureSample(tex_bump, samp, uv).rgb;
-    if (material.bump_flags & B_TWO) != 0u {
+    if material.seamless != 0.0 {
+        t = seam_sample(tex_bump).rgb;
+        if (material.bump_flags & B_TWO) != 0u {
+            t = mix(t, seam_sample(tex_bump2).rgb, clamp(bump_mix(alpha, weights), 0.0, 1.0));
+        }
+    } else if (material.bump_flags & B_TWO) != 0u {
         let uv2 = affine_uv(base_uv, material.bump2_uv, material.bump2_cross_scroll.xy)
             + material.bump2_cross_scroll.zw * view.sky.z;
         t = mix(t, textureSample(tex_bump2, samp, uv2).rgb, clamp(bump_mix(alpha, weights), 0.0, 1.0));

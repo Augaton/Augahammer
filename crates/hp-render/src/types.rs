@@ -240,6 +240,8 @@ pub struct MaterialDesc {
     pub envmap: Option<EnvmapDesc>,
     pub self_illum: Option<SelfIllumDesc>,
     pub four_way: Option<FourWayDesc>,
+    /// $seamless_scale: texture repeats per unit along the axes of the map, 0 to follow the texture axes of the face.
+    pub seamless: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -538,6 +540,7 @@ impl Default for MaterialDesc {
             envmap: None,
             self_illum: None,
             four_way: None,
+            seamless: 0.0,
         }
     }
 }

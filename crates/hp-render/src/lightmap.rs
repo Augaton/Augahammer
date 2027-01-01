@@ -17,13 +17,19 @@ pub struct LightmapVertex {
     pub pos: [f32; 3],
     pub uv: [f32; 2],
     pub lm: [f32; 2],
-    pub alpha: f32,
+    /// See `pack_normal_alpha`.
+    pub nrm_alpha: u32,
     pub face: u32,
     pub blend: u32,
 }
 
 pub fn pack_blend(weights: [f32; 4]) -> u32 {
     crate::gpu::pack_blend(weights)
+}
+
+/// The smooth normal of a vertex and its blend, 0 to 1.
+pub fn pack_normal_alpha(normal: [f32; 3], alpha: f32) -> u32 {
+    crate::gpu::pack_normal_alpha(normal, alpha)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -254,7 +260,7 @@ const VERTEX_ATTRS: [wgpu::VertexAttribute; 6] = [
     wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 },
     wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 12, shader_location: 1 },
     wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 20, shader_location: 2 },
-    wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32, offset: 28, shader_location: 3 },
+    wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint32, offset: 28, shader_location: 3 },
     wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint32, offset: 32, shader_location: 4 },
     wgpu::VertexAttribute { format: wgpu::VertexFormat::Uint32, offset: 36, shader_location: 5 },
 ];
@@ -642,7 +648,7 @@ impl Renderer {
             let (mut draw_lo, mut draw_hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
             for v in b.vertices {
                 let p = Vec3::from(v.pos);
-                let ok = p.is_finite() && v.uv.iter().chain(&v.lm).all(|c| c.is_finite()) && v.alpha.is_finite();
+                let ok = p.is_finite() && v.uv.iter().chain(&v.lm).all(|c| c.is_finite());
                 if ok {
                     lo = lo.min(p);
                     hi = hi.max(p);

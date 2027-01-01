@@ -43,7 +43,14 @@ fn native_hdr_cubemap_colors_survive_loading_and_shader_tint() {
     renderer.add_lightmap_faces(&[(0, lightmap::LightmapFace { object: 1, generation, scale: 16.0, flags: 0 })]);
     let baked: Vec<lightmap::LightmapVertex> = vertices
         .iter()
-        .map(|v| lightmap::LightmapVertex { pos: v.pos, uv: v.uv, lm: [0.0; 2], alpha: 1.0, face: 0, blend: 0 })
+        .map(|v| lightmap::LightmapVertex {
+            pos: v.pos,
+            uv: v.uv,
+            lm: [0.0; 2],
+            nrm_alpha: lightmap::pack_normal_alpha(v.normal, 1.0),
+            face: 0,
+            blend: 0,
+        })
         .collect();
     renderer.add_lightmap_block(
         1,

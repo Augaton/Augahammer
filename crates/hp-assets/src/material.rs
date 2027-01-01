@@ -94,6 +94,7 @@ pub(crate) struct MatAnalysis {
     pub texture2: Option<String>,
     pub blend4: bool,
     pub four_way: Option<hp_vmt::FourWayBlend>,
+    pub seamless: f32,
     pub texture3: Option<String>,
     pub texture4: Option<String>,
     pub flags: MaterialFlags,
@@ -246,6 +247,16 @@ fn sprite_origin(mat: &Material) -> [f32; 2] {
     }
 }
 
+/// Repeats per unit of a texture projected along the axes of the map, 0 when it follows the faces.
+fn seamless_scale(mat: &Material) -> f32 {
+    match mat.shader_kind() {
+        hp_vmt::ShaderKind::LightmappedGeneric | hp_vmt::ShaderKind::WorldVertexTransition => {
+            mat.get_f32("$seamless_scale").unwrap_or(0.0)
+        }
+        _ => 0.0,
+    }
+}
+
 fn analyze_resolved(name: &str, mat: &Material, texture_flags: &dyn Fn(&str) -> u32) -> MatAnalysis {
     let texture_has_alpha =
         |t: &str| texture_flags(t) & (hp_vtf::flags::ONEBITALPHA | hp_vtf::flags::EIGHTBITALPHA) != 0;
@@ -347,6 +358,7 @@ fn analyze_resolved(name: &str, mat: &Material, texture_flags: &dyn Fn(&str) -> 
         texture2,
         blend4,
         four_way: mat.four_way_blend(),
+        seamless: seamless_scale(mat),
         texture3,
         texture4,
         flags,
@@ -399,6 +411,7 @@ pub(crate) fn make_info(
         decal_scale: decal_scale_of(mat),
         self_illum: mat.self_illum(),
         env_map: mat.env_map().is_some(),
+        seamless: seamless_scale(mat) != 0.0,
     }
 }
 
@@ -483,6 +496,7 @@ pub(crate) fn asset_desc(
                 envmap: None,
                 self_illum: None,
                 four_way: None,
+                seamless: 0.0,
             }
         }
         AnaLook::Ready(a) => {
@@ -561,6 +575,7 @@ pub(crate) fn asset_desc(
                 envmap,
                 self_illum,
                 four_way: a.four_way.map(four_way_desc),
+                seamless: if kind == MatKind::World { a.seamless } else { 0.0 },
             }
         }
     }
@@ -600,6 +615,7 @@ pub(crate) fn flat_desc(rgba: [u8; 4]) -> MaterialDesc {
         envmap: None,
         self_illum: None,
         four_way: None,
+        seamless: 0.0,
     }
 }
 
@@ -1200,6 +1216,18 @@ mod tests {
         publish_render_display(original);
         let water = super::analyze("w", &mat(r#"Water { "$normalmap" "n" "$envmap" "env_cubemap" }"#), &|_| 0);
         assert!(water.envmap.is_none());
+    }
+
+    #[test]
+    fn seamless_materials_are_known() {
+        let of = |src: &str| {
+            let m = mat(src);
+            let a = analyze("a/b", &m);
+            (a.seamless, make_info("a/b", Some(&m), Some(&a), (512, 512), 0).seamless)
+        };
+        assert_eq!(of(r#"WorldVertexTransition { $basetexture a/b $seamless_scale .005 }"#), (0.005, true));
+        assert_eq!(of(r#"LightmappedGeneric { $basetexture a/b }"#), (0.0, false));
+        assert_eq!(of(r#"UnlitGeneric { $basetexture a/b $seamless_scale .005 }"#), (0.0, false));
     }
 
     #[test]

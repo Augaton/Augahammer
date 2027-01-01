@@ -60,7 +60,7 @@ pub(super) fn ids(description: &str) -> Value {
 }
 
 pub(super) fn target_ids() -> Value {
-    ids("Entity or solid ids (an id shared by an entity and a solid names the entity). Default: the selection.")
+    ids("Entity, solid or group ids (an id shared by an entity and a solid names the entity). Default: the selection.")
 }
 
 pub(super) fn target_solid_ids() -> Value {
@@ -156,13 +156,17 @@ pub(super) fn opt_solids(doc: &Document, a: &Args<'_>, key: &str) -> R<Option<Ve
     if a.get(key).is_none() {
         return Ok(None);
     }
-    let ids = a.ids(key)?;
-    for id in &ids {
-        if doc.scene().solid(*id).is_none() {
-            return Err(format!("no solid has the id {id}"));
+    let mut out = Vec::new();
+    for id in a.ids(key)? {
+        if doc.scene().solid(id).is_some() {
+            out.push(id);
+        } else if doc.scene().group(id).is_some() {
+            out.extend(doc.scene().expand_solids(&doc.scene().group_members(id)));
+        } else {
+            return Err(format!("no solid or group has the id {id}"));
         }
     }
-    Ok(Some(ids))
+    Ok(Some(out))
 }
 
 pub(super) fn target_solids(state: &AppState, a: &Args<'_>, key: &str) -> R<Vec<u32>> {
