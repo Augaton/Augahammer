@@ -170,6 +170,20 @@ fn users(state: &AppState, name: &str) -> Vec<u32> {
         .collect()
 }
 
+/// The soundscapes the entities ask for and nothing defines: the game stays silent there.
+pub(super) fn unknown_soundscapes(state: &AppState) -> Vec<(u32, String)> {
+    let mut named = world::collect_emitters(state);
+    named.retain(|e| !e.soundscape.trim().is_empty());
+    if named.is_empty() {
+        return Vec::new();
+    }
+    let l = load(state, None);
+    if l.library.entries().next().is_none() {
+        return Vec::new();
+    }
+    named.into_iter().filter(|e| l.library.get(&e.soundscape).is_none()).map(|e| (e.id, e.soundscape)).collect()
+}
+
 fn list_soundscapes(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     let words: Vec<String> =
         a.opt_str("search", 200)?.unwrap_or("").split_whitespace().map(str::to_ascii_lowercase).collect();
@@ -223,7 +237,7 @@ fn list_soundscapes(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
         })
         .collect();
     let rel = world::map_rel(state);
-    Ok(ToolResult::json(json!({
+    let mut out = json!({
         "map_file": {
             "reference": rel,
             "path": l.map.path.as_ref().map(|p| p.display().to_string()),
@@ -232,11 +246,14 @@ fn list_soundscapes(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
             "unsaved_editor_changes": rel.as_ref().is_some_and(|r| state.runtime.lab.soundscape.unsaved.contains_key(r)),
             "count": l.map.blocks.len(),
         },
-        "game_files": l.game.iter().map(|(f, _)| f.clone()).collect::<Vec<_>>(),
         "total": total,
         "soundscapes": list,
         "entities": entities,
-    })))
+    });
+    if words.is_empty() {
+        out["game_files"] = l.game.iter().map(|(f, _)| f.clone()).collect::<Vec<_>>().into();
+    }
+    Ok(ToolResult::json(out))
 }
 
 fn soundscape_json(state: &AppState, l: &Loaded, name: &str) -> R<Value> {
@@ -748,6 +765,7 @@ mod tests {
     use serde_json::json;
 
     use super::super::semantic_tests::{err, ok};
+    use super::unknown_soundscapes;
 
     fn scratch(name: &str) -> std::path::PathBuf {
         let base = if std::path::Path::new("E:/hp-scratch").is_dir() {
@@ -797,6 +815,12 @@ mod tests {
         let l = ok(&mut s, "list_soundscapes", json!({ "source": "map" }));
         assert_eq!(l["total"], 1);
         assert_eq!(l["entities"][0]["found"], true);
+        assert!(unknown_soundscapes(&s).is_empty());
+        let lost =
+            json!({ "classname": "env_soundscape", "origin": [0, 0, 64], "keyvalues": { "soundscape": "no.such" } });
+        let lost = ok(&mut s, "create_entity", lost)["id"].as_u64().unwrap() as u32;
+        assert_eq!(unknown_soundscapes(&s), [(lost, "no.such".to_owned())]);
+        ok(&mut s, "delete_objects", json!({ "ids": [lost] }));
         let dry =
             ok(&mut s, "edit_soundscape", json!({ "name": "gm_ss.cave", "rename": "gm_ss.cave2", "dry_run": true }));
         assert!(dry["text"].as_str().unwrap().contains("gm_ss.cave2"));

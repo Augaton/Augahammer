@@ -217,6 +217,8 @@ fn place_modes_touch_exactly() {
     );
     let b = r["id"].as_u64().unwrap();
     assert!(near(origin(&s, b).x, -20.0) && near(origin(&s, b).z, 3.0), "{} {r}", origin(&s, b));
+    let r = ok(&mut s, "place_object", json!({ "ids": [b], "mode": "next_to", "target": a, "side": "-x", "gap": 6 }));
+    assert!(near(origin(&s, b).x, -26.0) && near(origin(&s, b).z, 3.0), "the gap is beside, not under: {r}");
     let r = ok(&mut s, "place_object", json!({ "model": m, "mode": "on", "target": a, "position": [0, 0, 0] }));
     let c = r["id"].as_u64().unwrap();
     assert!(near(origin(&s, c).z, 23.0), "{}", origin(&s, c));
@@ -260,6 +262,8 @@ fn overlaps_floating_and_sunk_are_found_and_fixed() {
     let f = prop(&mut s, m, [-100.0, 0.0, 30.0]);
     let k = prop(&mut s, m, [100.0, 100.0, 0.0]);
     let hang = prop(&mut s, m, [0.0, 246.0, 60.0]);
+    let light = json!({ "classname": "light_spot", "origin": [-60, 100, 90], "keyvalues": { "model": "models/editor/spot.mdl" } });
+    ok(&mut s, "create_entity", light);
     let r = ok(&mut s, "find_floating_objects", json!({}));
     assert_eq!(r["floating_total"], 1, "{r}");
     assert_eq!(r["floating"][0]["id"], json!(f));

@@ -142,6 +142,21 @@ Answers are short too: sent once, without indentation, long decimals rounded, li
 
 For an app that needs the complete list and the full answers, set the environment variable `HAMMERPRO_MCP_TOOLS` to `full` in its configuration.
 
+## Building maps that look good
+
+An AI knows many facts about mapping, but it does not see the map and guesses sizes. Six tools give it eyes, a method and a second opinion:
+
+| Tool | What it does |
+|---|---|
+| `mapping_guide` | Short topics read when they are needed: the order of the work, player and room sizes, materials, light values and colors, detail, outdoor areas, sound, gameplay, optimization, ready made styles. It also says which of the named materials and models your content does not have. |
+| `browse_assets` | One picture with many numbered materials or models, with their size: the AI chooses with its eyes, not from a name. |
+| `build_layout` | Whole rooms from a floor plan: sealed walls, floors and ceilings with their materials, doors, windows, arches, frames, baseboards and crowns, without gap or overlap, in one undo step. |
+| `look_around` | One picture with several numbered views of the map, taken from places where a player can stand, and the plan from above. It waits for the textures and shows only what the game shows: no icons, no selection. |
+| `what_is_at` | Which object, face, material or model a point of such a picture shows, to correct what the AI sees without searching for it. |
+| `review_map` | Reads the map like an experienced mapper: dev or nodraw textures in sight, stretched textures, dark or evenly lit places, lights without a lamp, bare walls, empty floors, low ceilings, missing sounds or reflections... with the places, the ids and what to do. |
+
+You do not have to name these tools: the AI is told to work in this order. Ask for a place with a use, a mood and a time of day ("an abandoned hospital reception at night, one flickering lamp above the desk"), then ask it to look and improve again: each round makes the map better.
+
 ## Several windows
 
 With several Hammer Pro windows, the bridge uses the one with MCP on that you focused last, and stays with it while it runs. The AI can list the windows with `list_instances` and switch with `use_instance`. To pin one window in an app's configuration, set the `HAMMERPRO_INSTANCE` environment variable to its process id.
@@ -192,6 +207,7 @@ Every change the AI makes is **one undo step** named "MCP:" followed by what was
 | Games | List the supported games, read and change the game of the map. |
 | Diagnostics | The crash reports of the crash folder (list and read one) and the last lines of Hammer Pro's own log. See [Crashes and logs](../troubleshooting/crashes-and-logs.md). |
 | Tool options | Read and change the options of the editing tools. |
+| Seeing and layout | `look_around`, `what_is_at`, `browse_assets`, `review_map`, `build_layout`, `mapping_guide`: see [Building maps that look good](#building-maps-that-look-good). |
 | Placement | Exact shapes of any object or model measured on the real mesh (`get_object_shape`), drawings with dimensions (`render_shape`), placing on, against or next to anything with real contact (`place_object`, `drop_to_surface`), checking how objects sit (`check_placement`) and finding floating or sunk ones (`find_floating_objects`). The tools that create or move props and brushes add a `placement_note` to their result when one ends floating, sunk or overlapping, naming the fix (see [Placement on real shapes](../features/real-shape-placement.md#for-the-ai-mcp)). |
 
 The full list of every tool with its description and arguments is in [docs/MCP.md](../../MCP.md) (English).

@@ -124,6 +124,10 @@ pub(crate) struct Domain {
 }
 
 pub(crate) const DOMAINS: &[&Domain] = &[
+    &super::tools_layout::DOMAIN,
+    &super::tools_look::DOMAIN,
+    &super::tools_review::DOMAIN,
+    &super::tools_guide::DOMAIN,
     &super::tools_edit::DOMAIN,
     &super::tools_weld::DOMAIN,
     &super::tools_loops::DOMAIN,
@@ -254,7 +258,10 @@ fn run_tool(state: &mut AppState, name: &str, args: &Value) -> Outcome {
         "undo" => no_args(args).and_then(|()| undo_redo(state, true)),
         "redo" => no_args(args).and_then(|()| undo_redo(state, false)),
         "set_camera" => set_camera(state, args),
-        "screenshot_view" => screenshot_view(state, args),
+        "screenshot_view" => {
+            return screenshot_view(state, args)
+                .unwrap_or_else(|e| Outcome::Done(ToolResult::error(format!("screenshot_view: {e}"))));
+        }
         other => match DOMAINS.iter().find_map(|d| (d.run)(state, other, args)) {
             Some(outcome) => return outcome,
             None => Err(format!("unknown tool {other}")),
@@ -717,17 +724,24 @@ fn get_selection(state: &AppState) -> ToolResult {
     ToolResult::json(out)
 }
 
+/// A pattern with * or ?, else words the name must all hold.
+pub(super) fn asset_matches(query: &str, name: &str) -> bool {
+    if query.contains(['*', '?']) {
+        hp_editor::glob_match(query, name)
+    } else {
+        query.split_whitespace().all(|w| name.contains(w))
+    }
+}
+
 fn search_assets(state: &AppState, v: &Value, models: bool) -> R<ToolResult> {
     let a = args(v, &["query", "limit"])?;
     let query = a.str("query", MAX_NAME)?.trim().replace('\\', "/").to_ascii_lowercase();
     let limit = a.opt_u64("limit", 1, 500)?.unwrap_or(50) as usize;
     let list = if models { state.assets.models() } else { state.assets.materials() };
-    let glob = query.contains(['*', '?']);
     let mut total = 0usize;
     let mut out = Vec::new();
     for entry in list.iter() {
-        let hit = if glob { hp_editor::glob_match(&query, &entry.name) } else { entry.name.contains(&query) };
-        if hit {
+        if asset_matches(&query, &entry.name) {
             if out.len() < limit {
                 out.push(Value::String(entry.name.clone()));
             }
@@ -806,13 +820,11 @@ fn create_entity(state: &mut AppState, v: &Value) -> R<ToolResult> {
     let class = a.str("classname", MAX_NAME)?.trim().to_owned();
     check_class(&class)?;
     let origin = a.vec3("origin")?;
-    let mut kv: Vec<(String, String)> =
-        a.keyvalues("keyvalues")?.into_iter().filter(|(k, _)| !k.eq_ignore_ascii_case("classname")).collect();
+    let mut given = a.keyvalues("keyvalues")?;
     if let Some(ang) = a.opt_vec3("angles")? {
-        kv.retain(|(k, _)| !k.eq_ignore_ascii_case("angles"));
-        kv.push(("angles".to_owned(), format!("{} {} {}", fmt_num(ang.x), fmt_num(ang.y), fmt_num(ang.z))));
+        given.push(("angles".to_owned(), format!("{} {} {}", fmt_num(ang.x), fmt_num(ang.y), fmt_num(ang.z))));
     }
-    kv.retain(|(k, _)| !k.eq_ignore_ascii_case("origin"));
+    let kv = super::tools_entities::new_keyvalues(state, &class, given);
     let id = edit(state, "create_entity", |doc| doc.create_point_entity(&class, origin, &kv))?;
     let mut out = json!({ "id": id, "classname": class, "origin": v3(origin) });
     if state.assets.fgd().is_some_and(|f| !f.is_empty() && !f.contains(&class)) {
@@ -827,8 +839,12 @@ pub(super) fn fmt_num(x: f64) -> String {
 }
 
 fn set_entity_keyvalues(state: &mut AppState, v: &Value) -> R<ToolResult> {
-    let a = args(v, &["id", "set", "remove", "update_references"])?;
-    let id = a.id("id")?;
+    let a = args(v, &["id", "ids", "set", "remove", "update_references"])?;
+    let mut ids = a.ids("ids")?;
+    if a.get("id").is_some() {
+        ids.insert(0, a.id("id")?);
+    }
+    let &id = ids.first().ok_or("give id or ids")?;
     let set = a.keyvalues("set")?;
     let remove = a.strings("remove", 1000)?;
     for k in &remove {
@@ -837,9 +853,14 @@ fn set_entity_keyvalues(state: &mut AppState, v: &Value) -> R<ToolResult> {
     if set.is_empty() && remove.is_empty() {
         return Err("give keyvalues to set or keys to remove".to_owned());
     }
-    let is_world = state.doc.scene().world().id == id;
-    if !is_world && state.doc.scene().entity(id).is_none() {
-        return Err(format!("no entity has the id {id}"));
+    let world = state.doc.scene().world().id;
+    let is_world = ids == [world];
+    if let Some(bad) = ids.iter().find(|i| !is_world && state.doc.scene().entity(**i).is_none()) {
+        return Err(if *bad == world {
+            "change the world alone, not with other entities".to_owned()
+        } else {
+            format!("no entity has the id {bad}")
+        });
     }
     if is_world
         && (set.iter().any(|(k, _)| k.eq_ignore_ascii_case("classname"))
@@ -868,32 +889,36 @@ fn set_entity_keyvalues(state: &mut AppState, v: &Value) -> R<ToolResult> {
     super::tools_entities::rename_edit(state, "set_entity_keyvalues", |doc, fgd| {
         for (k, val) in &set {
             if rename.is_some() && k.eq_ignore_ascii_case("targetname") {
-                report = Some(hp_ui_entities::rename::rename_ids(doc, fgd, &[id], val, refs, true)?);
+                report = Some(hp_ui_entities::rename::rename_ids(doc, fgd, &ids, val, refs, true)?);
             } else if is_world {
                 doc.set_world_key(k, val)?;
             } else if k.eq_ignore_ascii_case("classname") {
                 check_class(val).map_err(hp_editor::EditError::Invalid)?;
-                doc.set_entity_class(&[id], val)?;
+                doc.set_entity_class(&ids, val)?;
             } else {
-                doc.set_entity_key(&[id], k, val)?;
+                doc.set_entity_key(&ids, k, val)?;
             }
         }
         for k in &remove {
             if is_world {
                 doc.remove_world_key(k)?;
             } else {
-                doc.remove_entity_key(&[id], k)?;
+                doc.remove_entity_key(&ids, k)?;
             }
         }
         if origin {
-            doc.add_missing_origins(&[id])?;
+            doc.add_missing_origins(&ids)?;
         }
         Ok(())
     })?;
     let scene = state.doc.scene();
     let e = if is_world { scene.world() } else { &scene.entity(id).ok_or("the entity is gone")?.entity };
     let kv: Map<String, Value> = e.props.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect();
-    let mut out = json!({ "id": id, "classname": e.classname, "keyvalues": kv });
+    let mut out = if ids.len() == 1 {
+        json!({ "id": id, "classname": e.classname, "keyvalues": kv })
+    } else {
+        json!({ "changed": ids.len() })
+    };
     if let Some(r) = &report {
         out["rename"] = super::tools_entities::report_json(r);
     }
@@ -1290,21 +1315,32 @@ fn set_camera(state: &mut AppState, v: &Value) -> R<ToolResult> {
     })))
 }
 
-fn screenshot_view(state: &mut AppState, v: &Value) -> R<ToolResult> {
-    use hp_ui_viewports::params::{RenderConfig, view_info, view_options, view_params};
+fn screenshot_view(state: &mut AppState, v: &Value) -> R<Outcome> {
     let a = args(v, &["view", "width", "height"])?;
-    let (kind, label) = match a.opt_enum("view", &["3d", "top", "front", "side"])?.as_deref() {
-        Some("top") => (ViewKind::Top, "top"),
-        Some("front") => (ViewKind::Front, "front"),
-        Some("side") => (ViewKind::Side, "side"),
-        _ => (ViewKind::Perspective, "3d"),
+    let kind = match a.opt_enum("view", &["3d", "top", "front", "side"])?.as_deref() {
+        Some("top") => ViewKind::Top,
+        Some("front") => ViewKind::Front,
+        Some("side") => ViewKind::Side,
+        _ => ViewKind::Perspective,
     };
     let w = a.opt_u64("width", MIN_SCREENSHOT, MAX_SCREENSHOT)?.unwrap_or(1280) as u32;
     let h = a.opt_u64("height", MIN_SCREENSHOT, MAX_SCREENSHOT)?.unwrap_or(720) as u32;
+    super::tools_look::picture(state, super::tools_look::Picture::View { kind, w, h })
+}
+
+/// Draws one view of the map off screen, as RGBA pixels.
+pub(super) fn render_image(
+    state: &mut AppState,
+    kind: ViewKind,
+    cameras: &hp_app::state::Cameras,
+    w: u32,
+    h: u32,
+) -> R<(u32, u32, Vec<u8>)> {
+    use hp_ui_viewports::params::{RenderConfig, view_info, view_options, view_params};
     let opts = state.scene_options();
     let cfg = RenderConfig::from_state(state);
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w as f32, h as f32));
-    let view = view_info(0, kind, rect, &state.cameras, &cfg, 1.0);
+    let view = view_info(0, kind, rect, cameras, &cfg, 1.0);
     let mut overlay = hp_ui_viewports::layers::optimize::screenshot_overlay(state);
     hp_ui_viewports::layers::cubemaps::screenshot_overlay(state, kind != ViewKind::Perspective, &mut overlay);
     let AppState { assets, doc, gfx, .. } = state;
@@ -1330,8 +1366,7 @@ fn screenshot_view(state: &mut AppState, v: &Value) -> R<ToolResult> {
     for p in px.chunks_exact_mut(4) {
         p[3] = 255;
     }
-    let png = encode_png(pw, ph, px)?;
-    Ok(ToolResult::png(&png, format!("{label} view, {pw}x{ph} pixels, map {}", state.map_title())))
+    Ok((pw, ph, px))
 }
 
 pub(super) fn encode_png(w: u32, h: u32, rgba: Vec<u8>) -> R<Vec<u8>> {
@@ -1470,6 +1505,18 @@ mod tests {
 
         let world = state.doc.scene().world().id;
         ok(&mut state, "set_entity_keyvalues", json!({ "id": world, "set": { "skyname": "sky_day01_01" } }));
+        let new = |s: &mut AppState| {
+            ok(s, "create_entity", json!({ "classname": "light", "origin": [0, 0, 64] }))["id"].as_u64().unwrap()
+        };
+        let two = [new(&mut state), new(&mut state)];
+        ok(&mut state, "set_entity_keyvalues", json!({ "ids": two, "set": { "_light": "1 2 3 4" } }));
+        for id in two {
+            let e = &state.doc.scene().entity(id as u32).unwrap().entity;
+            assert_eq!(e.get("_light"), Some("1 2 3 4"));
+        }
+        let mixed = json!({ "ids": [two[0], world], "set": { "a": "b" } });
+        assert!(err(&mut state, "set_entity_keyvalues", mixed).contains("alone"));
+        assert!(err(&mut state, "set_entity_keyvalues", json!({ "set": { "a": "b" } })).contains("id or ids"));
         assert_eq!(state.doc.scene().world().get("skyname"), Some("sky_day01_01"));
         err(&mut state, "set_entity_keyvalues", json!({ "id": world, "set": { "classname": "x" } }));
     }

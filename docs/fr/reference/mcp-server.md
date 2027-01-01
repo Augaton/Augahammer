@@ -142,6 +142,21 @@ Les réponses sont courtes elles aussi : envoyées une seule fois, sans indentat
 
 Pour une application qui a besoin de la liste complète et des réponses entières, donnez à la variable d'environnement `HAMMERPRO_MCP_TOOLS` la valeur `full` dans sa configuration.
 
+## Construire de belles maps
+
+Une IA connaît beaucoup de choses sur le mapping, mais elle ne voit pas la map et devine les tailles. Six outils lui donnent des yeux, une méthode et un deuxième avis :
+
+| Outil | Ce qu'il fait |
+|---|---|
+| `mapping_guide` | Des sujets courts, lus au moment utile : l'ordre du travail, les tailles du joueur et des pièces, les matériaux, les valeurs et couleurs de lumière, le détail, les extérieurs, le son, le jeu, l'optimisation, des styles tout prêts. Il dit aussi quels matériaux et modèles cités manquent dans votre contenu. |
+| `browse_assets` | Une image avec beaucoup de matériaux ou de modèles numérotés, avec leur taille : l'IA choisit avec ses yeux, pas d'après un nom. |
+| `build_layout` | Des pièces entières à partir d'un plan : murs, sols et plafonds étanches avec leurs matériaux, portes, fenêtres, arches, cadres, plinthes et corniches, sans trou ni chevauchement, en une seule étape d'annulation. |
+| `look_around` | Une image avec plusieurs vues numérotées de la map, prises là où un joueur peut se tenir, et le plan vu de dessus. L'outil attend les textures et ne montre que ce que le jeu montre : ni icônes, ni sélection. |
+| `what_is_at` | Quel objet, face, matériau ou modèle montre un point d'une de ces images, pour corriger ce que l'IA voit sans le chercher. |
+| `review_map` | Relit la map comme un mappeur expérimenté : textures dev ou nodraw visibles, textures étirées, endroits sombres ou éclairés partout pareil, lumières sans lampe, murs nus, sols vides, plafonds bas, sons ou reflets manquants... avec les endroits, les ids et quoi faire. |
+
+Vous n'avez pas à nommer ces outils : l'IA reçoit la consigne de travailler dans cet ordre. Demandez un lieu avec un usage, une ambiance et une heure (« l'accueil d'un hôpital abandonné, de nuit, une seule lampe au-dessus du comptoir »), puis demandez-lui de regarder et d'améliorer encore : chaque passage rend la map meilleure.
+
 ## Plusieurs fenêtres
 
 Avec plusieurs fenêtres Hammer Pro, le pont utilise celle avec MCP actif qui a eu le focus en dernier, et la garde tant qu'il tourne. L'IA peut lister les fenêtres avec `list_instances` et en changer avec `use_instance`. Pour fixer une fenêtre dans la configuration d'une application, donnez à la variable d'environnement `HAMMERPRO_INSTANCE` son identifiant de processus.
@@ -192,6 +207,7 @@ Chaque modification faite par l'IA est **une étape d'annulation** nommée "MCP 
 | Games | Lister les jeux pris en charge, lire et changer le jeu de la map. |
 | Diagnostics | Les rapports de plantage du dossier crash (liste et lecture de l'un d'eux) et les dernières lignes du journal de Hammer Pro. Voir [Plantages et journaux](../troubleshooting/crashes-and-logs.md). |
 | Tool options | Lire et changer les options des outils d'édition. |
+| Vues et plans | `look_around`, `what_is_at`, `browse_assets`, `review_map`, `build_layout`, `mapping_guide` : voir [Construire de belles maps](#construire-de-belles-maps). |
 | Placement | Forme exacte de tout objet ou modèle mesurée sur le vrai maillage (`get_object_shape`), dessins cotés (`render_shape`), pose sur, contre ou à côté de n'importe quoi avec un vrai contact (`place_object`, `drop_to_surface`), vérification de la pose (`check_placement`) et recherche des objets flottants ou enfoncés (`find_floating_objects`). Les outils qui créent ou déplacent des props et des brushes ajoutent un `placement_note` à leur résultat quand l'un d'eux finit flottant, enfoncé ou en chevauchement, en nommant la correction (voir [Placement sur les formes réelles](../features/real-shape-placement.md#pour-lia-mcp)). |
 
 Les noms de catégories sont ceux de la référence, en anglais. La liste complète de chaque outil avec sa description et ses arguments se trouve dans [docs/MCP.md](../../MCP.md) (en anglais uniquement).

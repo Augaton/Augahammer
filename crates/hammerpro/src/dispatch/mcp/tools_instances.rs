@@ -764,21 +764,34 @@ fn trace_ray(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     };
     let f = super::tools_place::exact_bounds_fn(state, exact);
     let ray = hp_geom::Ray::new(origin, dir);
-    let hit = state.doc.pick_ray(&ray, &opts, &f);
-    Ok(ToolResult::json(match hit {
-        None => json!({ "hit": false }),
-        Some(h) => json!({
-            "hit": true,
-            "object": obj_json(h.obj),
-            "face": h.face.and_then(|side| match h.obj {
-                ObjRef::Solid(id) => Some(json!({ "solid": id, "side": side })),
-                ObjRef::Entity(_) => None,
-            }),
-            "point": v3(h.point),
-            "normal": v3(h.normal),
-            "distance": (h.t * 1000.0).round() / 1000.0,
-        }),
-    }))
+    Ok(ToolResult::json(hit_json(state, state.doc.pick_ray(&ray, &opts, &f))))
+}
+
+/// What a ray met: the object, its face and material or its class and model, and the place.
+pub(super) fn hit_json(state: &AppState, hit: Option<hp_editor::Hit>) -> Value {
+    let Some(h) = hit else { return json!({ "hit": false }) };
+    let mut out = json!({
+        "hit": true,
+        "object": obj_json(h.obj),
+        "point": v3(h.point),
+        "normal": v3(h.normal),
+        "distance": (h.t * 1000.0).round() / 1000.0,
+    });
+    let owner = match h.obj {
+        ObjRef::Solid(id) => {
+            out["face"] = json!(h.face.map(|side| json!({ "solid": id, "side": side })));
+            out["material"] = json!(super::spots::material_at(state, &h));
+            match state.doc.scene().solid(id).map(|n| n.owner) {
+                Some(hp_editor::Owner::Entity(e)) => Some(e),
+                _ => None,
+            }
+        }
+        ObjRef::Entity(id) => Some(id),
+    };
+    if let Some(e) = owner.and_then(|id| state.doc.scene().entity(id)) {
+        out["entity"] = json!({ "id": owner, "class": e.entity.classname, "model": e.entity.get("model") });
+    }
+    out
 }
 
 #[cfg(test)]

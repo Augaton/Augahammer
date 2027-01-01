@@ -811,30 +811,43 @@ fn entity_report(state: &mut AppState, _a: &Args<'_>) -> R<ToolResult> {
     Ok(ToolResult::json(json!({ "entities": scene.entities().len(), "classes": list })))
 }
 
-fn create_entity_fgd(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
-    let class = class_name(a, "classname")?;
-    let origin = a.vec3("origin")?;
-    let mut kv: Vec<(String, String)> = state
+/// The keyvalues the FGD gives a new entity of a class.
+pub(super) fn fgd_defaults(state: &AppState, class: &str) -> Vec<(String, String)> {
+    state
         .assets
         .fgd()
-        .and_then(|f| f.class(&class))
+        .and_then(|f| f.class(class))
         .map(|c| c.default_keyvalues())
         .unwrap_or_default()
         .into_iter()
         .filter(|(k, _)| !matches!(k.to_ascii_lowercase().as_str(), "origin" | "classname" | "id"))
-        .collect();
-    let mut set = |k: String, v: String| match kv.iter_mut().find(|(x, _)| x.eq_ignore_ascii_case(&k)) {
-        Some(slot) => slot.1 = v,
-        None => kv.push((k, v)),
-    };
-    if let Some(angles) = a.opt_vec3("angles")? {
-        set("angles".to_owned(), hp_vmf::fmt_vec3(angles));
-    }
-    for (k, v) in a.keyvalues("keyvalues")? {
-        if !matches!(k.to_ascii_lowercase().as_str(), "origin" | "classname") {
-            set(k, v);
+        .collect()
+}
+
+/// The keyvalues of a new entity: what was asked, over the defaults of its class. Without them a light never fades.
+pub(super) fn new_keyvalues(state: &AppState, class: &str, given: Vec<(String, String)>) -> Vec<(String, String)> {
+    let mut kv = fgd_defaults(state, class);
+    for (k, v) in given {
+        if matches!(k.to_ascii_lowercase().as_str(), "origin" | "classname") {
+            continue;
+        }
+        match kv.iter_mut().find(|(x, _)| x.eq_ignore_ascii_case(&k)) {
+            Some(slot) => slot.1 = v,
+            None => kv.push((k, v)),
         }
     }
+    kv
+}
+
+fn create_entity_fgd(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
+    let class = class_name(a, "classname")?;
+    let origin = a.vec3("origin")?;
+    let mut given: Vec<(String, String)> = Vec::new();
+    if let Some(angles) = a.opt_vec3("angles")? {
+        given.push(("angles".to_owned(), hp_vmf::fmt_vec3(angles)));
+    }
+    given.extend(a.keyvalues("keyvalues")?);
+    let kv = new_keyvalues(state, &class, given);
     let known = state.assets.fgd().is_some_and(|f| f.class(&class).is_some());
     let id = edit(state, "create_entity_fgd", |doc| doc.create_point_entity(&class, origin, &kv))?;
     let mut out = json!({ "id": id, "classname": class, "keyvalues": kv.len() });

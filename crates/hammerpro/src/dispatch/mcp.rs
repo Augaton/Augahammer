@@ -28,6 +28,7 @@ mod schema;
 mod semantic;
 #[cfg(test)]
 mod semantic_tests;
+mod spots;
 mod tools;
 mod tools_actions;
 mod tools_assets;
@@ -55,11 +56,14 @@ mod tools_games;
 mod tools_gpu;
 mod tools_grids;
 mod tools_groups;
+mod tools_guide;
 mod tools_health;
 mod tools_help;
 mod tools_history;
 mod tools_instances;
+mod tools_layout;
 mod tools_livelink;
+mod tools_look;
 mod tools_loops;
 mod tools_media;
 mod tools_meshdisp;
@@ -82,6 +86,7 @@ pub(crate) use place_ui::{
 #[cfg(test)]
 pub(crate) use place_world::pin_shape;
 pub(crate) use tools_place::mesh_drop;
+mod tools_review;
 mod tools_road;
 mod tools_spline;
 pub(crate) use tools_spline::install as install_spline_finisher;

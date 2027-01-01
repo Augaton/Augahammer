@@ -575,7 +575,7 @@ fn list_asset_sources(state: &mut AppState, _a: &Args<'_>) -> R<ToolResult> {
 
 fn get_material_info(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     let name = material_name(a.str("material", MAX_NAME)?)?;
-    let info = state.assets.material_info(&name).ok_or_else(|| format!("no material {name} in the game content"))?;
+    let info = state.assets.material_info_now(&name).ok_or("the game content is still loading, try again")?;
     Ok(ToolResult::json(json!({
         "material": info.name,
         "missing": info.missing,
@@ -607,14 +607,22 @@ fn model_path(a: &Args<'_>) -> R<String> {
     Ok(m)
 }
 
-fn get_model_info(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
+fn get_model_info(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     let path = model_path(a)?;
-    match state.assets.model_info(&path) {
-        ModelState::Loading => Ok(ToolResult::json(json!({ "model": path, "loading": true }))),
+    if matches!(state.assets.model_info(&path), ModelState::Loading) {
+        return Ok(Outcome::Ui(super::automation::UiOp::Model(path)));
+    }
+    model_answer(state, &path).map(Outcome::Done)
+}
+
+/// What get_model_info tells once the model is loaded.
+pub(super) fn model_answer(state: &mut AppState, path: &str) -> R<ToolResult> {
+    match state.assets.model_info(path) {
+        ModelState::Loading => Err(format!("{path} is still loading, try again")),
         ModelState::Failed(e) => Err(format!("{path}: {e}")),
         ModelState::Ready(m) => Ok(ToolResult::json(super::tools_place::with_model_shape(
             state.assets.fs(),
-            &path,
+            path,
             json!({
                 "model": m.path,
                 "loading": false,
@@ -639,7 +647,7 @@ fn get_material_preview(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     let (texture, label) = match (a.opt_str("material", MAX_NAME)?, a.opt_str("texture", MAX_NAME)?) {
         (Some(m), None) => {
             let name = material_name(m)?;
-            let info = state.assets.material_info(&name).ok_or_else(|| format!("no material {name}"))?;
+            let info = state.assets.material_info_now(&name).ok_or("the game content is still loading, try again")?;
             let base = info.base_texture.clone().ok_or_else(|| format!("{name} has no base texture"))?;
             (base, name)
         }

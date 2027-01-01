@@ -206,6 +206,8 @@ fn brush_meshes(
     (if m.is_empty() { Vec::new() } else { vec![m] }, false)
 }
 
+/// The model an entity shows in the game: not the figure of a spawn or the cone of a light_spot, which are models of
+/// the editor alone.
 pub(super) fn model_of(state: &AppState, e: &hp_vmf::Entity) -> Option<String> {
     let fixed = state
         .assets
@@ -217,6 +219,7 @@ pub(super) fn model_of(state: &AppState, e: &hp_vmf::Entity) -> Option<String> {
     fixed
         .or_else(|| e.get("model").filter(|m| is_model_path(m)).map(str::to_owned))
         .map(|m| m.trim().replace('\\', "/").to_ascii_lowercase())
+        .filter(|m| !m.contains("/editor/"))
 }
 
 pub(super) fn entity_scale(e: &hp_vmf::Entity) -> f64 {

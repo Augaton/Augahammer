@@ -49,6 +49,12 @@ pub(super) fn vec2(description: &str) -> Value {
     json!({ "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": description })
 }
 
+pub(super) fn region(description: &str) -> Value {
+    let mut b = object(json!({ "min": vec3("Lowest corner."), "max": vec3("Highest corner.") }), &["min", "max"]);
+    b["description"] = json!(description);
+    b
+}
+
 pub(super) fn ids(description: &str) -> Value {
     json!({ "type": "array", "items": { "type": "integer", "minimum": 1 }, "maxItems": MAX_IDS, "description": description })
 }

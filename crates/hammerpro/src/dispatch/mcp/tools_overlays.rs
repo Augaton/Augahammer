@@ -198,7 +198,7 @@ fn create_overlay(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
         Some(s) => s,
         None => state
             .assets
-            .material_info(&material)
+            .material_info_now(&material)
             .filter(|i| i.width > 0 && i.height > 0)
             .map_or(DVec2::splat(128.0), |i| DVec2::new(f64::from(i.width), f64::from(i.height))),
     };

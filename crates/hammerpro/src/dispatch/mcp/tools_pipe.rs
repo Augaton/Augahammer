@@ -53,7 +53,7 @@ domain! { "pipes";
             "collar_length": number("Length of a collar along the pipe (default 8).", 0.5, MAX_RADIUS),
             "collar_ends": boolean("A collar at both ends of the pipe (default false)."),
             "collar_bends": boolean("A collar on both sides of every bend (default false)."),
-            "snap": boolean("Round lengths and sizes to the grid and use grid axes (default true)."),
+            "snap": boolean("Round lengths and sizes to the grid and use grid axes (default true, false when a size is smaller than the grid step)."),
             "material": string("Material of the pipe (default: the current material)."),
             "collar_material": string("Material of the collars (default: same as the pipe)."),
             "tex_scale": number("Texture scale of the faces (default: the editor's).", 0.01, 64.0),
@@ -132,7 +132,11 @@ fn spec_from(state: &AppState, a: &Args<'_>, frame: &hp_app::grid::GridFrame) ->
     if !wants_collars {
         spec.collar_size = 0.0;
     }
-    spec.snap = a.opt_bool("snap")?.unwrap_or(true);
+    // A size under the grid step was chosen on purpose: rounding it up would make another pipe.
+    let fine = ["radius", "bend_radius", "collar_size", "collar_length"]
+        .iter()
+        .any(|k| a.get(k).and_then(Value::as_f64).is_some_and(|v| v > 0.0 && v < frame.step.x));
+    spec.snap = a.opt_bool("snap")?.unwrap_or(!fine);
     spec.material = match a.opt_str("material", MAX_NAME)? {
         Some(m) => material_name(m)?,
         None => state.current_material.clone(),
@@ -235,6 +239,9 @@ mod tests {
         assert_eq!(straight["effective"]["radius"], 16.0, "the radius snaps to the grid");
         let free = ok(&mut s, "create_pipe", json!({ "length": 200, "radius": 20, "snap": false, "preview": true }));
         assert_eq!(free["effective"]["radius"], 20.0);
+        let thin = json!({ "start": [5, 0, 0], "length": 200, "radius": 4, "hollow": false, "preview": true });
+        let thin = ok(&mut s, "create_pipe", thin);
+        assert_eq!((&thin["effective"]["radius"], &thin["start"]), (&json!(4.0), &json!([5.0, 0.0, 0.0])));
 
         let collars = ok(
             &mut s,

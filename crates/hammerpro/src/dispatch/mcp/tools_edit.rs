@@ -586,7 +586,7 @@ fn texture_sizes(state: &mut AppState, faces: &[FaceRef]) -> HashMap<String, (u3
     names
         .into_iter()
         .filter_map(|n| {
-            let info = state.assets.material_info(&n)?;
+            let info = state.assets.material_info_now(&n)?;
             (info.width > 0 && info.height > 0).then(|| (n, (info.width, info.height)))
         })
         .collect()

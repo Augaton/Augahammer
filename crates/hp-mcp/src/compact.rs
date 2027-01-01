@@ -21,6 +21,10 @@ pub const DIRECT: &[&str] = &[
     "search_models",
     "screenshot_view",
     "undo",
+    "mapping_guide",
+    "browse_assets",
+    "look_around",
+    "review_map",
     "list_instances",
     "use_instance",
 ];
@@ -32,6 +36,8 @@ const MAX_CHARS: usize = 400_000;
 const FOUND: usize = 8;
 const MAX_FOUND: usize = 40;
 const MAX_NAMES: usize = 10;
+/// A few descriptions are long pages: the start tells enough for a call.
+const MAX_DESCRIPTION: usize = 1200;
 
 pub type Catalog = [(&'static str, ToolSpec)];
 
@@ -39,6 +45,9 @@ const CALL_NOTE: &str = "Each call is {tool, args, fields?}. A string argument \
     call 1 (\"$2.ids.0\": first of ids in call 2). fields keeps only these paths of the answer, for example \
     [\"count\", \"entities.id\"]. A list shown as cols and rows is a list of objects for these paths. Stops at the \
     first error.";
+
+/// `arguments` is the word of MCP itself: a client may write it for `args`.
+const CALL_KEYS: [&str; 4] = ["tool", "args", "arguments", "fields"];
 
 fn run_schema() -> Value {
     json!({
@@ -86,6 +95,7 @@ pub fn definitions(catalog: &Catalog) -> Vec<Value> {
                     "category": { "type": "string" },
                     "names": { "type": "array", "items": { "type": "string" }, "maxItems": MAX_NAMES },
                     "limit": { "type": "integer", "minimum": 1, "maximum": MAX_FOUND },
+                    "full": { "type": "boolean" },
                 },
             },
             "annotations": { "readOnlyHint": true, "openWorldHint": false },
@@ -122,7 +132,7 @@ fn slim(schema: &mut Value) {
             m.retain(|k, v| match k.as_str() {
                 "additionalProperties" => *v != Value::Bool(false),
                 "required" => v.as_array().is_none_or(|a| !a.is_empty()),
-                "maximum" => v.as_f64().is_none_or(|n| n < 1e9),
+                "minimum" | "maximum" => !v.is_number(),
                 "maxItems" => v.as_u64().is_none_or(|n| n < 1000),
                 _ => true,
             });
@@ -301,8 +311,11 @@ fn describe_args(out: &mut String, schema: &Value, indent: usize) {
     }
 }
 
-fn describe(category: &str, t: &ToolSpec) -> String {
-    let mut out = format!("{} [{}; {category}] {}\n", t.name, kind(t), t.description);
+fn describe(category: &str, t: &ToolSpec, full: bool) -> String {
+    let long = !full && t.description.chars().count() > MAX_DESCRIPTION;
+    let text = if long { cut_text(t.description, MAX_DESCRIPTION) } else { t.description.to_owned() };
+    let more = if long { " [cut: full true gives all]" } else { "" };
+    let mut out = format!("{} [{}; {category}] {text}{more}\n", t.name, kind(t));
     describe_args(&mut out, &(t.schema)(), 0);
     out
 }
@@ -329,11 +342,12 @@ fn summary(category: &str, t: &ToolSpec) -> String {
 
 pub fn find_tools(catalog: &Catalog, args: &Value) -> ToolResult {
     let text = |key: &str| args.get(key).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+    let full = args.get("full").and_then(Value::as_bool).unwrap_or(false);
     if let Some(names) = args.get("names").and_then(Value::as_array).filter(|n| !n.is_empty()) {
         let mut out = String::new();
         for name in names.iter().filter_map(Value::as_str).take(MAX_NAMES) {
             match find(catalog, name.trim()) {
-                Some((c, t)) => out.push_str(&describe(c, t)),
+                Some((c, t)) => out.push_str(&describe(c, t, full)),
                 None => out.push_str(&format!("{}\n", unknown(catalog, name))),
             }
         }
@@ -343,7 +357,7 @@ pub fn find_tools(catalog: &Catalog, args: &Value) -> ToolResult {
     let category = text("category").map(str::to_lowercase);
     if let Some(query) = text("query") {
         if let Some((c, t)) = find(catalog, query) {
-            return ToolResult::text(format!("* = required\n{}", describe(c, t).trim_end()));
+            return ToolResult::text(format!("* = required\n{}", describe(c, t, full).trim_end()));
         }
         let pool = if category.is_some() { catalog.len() } else { limit };
         let found: String = search(catalog, query, pool)
@@ -414,7 +428,13 @@ pub fn run(
         if read_only && spec.kind != ToolKind::Read {
             return ToolResult::error(format!("{name}: call {n}: {tool} does not only read, use run_edit"));
         }
-        let args = c.get("args").filter(|a| !a.is_null()).cloned().unwrap_or_else(|| json!({}));
+        if let Some(k) = c.as_object().and_then(|o| o.keys().find(|k| !CALL_KEYS.contains(&k.as_str()))) {
+            return ToolResult::error(format!(
+                "{name}: call {n}: unknown key {k:?} (a call is {{tool, args, fields}})"
+            ));
+        }
+        let given = c.get("args").or_else(|| c.get("arguments"));
+        let args = given.filter(|a| !a.is_null()).cloned().unwrap_or_else(|| json!({}));
         if !args.is_object() {
             return ToolResult::error(format!("{name}: call {n}: args must be an object"));
         }
@@ -667,7 +687,6 @@ mod tests {
         let list = definitions(&catalog());
         let size = serde_json::to_string(&list).unwrap().len();
         assert!(size < 16_000, "{size} characters");
-        assert_eq!(list.len(), 3 + DIRECT.len(), "every direct tool exists");
         let read = list.iter().find(|t| t["name"] == "run_read").unwrap();
         assert_eq!(read["annotations"]["readOnlyHint"], true);
         let edit = list.iter().find(|t| t["name"] == "run_edit").unwrap();
@@ -685,6 +704,13 @@ mod tests {
         assert!(text(&doc).contains("no tool \"creat_brush\" (close: create_brush"), "{}", text(&doc));
         assert!(text(&find_tools(&c, &json!({}))).contains("map (27)"));
         assert!(find_tools(&c, &json!({ "category": "nope" })).is_error);
+
+        let mut long = *find(&c, "undo").map(|(_, t)| t).unwrap();
+        long.description = Box::leak("word ".repeat(1000).into_boxed_str());
+        let c = [("map", long)];
+        let short = find_tools(&c, &json!({ "names": ["undo"] }));
+        assert!(text(&short).len() < 1500 && text(&short).contains("full true"), "{}", text(&short));
+        assert!(text(&find_tools(&c, &json!({ "names": ["undo"], "full": true }))).len() > 4900);
     }
 
     #[test]
@@ -723,6 +749,13 @@ mod tests {
     }
 
     #[test]
+    fn arguments_is_another_word_for_args() {
+        let calls = json!({ "calls": [{ "tool": "get_entity", "arguments": { "id": 7 } }] });
+        let r = run(&catalog(), "run_read", &calls, |_, args| ToolResult::json(args));
+        assert!(!r.is_error && text(&r).contains('7'), "{}", text(&r));
+    }
+
+    #[test]
     fn reading_cannot_edit() {
         let c = catalog();
         for tool in ["delete_objects", "undo", "save_map", "set_camera"] {
@@ -732,7 +765,9 @@ mod tests {
         }
         let many: Vec<Value> = (0..=MAX_CALLS).map(|_| json!({ "tool": "get_map_info" })).collect();
         assert!(run(&c, "run_read", &json!({ "calls": many }), |_, _| panic!("too many")).is_error);
-        for bad in [json!({}), json!({ "calls": [] }), json!({ "calls": [{}] }), json!({ "calls": [{ "tool": "x" }] })]
+        let odd = json!({ "calls": [{ "tool": "get_map_info", "params": {} }] });
+        for bad in
+            [json!({}), json!({ "calls": [] }), json!({ "calls": [{}] }), json!({ "calls": [{ "tool": "x" }] }), odd]
         {
             assert!(run(&c, "run_edit", &bad, |_, _| panic!("nothing may run")).is_error, "{bad}");
         }

@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -15,6 +16,8 @@ pub(crate) type Reply = Box<dyn FnOnce(ToolResult) + Send>;
 
 const SETTLE_FRAMES: u64 = 1;
 const DEADLINE: Duration = Duration::from_secs(60);
+/// A picture waits this long for the textures and models, then shows what is there.
+const CONTENT_WAIT: Duration = Duration::from_secs(10);
 const MAX_QUEUED_STEPS: usize = 4096;
 const MAX_WAITING: usize = 64;
 
@@ -69,6 +72,9 @@ pub(crate) enum UiOp {
     Describe { console: usize },
     Views,
     Settings { settings: Box<hp_app::settings::Settings>, path: String, value: Value },
+    Models { names: Vec<String>, total: usize },
+    Model(String),
+    Picture(super::tools_look::Picture),
 }
 
 type ImageSlot = Arc<Mutex<Option<Arc<egui::ColorImage>>>>;
@@ -79,6 +85,9 @@ enum Wait {
     ShotLater { at: Instant, frame: u64, max_size: u32, region: Option<Rect>, window: Option<&'static str> },
     Screenshot { image: ImageSlot, max_size: u32, region: Option<Rect>, pixels_per_point: f32, retries: u8 },
     Describe { console: usize },
+    Models { names: Vec<String>, total: usize, sizes: Arc<AtomicBool> },
+    Model(String),
+    Picture { picture: super::tools_look::Picture, frame: u64, until: Instant },
 }
 
 struct Waiting {
@@ -138,6 +147,16 @@ impl UiAutomation {
                 let at = Instant::now() + Duration::from_millis(u64::from(settle_ms));
                 let wait = Wait::ShotLater { at, frame: self.frame + 2, max_size, region, window };
                 self.wait("screenshot_window", reply, wait, deadline);
+            }
+            UiOp::Models { names, total } => {
+                let sizes = super::tools_look::read_sizes(host.state(), &names);
+                self.wait("browse_assets", reply, Wait::Models { names, total, sizes }, deadline);
+            }
+            UiOp::Model(path) => self.wait("get_model_info", reply, Wait::Model(path), deadline),
+            UiOp::Picture(picture) => {
+                super::tools_look::request_content(host.state());
+                let wait = Wait::Picture { picture, frame: self.frame + 2, until: Instant::now() + CONTENT_WAIT };
+                self.wait("look at the map", reply, wait, deadline);
             }
             UiOp::Describe { console } => {
                 describe::request_tree(ctx);
@@ -225,6 +244,13 @@ impl UiAutomation {
                     }
                 }
                 Wait::Describe { .. } => describe::tree_ready(ctx),
+                Wait::Models { names, sizes, .. } => super::tools_look::models_ready(host.state(), ctx, names, sizes),
+                Wait::Model(path) => {
+                    !matches!(host.state().assets.model_info(path), hp_app::state::ModelState::Loading)
+                }
+                Wait::Picture { frame, until, .. } => {
+                    now >= *until || self.frame >= *frame && host.state().assets.pending_work() == 0
+                }
             };
             if done {
                 let w = self.waiting.swap_remove(i);
@@ -311,6 +337,17 @@ fn finish(host: &mut dyn UiHost, ctx: &egui::Context, w: Waiting) {
             separate_window_shot(host.state(), ctx, name, max_size, region, w.reply);
         }
         Wait::ShotLater { .. } => (w.reply)(ToolResult::error("screenshot_window: not taken")),
+        Wait::Models { names, total, .. } => {
+            (w.reply)(super::tools_look::models_sheet(host.state(), &names, total));
+        }
+        Wait::Model(path) => (w.reply)(
+            super::tools_assets::model_answer(host.state(), &path)
+                .unwrap_or_else(|e| ToolResult::error(format!("get_model_info: {e}"))),
+        ),
+        Wait::Picture { picture, .. } => (w.reply)(
+            super::tools_look::draw(host.state(), picture)
+                .unwrap_or_else(|e| ToolResult::error(format!("{}: {e}", w.tool))),
+        ),
         Wait::Describe { console } => {
             let tree = describe::take_tree(ctx);
             let value = describe::describe(host, ctx, tree.as_ref(), console);

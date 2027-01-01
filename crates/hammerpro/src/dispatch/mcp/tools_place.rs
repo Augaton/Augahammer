@@ -764,6 +764,8 @@ pub(super) fn compute_place(
         xf = DMat4::from_translation(d) * xf;
     }
     let tb = target.map(|t| world.bounds_of(t));
+    // The gap is to the wall or the neighbour: what is put beside them still stands on the floor.
+    let floor = PlaceSpec { gap: 0.0, ..spec.clone() };
     match spec.mode.as_str() {
         "at" => {}
         "drop" => {
@@ -835,7 +837,7 @@ pub(super) fn compute_place(
             xf = DMat4::from_translation(-lift) * xf;
             slid?;
             if spec.then_drop.unwrap_or(false) {
-                settle_into(moving, &mut xf, &Scene { world, spec, skip }, DVec3::NEG_Z, &mut rep, "drop")?;
+                settle_into(moving, &mut xf, &Scene { world, spec: &floor, skip }, DVec3::NEG_Z, &mut rep, "drop")?;
             }
         }
         "next_to" => {
@@ -865,7 +867,8 @@ pub(super) fn compute_place(
             if k != 2 && spec.then_drop.unwrap_or(true) {
                 let up = DMat4::from_translation(DVec3::Z * 1.0);
                 xf = up * xf;
-                if settle_into(moving, &mut xf, &Scene { world, spec, skip }, DVec3::NEG_Z, &mut rep, "drop").is_err() {
+                let sc = Scene { world, spec: &floor, skip };
+                if settle_into(moving, &mut xf, &sc, DVec3::NEG_Z, &mut rep, "drop").is_err() {
                     xf = DMat4::from_translation(DVec3::NEG_Z) * xf;
                 }
             }
@@ -891,6 +894,25 @@ pub(super) fn verify(moving: &TriMesh, world: &World) -> Value {
         "overlaps": overlaps_json(world, &ov),
         "ok": ov.is_empty(),
     })
+}
+
+/// What went well needs no details: an answer for each object of a furnished room must stay short.
+fn shorten(report: &mut Value) {
+    let mut under = None;
+    for contact in ["drop_contact", "against_contact", "next_to_contact"] {
+        if let Some(c) = report[contact].as_object_mut() {
+            c.remove("type");
+            c.remove("point");
+            under = c.get("id").cloned().or(under);
+        }
+    }
+    let Some(check) = report["check"].as_object_mut() else { return };
+    if check["ok"] == true {
+        check.remove("overlaps");
+    }
+    if check["below"]["id"].is_u64() && Some(&check["below"]["id"]) == under.as_ref() {
+        check.remove("below");
+    }
 }
 
 fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
@@ -1047,7 +1069,8 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         report["mode"] = json!(spec.mode);
         report["check"] = verify(&fin, &world);
         let fb = fin.bounds();
-        report["bounds"] = json!({ "min": p3(fb.min), "max": p3(fb.max), "size": p3(fb.size()) });
+        report["bounds"] = json!({ "min": p3(fb.min), "max": p3(fb.max) });
+        shorten(&mut report);
         let lin = DMat3::from_mat4(placed.xf);
         let new_origin = obj.origin.map(|o| placed.xf.transform_point3(o));
         let new_angles = obj.origin.map(|_| {

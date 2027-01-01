@@ -1,0 +1,11 @@
+- Few materials, one family: one for walls, one for floors, one for ceilings, one for trims, one accent. Another set for another kind of room, joined by a common trim.
+- Look before you choose: `browse_assets` kind materials, for example query "concrete floor". Names lie, and dev/ textures never stay in a finished map.
+- Scale 0.25 is the norm: a 512 texture then covers 128 units, one wall height. 0.5 is only for ground and huge walls. Unequal scales look stretched.
+- The brightness of materials decides the light: very dark materials swallow lamps, white ones burn. Keep walls middle bright, floors darker than walls, ceilings lighter.
+- Align: textures with panels, bricks or tiles start at the floor and end at a corner or a trim. `build_layout` does it; for the rest `set_face_texture` align face, `justify_texture`, `fit_texture` for doors, posters and screens, `wrap_texture` around columns.
+- Never let two materials meet on a flat wall: put the change at a corner, a trim, a step in depth of 2 to 8 units, or a column.
+- A tall wall needs layers: dark base (baseboard or 32 to 48 high band), plain middle, border at the top.
+- Material tells the use: metal for technical places, tiles where water runs, carpet in offices, worn concrete in basements. Dirt goes low and near doors, leaks under pipes.
+- Break repetition with `create_overlay` and `create_decal`: stains, posters, cracks, signs, floor marks. Three well placed ones beat twenty.
+- Faces nobody sees take tools/toolsnodraw (`find_hidden_faces`, `apply_nodraw`). Never nodraw on a face a player can see, never sky on an inside wall.
+- Glass: a brush 1 to 4 thick with a glass material, nodraw on the sides, tied to func_detail, or func_breakable_surf to break it.

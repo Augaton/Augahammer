@@ -56,6 +56,15 @@ const CORE: &[(&str, &str)] = &[
 ];
 
 const EXAMPLES: &[(&str, &str)] = &[
+    (
+        "build_layout",
+        r#"{"rooms":[{"name":"hall","min":[0,0,0],"max":[512,384,160]},{"name":"office","min":[528,64,0],"max":[784,320,128]}],"openings":[{"between":["hall","office"],"kind":"door"}],"floor":"wood/woodfloor007a","walls":"plaster/plasterwall005c","ceiling":"plaster/plasterceiling003a","baseboard":{"material":"cs_italy/pwtrim2"},"dry_run":true}"#,
+    ),
+    ("look_around", r#"{"count":4}"#),
+    ("what_is_at", r#"{"position":[256,256,64],"yaw":0,"pitch":-6,"points":[[0.5,0.5]]}"#),
+    ("browse_assets", r#"{"kind":"materials","query":"concrete floor"}"#),
+    ("review_map", r#"{}"#),
+    ("mapping_guide", r#"{"topic":"lighting"}"#),
     ("get_object_shape", r#"{"solid_ids":[2]}"#),
     ("check_placement", r#"{"solid_ids":[3]}"#),
     ("place_object", r#"{"solid_ids":[3],"mode":"drop","dry_run":true}"#),
@@ -122,6 +131,8 @@ const ORDER: &[&str] = &[
 ];
 
 const TIPS: &[&str] = &[
+    "To make a map that looks good: mapping_guide first, browse_assets to choose materials and models by eye, \
+     build_layout for the rooms, look_around after each stage, review_map before you finish.",
     "Look before and after you edit: screenshot_view (one view) or screenshot_window (the whole interface), \
      and describe_ui for the texts of dialogs, menus and the console.",
     "Every edit is one undo step named \"MCP: <tool>\"; undo takes it back.",
@@ -486,12 +497,22 @@ mod tests {
             ("take a screenshot", "screenshot_view"),
             ("floating objects", "find_floating_objects"),
             ("paint grass", "paint_foliage"),
+            ("build rooms with doors", "build_layout"),
+            ("look at the map from several places", "look_around"),
+            ("what is wrong with my map", "review_map"),
+            ("which object is at this point of the picture", "what_is_at"),
+            ("how big should a door be", "mapping_guide"),
+            ("see materials before choosing", "browse_assets"),
         ] {
             let found: Vec<&str> =
                 hp_mcp::compact::search(&catalog, query, 5).into_iter().map(|(_, t)| t.name).collect();
             assert!(found.contains(&wanted), "{query}: {found:?}");
         }
-        let list = serde_json::to_string(&hp_mcp::compact::definitions(&catalog)).unwrap();
+        // The bridge lists the tools about windows too.
+        let all: Vec<_> = super::catalog().into_iter().map(|(c, t)| (c, *t)).collect();
+        let list = hp_mcp::compact::definitions(&all);
+        assert_eq!(list.len(), 3 + hp_mcp::compact::DIRECT.len(), "every direct tool exists");
+        let list = serde_json::to_string(&list).unwrap();
         assert!(list.len() < 16_000, "the short list stays short: {}", list.len());
     }
 

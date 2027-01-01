@@ -409,12 +409,13 @@ none, box and gizmo (`X` with the Hammer++ keyboard preset); `get_tool_options` 
 
 <!-- BEGIN TOOL LIST: generated from the registry, see tools_help.rs -->
 
-455 tools. Arguments marked * are required. `get_capabilities` gives the same list with an example call for each tool.
+461 tools. Arguments marked * are required. `get_capabilities` gives the same list with an example call for each tool.
 
 ### Help
 
 | Tool | What it does | Arguments |
 |---|---|---|
+| `mapping_guide` | How to make a map that looks made by an experienced mapper: the order of the work (start, the default), and short topics with exact sizes (how big a door or a corridor should be), light values, colors, materials, models and habits. Read start before you build anything, then each topic when you reach it. | `topic`: one of start, scale, layout, materials, lighting, detail, outdoor, sound, gameplay, optimization, styles |
 | `get_capabilities` | Every Hammer Pro MCP tool by category with an example call, and tips; or one category, or one tool with its full description and argument schema. Start here. | `category`: text; `tool`: text |
 
 ### Map
@@ -463,7 +464,7 @@ none, box and gizmo (`X` with the Hammer++ keyboard preset); `get_tool_options` 
 |---|---|---|
 | `delete_objects` | Delete entities and solids by id. Deleting a brush entity deletes its solids. One undo step. | `ids`: list of integer; `solid_ids`: list of integer |
 | `list_solids` | List solids (brushes) with id, owner entity, bounds and materials. Filter by material pattern, owner entity (0 for world brushes) or a box the bounds must touch. | `entity`: integer 0 to 4294967295; `limit`: integer 1 to 1000; `material`: text; `max`: 3 x number; `min`: 3 x number; `offset`: integer 0 to 4294967295 |
-| `create_brush` | Create a brush (block, wedge, cylinder, spike, sphere, arch, torus, stairs, spiral_stairs, ramp, pillar or doorway) filling a box, with a material. With entity_class the brushes become a brush entity (func_detail, trigger_multiple...). The new objects become the selection. One undo step. | `entity_class`: text; `keyvalues`: object; `material`: text; `max`*: 3 x number; `min`*: 3 x number; `shape`: one of block, wedge, cylinder, spike, sphere, arch, torus, stairs, spiral_stairs, ramp, pillar, doorway; `sides`: integer 3 to 128 |
+| `create_brush` | Create a brush of a shape (block, cylinder, arch, stairs, ramp, doorway...) filling a box, with a material. With entity_class the brushes become a brush entity (func_detail, trigger_multiple...). The new objects become the selection. One undo step. | `entity_class`: text; `keyvalues`: object; `material`: text; `max`*: 3 x number; `min`*: 3 x number; `shape`: one of block, wedge, cylinder, spike, sphere, arch, torus, stairs, spiral_stairs, ramp, pillar, doorway; `sides`: integer 3 to 128 |
 | `apply_material` | Apply a material to every face of objects, or to single faces (solid id and side index, as listed by list_solids). One undo step. | `faces`: list of object (side, solid); `ids`: list of integer; `material`*: text; `solid_ids`: list of integer |
 | `move_objects` | Move objects by an offset (texture lock follows the editor setting). One undo step. | `ids`: list of integer; `offset`*: 3 x number; `solid_ids`: list of integer |
 | `rotate_objects` | Rotate objects around an axis through a pivot (default: the center of their bounds). Entities turn with their angles; lights (light_spot, light_environment, light_directional) also get the Pitch key of their new direction (positive is up). With duplicate, rotated copies are made and the originals stay, like holding Shift during a rotation in the views; the copies become the selection. One undo step. | `axis`: one of x, y, z; `degrees`*: number -360 to 360; `duplicate`: true or false; `ids`: list of integer; `pivot`: 3 x number; `solid_ids`: list of integer |
@@ -474,8 +475,8 @@ none, box and gizmo (`X` with the Hammer++ keyboard preset); `get_tool_options` 
 |---|---|---|
 | `list_entities` | List the entities of the map (not the world) with id, class, targetname, origin and number of solids. Filters are case insensitive patterns with * and ?. | `classname`: text; `limit`: integer 1 to 1000; `offset`: integer 0 to 4294967295; `targetname`: text |
 | `get_entity` | Every keyvalue, output, solid id and the bounds of one entity. | `id`*: integer 1 to 4294967295 |
-| `create_entity` | Create a point entity (info_player_start, light, prop_static with keyvalues.model, ...) at a position. It becomes the selection. One undo step. | `angles`: 3 x number; `classname`*: text; `keyvalues`: object; `origin`*: 3 x number |
-| `set_entity_keyvalues` | Set or remove keyvalues of one entity (the world uses its id from get_map_info: skyname, detailmaterial...). Setting "classname" changes the class of an entity. Setting "targetname" with update_references (default: the setting edit.rename_updates_references) also renames the references to the old name (outputs, parent, filter, name keys and parameters) and answers them in rename. One undo step. | `id`*: integer 1 to 4294967295; `remove`: list of text; `set`: object; `update_references`: true or false |
+| `create_entity` | Create a point entity (info_player_start, light, prop_static with keyvalues.model, ...) at a position, with the default keyvalues of its class. It becomes the selection. One undo step. | `angles`: 3 x number; `classname`*: text; `keyvalues`: object; `origin`*: 3 x number |
+| `set_entity_keyvalues` | Set or remove keyvalues of an entity (id) or the same ones of several (ids). The world uses its id from get_map_info (skyname, detailmaterial...). Setting "classname" changes the class of an entity. Setting "targetname" with update_references (default: the setting edit.rename_updates_references) also renames the references to the old name (outputs, parent, filter, name keys and parameters) and answers them in rename. One undo step. | `id`: integer 1 to 4294967295; `ids`: list of integer; `remove`: list of text; `set`: object; `update_references`: true or false |
 
 ### Selection
 
@@ -609,6 +610,21 @@ none, box and gizmo (`X` with the Hammer++ keyboard preset); `get_tool_options` 
 |---|---|---|
 | `list_instances` | List the Hammer Pro windows that have MCP switched on (process id, map, last focus) and the one the tools talk to. | none |
 | `use_instance` | Send the next tool calls to the Hammer Pro window with this process id (from list_instances). | `pid`*: integer 1 to 4294967295 |
+
+### Layout
+
+| Tool | What it does | Arguments |
+|---|---|---|
+| `build_layout` | Build whole rooms at once, sealed and exact: give each room as the box of air inside it (leave a wall thickness, 16 by default, between two rooms) and the openings between rooms. Walls, floors and ceilings are made around the air without gap or overlap, each face with the material of the room it shows, textures starting on the floor of the room, nodraw outside; walls between two rooms are shared. kind door hangs a working prop_door_rotating, doorway and window are open (glass is yours to add), full opens the whole shared wall, hatch goes through a floor. Overlapping rooms open into each other (L and T shapes). Everything is one undo step and one group; boards are func_detail. The answer gives the exact box of every opening. dry_run checks the plan without building. | `baseboard`: object (depth, material, size); `ceiling`: text; `crown`: object (depth, material, size); `door_model`: text; `dry_run`: true or false; `floor`: text; `frame`: object (depth, material, size); `openings`: list of object (arch, at, between, frame, height, kind, sill, width); `reveal`: text; `rooms`*: list of object (ceiling, chamfer, floor, max, min, name, trims, walls); `texture_scale`: number 0.01 to 16.0; `wall`: number 1.0 to 512.0; `walls`: text |
+
+### Seeing
+
+| Tool | What it does | Arguments |
+|---|---|---|
+| `look_around` | One picture with several numbered views of the map. Without arguments: the plan from above and views from places a player can stand. points gives your own places (the best direction is found), views exact cameras, region one room. In the answer, in_brush means that the camera stands inside a wall. Only what the game shows is drawn. The picture follows set_render_mode: textured, lit, or baked (the real light after bake_lighting). | `columns`: integer 1 to 6; `count`: integer 1 to 12; `plan`: true or false; `points`: list of 3 x number; `region`: object (max, min); `views`: list of object (look_at, pitch, position, yaw); `width`: integer 256 to 2048 |
+| `what_is_at` | Which object, face, material or model a point of a picture shows, with its exact position: to correct what you see without searching for it. Give the camera of the view as look_around lists it; without position it is the 3D view of the window, as screenshot_view shows it. | `aspect`: number 0.2 to 5.0; `pitch`: number -90.0 to 90.0; `points`*: list of 2 x number; `position`: 3 x number; `yaw`: number -360.0 to 360.0 |
+| `browse_assets` | One picture with many numbered materials or models, to see them before choosing instead of guessing from the name: pictures of the textures, or 3D pictures of the models with their size in the answer. query keeps the names that hold every word (or a pattern with * and ?), names shows exactly these. | `kind`*: one of materials, models; `limit`: integer 1 to 40; `names`: list of text; `offset`: integer 0 to 4294967295; `query`: text |
+| `review_map` | Reads the map like an experienced mapper: problems and leaks, nodraw or dev textures in sight, stretched textures, dark, burnt or evenly lit places, lights without a lamp, bare walls, empty floors, low ceilings, narrow gaps, one material everywhere, copies turned the same way, missing sun, fog, sounds, cubemaps; with the places, the ids and what to do. Call it after each stage: do what fix says, choose in improve what serves the map, then look_around at the places given (points). | `limit`: integer 1 to 100; `region`: object (max, min) |
 
 ### Editing
 

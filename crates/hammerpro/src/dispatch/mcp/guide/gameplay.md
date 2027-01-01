@@ -1,0 +1,9 @@
+- Spawns: info_player_start, one per expected player for Garry's Mod (16 to 32 for roleplay, 24 and more for TTT), 48 apart, 4 above the floor, turned towards the way out, never facing a wall. The first view of the map is the most important one: compose it.
+- Doors: prop_door_rotating (origin on the hinge, leaf 48 x 108) or func_door for sliding ones. `build_layout` hangs them. Keep 64 free on both sides.
+- Lift with two stops: func_door moving up, with func_button at each level (`add_connection` OnPressed, Toggle). Longer ways: func_tracktrain on path_track.
+- Buttons: func_button with a visible prop and a light or a sound that answers. Logic: `add_connection`, then `get_io_graph` to check.
+- Ladders: func_useableladder, or func_ladder with an invisible ladder brush in front of the model.
+- Players break things: tools/toolsplayerclip smooths stairs, blocks roofs and closes gaps where one gets stuck. Test every small gap: either 48 wide or closed.
+- TTT: many small rooms with two exits, hiding places, one traitor idea per area, weapons spread out (ttt_random_weapon, ttt_random_ammo). Prop hunt: many movable props of every size, few empty rooms. Roleplay: shops and flats with a door each, wide streets, a central square. Deathmatch: loops, height differences, cover every 256, sight lines under 2000.
+- Navigation for bots: `nav_mesh` after the shape is final.
+- Water: a brush with a water material on top and nodraw on the other sides, one level for the whole map, with water_lod_control.

@@ -121,7 +121,7 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
         name: "create_entity",
         title: "Create a point entity",
         description: "Create a point entity (info_player_start, light, prop_static with keyvalues.model, ...) at a \
-            position. It becomes the selection. One undo step.",
+            position, with the default keyvalues of its class. It becomes the selection. One undo step.",
         kind: ToolKind::Edit,
         schema: || {
             object(
@@ -138,21 +138,22 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "set_entity_keyvalues",
         title: "Edit entity keyvalues",
-        description: "Set or remove keyvalues of one entity (the world uses its id from get_map_info: skyname, \
-            detailmaterial...). Setting \"classname\" changes the class of an entity. Setting \"targetname\" with \
-            update_references (default: the setting edit.rename_updates_references) also renames the references \
-            to the old name (outputs, parent, filter, name keys and parameters) and answers them in rename. One \
-            undo step.",
+        description: "Set or remove keyvalues of an entity (id) or the same ones of several (ids). The world uses its id \
+            from get_map_info (skyname, detailmaterial...). Setting \"classname\" changes the class of an entity. \
+            Setting \"targetname\" with update_references (default: the setting edit.rename_updates_references) also \
+            renames the references to the old name (outputs, parent, filter, name keys and parameters) and answers \
+            them in rename. One undo step.",
         kind: ToolKind::Edit,
         schema: || {
             object(
                 json!({
                     "id": integer("Entity id.", 1, u64::from(u32::MAX)),
+                    "ids": ids("Several entities."),
                     "set": keyvalues("Keyvalues to set."),
                     "remove": { "type": "array", "items": { "type": "string" }, "maxItems": 1000, "description": "Keys to remove." },
-                    "update_references": { "type": "boolean", "description": "When targetname is set: also update the references to the old name (default: the setting edit.rename_updates_references)." },
+                    "update_references": { "type": "boolean", "description": "When targetname is set: also rename the references to the old name." },
                 }),
-                &["id"],
+                &[],
             )
         },
     },
@@ -186,9 +187,9 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "create_brush",
         title: "Create a brush",
-        description: "Create a brush (block, wedge, cylinder, spike, sphere, arch, torus, stairs, spiral_stairs, ramp, pillar or doorway) filling a box, with a \
-            material. With entity_class the brushes become a brush entity (func_detail, trigger_multiple...). The new \
-            objects become the selection. One undo step.",
+        description: "Create a brush of a shape (block, cylinder, arch, stairs, ramp, doorway...) filling a box, with a \
+            material. With entity_class the brushes become a brush entity (func_detail, trigger_multiple...). The \
+            new objects become the selection. One undo step.",
         kind: ToolKind::Edit,
         schema: || {
             object(
