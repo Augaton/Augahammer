@@ -76,9 +76,9 @@ impl Preview {
         self.model.as_ref().and_then(|m| m.id)
     }
 
-    pub(crate) fn new(gfx: &Gfx) -> Self {
+    pub(crate) fn new(renderer: Renderer) -> Self {
         Self {
-            renderer: Renderer::new(&gfx.device, &gfx.queue),
+            renderer,
             textures: TexRegistry::default(),
             tex_users: AHashMap::new(),
             mats: AHashMap::new(),
@@ -357,8 +357,8 @@ impl AssetManager {
         let key = model_key(path);
         self.note_gpu(&gfx.renderer);
         self.poll_results();
-        if self.preview.is_none() {
-            self.preview = Some(Preview::new(gfx));
+        if !self.ensure_preview(gfx) {
+            return None;
         }
         let data = self.model_data(&key)?;
         let thumbs_busy = self.model_thumbs_busy();
@@ -553,6 +553,17 @@ impl AssetManager {
             p.anim = Some(base);
         }
         true
+    }
+
+    /// Makes the renderer of the previews. False while the main one still builds the pipelines they share.
+    pub(crate) fn ensure_preview(&mut self, gfx: &mut Gfx) -> bool {
+        if self.preview.is_none() {
+            self.preview = gfx.renderer.sibling().map(Preview::new);
+            if let (None, Some(ctx)) = (&self.preview, self.shared.ctx()) {
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            }
+        }
+        self.preview.is_some()
     }
 
     pub(crate) fn preview_material(&mut self, name: &str) -> MaterialId {

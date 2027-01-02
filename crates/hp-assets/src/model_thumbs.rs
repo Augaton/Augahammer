@@ -106,8 +106,8 @@ impl AssetManager {
         if t.wanted.is_empty() && t.jobs.is_empty() {
             return;
         }
-        if self.preview.is_none() {
-            self.preview = Some(Preview::new(gfx));
+        if !self.ensure_preview(gfx) {
+            return;
         }
         while self.model_thumbs.jobs.len() < MAX_JOBS {
             let t = &self.model_thumbs;

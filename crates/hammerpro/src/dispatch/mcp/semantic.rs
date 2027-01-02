@@ -50,7 +50,7 @@ pub(super) fn vec2(description: &str) -> Value {
 }
 
 pub(super) fn region(description: &str) -> Value {
-    let mut b = object(json!({ "min": vec3("Lowest corner."), "max": vec3("Highest corner.") }), &["min", "max"]);
+    let mut b = object(json!({ "min": vec3(""), "max": vec3("") }), &["min", "max"]);
     b["description"] = json!(description);
     b
 }
@@ -117,7 +117,7 @@ pub(super) fn limit() -> Value {
 }
 
 pub(super) fn offset() -> Value {
-    integer("Items skipped first, for paging (default 0).", 0, i64::from(u32::MAX))
+    integer("Items skipped first (default 0).", 0, i64::from(u32::MAX))
 }
 
 pub(super) fn axis(description: &str) -> Value {

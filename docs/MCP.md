@@ -492,7 +492,7 @@ none, box and gizmo (`X` with the Hammer++ keyboard preset); `get_tool_options` 
 
 | Tool | What it does | Arguments |
 |---|---|---|
-| `undo` | Undo the last edit (any edit, the user's included). With the setting edit.undo_restores_selection (on by default) a selection change is a step too: undo brings back the previous selection, faces included. | none |
+| `undo` | Undo the last step, the user's included. A change of selection is a step too, unless the setting edit.undo_restores_selection is off. | none |
 | `redo` | Redo the last undone edit. | none |
 
 ### Clipboard

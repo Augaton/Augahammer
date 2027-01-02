@@ -30,6 +30,8 @@ pub const DIRECT: &[&str] = &[
 ];
 
 pub const MAX_CALLS: usize = 50;
+/// With `each`, one call of a group runs several times.
+pub const MAX_RUNS: usize = 200;
 pub const DEFAULT_CHARS: usize = 24_000;
 const MIN_CHARS: usize = 1_000;
 const MAX_CHARS: usize = 400_000;
@@ -38,18 +40,22 @@ const MAX_FOUND: usize = 40;
 const MAX_NAMES: usize = 10;
 /// A few descriptions are long pages: the start tells enough for a call.
 const MAX_DESCRIPTION: usize = 1200;
+/// Above this length the notes of the arguments are cut too: a tool with eighty options is a book.
+const MAX_ARGUMENTS: usize = 6000;
+const SHORT_NOTE: usize = 90;
 
 pub type Catalog = [(&'static str, ToolSpec)];
 
-const CALL_NOTE: &str = "Each call is {tool, args, fields?}. A string argument \"$1.id\" takes id from the answer of \
-    call 1 (\"$2.ids.0\": first of ids in call 2). fields keeps only these paths of the answer, for example \
-    [\"count\", \"entities.id\"]. A list shown as cols and rows is a list of objects for these paths. Stops at the \
-    first error.";
+const CALL_NOTE: &str = "Each call is {tool, args, each?, fields?}. each: [{...}, ...] repeats the call with each item \
+    put over args, and answers a list: ten places for a prop is one call. A string \"$1.id\" in args takes id from \
+    the answer of call 1 (\"$2.ids.0\": first of ids in call 2). fields keeps only these paths of the answer, as \
+    [\"count\", \"entities.id\"]; cols and rows (same: what every row has) is a list of objects for them. Stops at \
+    the first error.";
 
-/// `arguments` is the word of MCP itself: a client may write it for `args`.
 /// What is shown of an answer that has none of the fields asked for.
 const WRONG_FIELDS_CHARS: usize = 800;
-const CALL_KEYS: [&str; 4] = ["tool", "args", "arguments", "fields"];
+/// `arguments` is the word of MCP itself: a client may write it for `args`.
+const CALL_KEYS: [&str; 5] = ["tool", "args", "arguments", "each", "fields"];
 
 fn run_schema() -> Value {
     json!({
@@ -64,6 +70,7 @@ fn run_schema() -> Value {
                     "properties": {
                         "tool": { "type": "string" },
                         "args": { "type": "object" },
+                        "each": { "type": "array", "items": { "type": "object" } },
                         "fields": { "type": "array", "items": { "type": "string" } },
                     },
                     "required": ["tool"],
@@ -134,6 +141,7 @@ fn slim(schema: &mut Value) {
             m.retain(|k, v| match k.as_str() {
                 "additionalProperties" => *v != Value::Bool(false),
                 "required" => v.as_array().is_none_or(|a| !a.is_empty()),
+                "description" => v != "",
                 "minimum" | "maximum" => !v.is_number(),
                 "maxItems" => v.as_u64().is_none_or(|n| n < 1000),
                 _ => true,
@@ -328,17 +336,17 @@ pub fn signature(t: &ToolSpec) -> String {
     format!("{}({})", t.name, args.join(", "))
 }
 
-fn describe_args(out: &mut String, schema: &Value, indent: usize) {
+fn describe_args(out: &mut String, schema: &Value, indent: usize, max_note: usize) {
     let Some(props) = schema.get("properties").and_then(Value::as_object) else { return };
     for (name, s) in props {
         let inner = if s.get("type") == Some(&json!("array")) { s.get("items").unwrap_or(s) } else { s };
         let nested = indent < 3 && inner.get("properties").is_some();
         let text = arg_text(schema, name, s, u32::from(!nested));
-        let note = s.get("description").and_then(Value::as_str).unwrap_or("");
+        let note = cut_text(s.get("description").and_then(Value::as_str).unwrap_or(""), max_note);
         let sep = if note.is_empty() { "" } else { " - " };
         out.push_str(&format!("{}{text}{sep}{note}\n", "  ".repeat(indent + 1)));
         if nested {
-            describe_args(out, inner, indent + 1);
+            describe_args(out, inner, indent + 1, max_note);
         }
     }
 }
@@ -346,9 +354,16 @@ fn describe_args(out: &mut String, schema: &Value, indent: usize) {
 fn describe(category: &str, t: &ToolSpec, full: bool) -> String {
     let long = !full && t.description.chars().count() > MAX_DESCRIPTION;
     let text = if long { cut_text(t.description, MAX_DESCRIPTION) } else { t.description.to_owned() };
-    let more = if long { " [cut: full true gives all]" } else { "" };
-    let mut out = format!("{} [{}; {category}] {text}{more}\n", t.name, kind(t));
-    describe_args(&mut out, &(t.schema)(), 0);
+    let schema = (t.schema)();
+    let mut args = String::new();
+    describe_args(&mut args, &schema, 0, usize::MAX);
+    let many = !full && args.len() > MAX_ARGUMENTS;
+    if many {
+        args.clear();
+        describe_args(&mut args, &schema, 0, SHORT_NOTE);
+    }
+    let more = if long || many { " [cut: full true gives all]" } else { "" };
+    let mut out = format!("{} [{}; {category}] {text}{more}\n{args}", t.name, kind(t));
     if let Some(example) = crate::examples::of(t.name) {
         out.push_str(&format!("  Example: {example}\n"));
     }
@@ -452,11 +467,39 @@ pub const ON_REQUEST: &[(&str, &str)] = &[
     ("suggest_hint_brushes", "apply"),
 ];
 
-/// Whether this call of a group changes nothing. Anything else than a plain no is taken for a yes.
-fn only_reads(spec: &ToolSpec, call: &Value) -> bool {
+/// Whether a tool changes nothing with these arguments. Anything else than a plain no is taken for a yes.
+fn only_reads(spec: &ToolSpec, args: &Value) -> bool {
     let no = |v: &Value| v.is_null() || *v == json!(false) || *v == json!("none");
-    let asks = |key: &str| ["args", "arguments"].iter().any(|k| call[*k].get(key).is_some_and(|v| !no(v)));
+    let asks = |key: &str| args.get(key).is_some_and(|v| !no(v));
     spec.kind == ToolKind::Read || ON_REQUEST.iter().any(|(tool, key)| *tool == spec.name && !asks(key))
+}
+
+/// The arguments of every run of a call: `args` alone, or with those of each item of `each` put over them.
+fn runs_of(call: &Value) -> Result<Vec<Value>, &'static str> {
+    let given = |keys: &[&str]| keys.iter().find_map(|k| call.get(*k)).filter(|v| !v.is_null());
+    let args = match given(&["args", "arguments"]) {
+        None => Map::new(),
+        Some(Value::Object(o)) => o.clone(),
+        Some(_) => return Err("args must be an object"),
+    };
+    let Some(each) = given(&["each"]) else { return Ok(vec![Value::Object(args)]) };
+    let wrong = "each must be a list of objects, the arguments that change from one run to the next";
+    let items = each.as_array().filter(|a| !a.is_empty()).ok_or(wrong)?;
+    let run = |item: &Value| {
+        let mut all = args.clone();
+        all.extend(item.as_object().ok_or(wrong)?.clone());
+        Ok(Value::Object(all))
+    };
+    items.iter().map(run).collect()
+}
+
+/// A call of a group, checked.
+struct Planned<'a> {
+    spec: &'a ToolSpec,
+    runs: Vec<Value>,
+    /// Its answer is a list, whatever its length.
+    each: bool,
+    fields: Vec<String>,
 }
 
 /// Runs the calls of `run_read` and `run_edit`. `call` reaches the window.
@@ -482,25 +525,28 @@ pub fn run(
         let Some((_, spec)) = find(catalog, tool) else {
             return ToolResult::error(format!("{name}: call {n}: {}", unknown(catalog, tool)));
         };
-        if read_only && !only_reads(spec, c) {
-            return ToolResult::error(format!("{name}: call {n}: {tool} does not only read, use run_edit"));
-        }
         if let Some(k) = c.as_object().and_then(|o| o.keys().find(|k| !CALL_KEYS.contains(&k.as_str()))) {
             return ToolResult::error(format!(
-                "{name}: call {n}: unknown key {k:?} (a call is {{tool, args, fields}})"
+                "{name}: call {n}: unknown key {k:?} (a call is {{tool, args, each, fields}})"
             ));
         }
-        let given = c.get("args").or_else(|| c.get("arguments"));
-        let args = given.filter(|a| !a.is_null()).cloned().unwrap_or_else(|| json!({}));
-        if !args.is_object() {
-            return ToolResult::error(format!("{name}: call {n}: args must be an object"));
+        let runs = match runs_of(c) {
+            Ok(runs) => runs,
+            Err(e) => return ToolResult::error(format!("{name}: call {n}: {e}")),
+        };
+        if read_only && !runs.iter().all(|args| only_reads(spec, args)) {
+            return ToolResult::error(format!("{name}: call {n}: {tool} does not only read, use run_edit"));
         }
         let fields: Vec<String> = match c.get("fields") {
             None | Some(Value::Null) => Vec::new(),
             Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
             Some(_) => return ToolResult::error(format!("{name}: call {n}: fields must be a list of paths")),
         };
-        plan.push((spec, args, fields));
+        plan.push(Planned { spec, runs, each: c.get("each").is_some_and(|e| !e.is_null()), fields });
+    }
+    let runs: usize = plan.iter().map(|p| p.runs.len()).sum();
+    if runs > MAX_RUNS {
+        return ToolResult::error(format!("{name}: at most {MAX_RUNS} runs at a time with each (got {runs})"));
     }
     let max = arguments
         .get("max_chars")
@@ -512,25 +558,35 @@ pub fn run(
     let mut answers: Vec<Value> = Vec::new();
     let mut lines: Vec<String> = Vec::new();
     let mut images: Vec<Content> = Vec::new();
-    for (i, (spec, mut args, fields)) in plan.into_iter().enumerate() {
+    for (i, Planned { spec, runs, each, fields }) in plan.into_iter().enumerate() {
         let label = |state: &str| if alone { String::new() } else { format!("{} {}{state}: ", i + 1, spec.name) };
-        let result = match fill(&mut args, &answers) {
-            Ok(()) => call(spec.name, args),
-            Err(e) => ToolResult::error(format!("{}: {e}", spec.name)),
-        };
-        if result.is_error {
-            let left = total - i - 1;
-            let rest = if left > 0 { format!("\n{left} more calls were not run.") } else { String::new() };
-            let usage = cut_text(&signature(spec), 600);
-            let example = crate::examples::of(spec.name).map_or_else(String::new, |e| format!("\nExample: {e}"));
-            lines.push(format!("{}{}\nUsage: {usage}{example}{rest}", label(" failed"), result.first_text()));
-            let mut out = ToolResult::error(lines.join("\n"));
-            out.content.extend(images);
-            return out;
+        let (mut done, of) = (Vec::new(), runs.len());
+        for mut args in runs {
+            let result = match fill(&mut args, &answers) {
+                Ok(()) => call(spec.name, args),
+                Err(e) => ToolResult::error(format!("{}: {e}", spec.name)),
+            };
+            if result.is_error {
+                let item = if each { format!("item {} of {of} of each: ", done.len() + 1) } else { String::new() };
+                if !done.is_empty() {
+                    lines.push(format!("{}{}", label(""), answer_text(Value::Array(done), &fields, share)));
+                }
+                let left = total - i - 1;
+                let rest = if left > 0 { format!("\n{left} more calls were not run.") } else { String::new() };
+                let usage = cut_text(&signature(spec), 600);
+                let example = crate::examples::of(spec.name).map_or_else(String::new, |e| format!("\nExample: {e}"));
+                let why = result.first_text();
+                lines.push(format!("{}{item}{why}\nUsage: {usage}{example}{rest}", label(" failed")));
+                let mut out = ToolResult::error(lines.join("\n"));
+                out.content.extend(images);
+                return out;
+            }
+            images.extend(result.content.iter().filter(|c| matches!(c, Content::Image { .. })).cloned());
+            done.push(value_of(&result));
         }
-        lines.push(format!("{}{}", label(""), answer_text(&result, &fields, share)));
-        images.extend(result.content.iter().filter(|c| matches!(c, Content::Image { .. })).cloned());
-        answers.push(value_of(&result));
+        let answer = if each { Value::Array(done) } else { done.remove(0) };
+        lines.push(format!("{}{}", label(""), answer_text(answer.clone(), &fields, share)));
+        answers.push(answer);
     }
     let mut out = ToolResult::text(lines.join("\n"));
     out.content.extend(images);
@@ -550,14 +606,13 @@ pub fn shorten(result: ToolResult) -> ToolResult {
     if result.is_error {
         return ToolResult { structured: None, ..result };
     }
-    let text = answer_text(&result, &[], DEFAULT_CHARS);
+    let text = answer_text(value_of(&result), &[], DEFAULT_CHARS);
     let mut content = vec![Content::Text(text)];
     content.extend(result.content.into_iter().filter(|c| matches!(c, Content::Image { .. })));
     ToolResult { content, structured: None, is_error: false }
 }
 
-fn answer_text(result: &ToolResult, fields: &[String], mut max: usize) -> String {
-    let value = value_of(result);
+fn answer_text(value: Value, fields: &[String], mut max: usize) -> String {
     let mut note = String::new();
     let value = if fields.is_empty() || value.is_string() {
         value
@@ -640,15 +695,22 @@ fn fill(value: &mut Value, answers: &[Value]) -> Result<(), String> {
             let Some((n, path)) = reference(s) else { return Ok(()) };
             let found =
                 answers.get(n.wrapping_sub(1)).ok_or_else(|| format!("{s}: call {n} is not before this one"))?;
-            let part = path.iter().try_fold(found, |v, key| match v {
-                Value::Array(a) => key.parse::<usize>().ok().and_then(|i| a.get(i)),
-                other => other.get(key),
-            });
-            *value = part.cloned().ok_or_else(|| format!("{s}: the answer of call {n} has no such part"))?;
+            *value = part(found, &path).ok_or_else(|| format!("{s}: the answer of call {n} has no such part"))?;
             Ok(())
         }
         _ => Ok(()),
     }
+}
+
+/// What a path names. In a list, a number is one item and a name is that part of every item.
+fn part(value: &Value, path: &[&str]) -> Option<Value> {
+    let Some((first, rest)) = path.split_first() else { return Some(value.clone()) };
+    let Value::Array(items) = value else { return part(value.get(first)?, rest) };
+    if let Ok(i) = first.parse::<usize>() {
+        return part(items.get(i)?, rest);
+    }
+    let all: Vec<Value> = items.iter().filter_map(|v| part(v, path)).collect();
+    (!all.is_empty()).then_some(Value::Array(all))
 }
 
 fn reference(text: &str) -> Option<(usize, Vec<&str>)> {
@@ -697,14 +759,40 @@ fn table(items: Vec<Value>) -> Value {
     if cols.len() * items.len() > same * 2 {
         return Value::Array(items);
     }
-    let rows: Vec<Value> = items
+    let mut rows: Vec<Vec<Value>> = items
         .into_iter()
-        .map(|v| {
-            let Value::Object(mut o) = v else { return v };
-            Value::Array(cols.iter().map(|c| o.remove(c).unwrap_or(Value::Null)).collect())
-        })
+        .map(|mut v| cols.iter().map(|c| v.get_mut(c).map_or(Value::Null, Value::take)).collect())
         .collect();
-    json!({ "cols": cols, "rows": rows })
+    flatten(&mut cols, &mut rows);
+    let same: Vec<bool> = (0..cols.len()).map(|i| rows.iter().all(|r| r[i] == rows[0][i])).collect();
+    if same.iter().all(|s| *s == same[0]) {
+        return json!({ "cols": cols, "rows": rows });
+    }
+    let pick = |list: Vec<Value>, kept: bool| list.into_iter().zip(&same).filter(move |(_, s)| **s == kept);
+    let shared = cols.iter().cloned().zip(rows[0].clone()).zip(&same).filter(|(_, s)| **s).map(|(x, _)| x);
+    let shared: Map<String, Value> = shared.collect();
+    let rows: Vec<Vec<Value>> = rows.into_iter().map(|r| pick(r, false).map(|(v, _)| v).collect()).collect();
+    let cols: Vec<&String> = cols.iter().zip(&same).filter(|(_, s)| !**s).map(|(c, _)| c).collect();
+    json!({ "same": shared, "cols": cols, "rows": rows })
+}
+
+/// A column of objects that all have the same keys becomes a column per key: `bounds.max`, `bounds.min`.
+fn flatten(cols: &mut Vec<String>, rows: &mut [Vec<Value>]) {
+    let mut i = 0;
+    while i < cols.len() {
+        let keys: Vec<String> = rows[0][i].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+        let alike = |v: &Value| v.as_object().is_some_and(|o| o.keys().eq(&keys));
+        if keys.is_empty() || keys.iter().any(|k| k == "rows") || !rows.iter().all(|r| alike(&r[i])) {
+            i += 1;
+            continue;
+        }
+        for row in rows.iter_mut() {
+            let mut cell = row[i].take();
+            row.splice(i..=i, keys.iter().map(|k| cell[k].take()));
+        }
+        let name = cols[i].clone();
+        cols.splice(i..=i, keys.iter().map(|k| format!("{name}.{k}")));
+    }
 }
 
 /// The text of a value in at most about `max` characters: the longest list or text is cut first.
@@ -808,6 +896,21 @@ mod tests {
         assert!(text(&find_tools(&c, &json!({}))).contains("map (27)"));
         assert!(find_tools(&c, &json!({ "category": "nope" })).is_error);
 
+        let mut many = *find(&c, "undo").map(|(_, t)| t).unwrap();
+        many.schema = || {
+            let props: Map<String, Value> = (0..80)
+                .map(|i| {
+                    (format!("option_{i}"), json!({ "type": "boolean", "description": "what it does ".repeat(20) }))
+                })
+                .collect();
+            json!({ "type": "object", "properties": props })
+        };
+        let wide = [("map", many)];
+        let short = find_tools(&wide, &json!({ "names": ["undo"] }));
+        assert!(text(&short).contains("option_79") && text(&short).contains("full true"), "{}", text(&short));
+        let whole = find_tools(&wide, &json!({ "names": ["undo"], "full": true }));
+        assert!(text(&short).len() * 2 < text(&whole).len() && !text(&whole).contains("..."));
+
         let mut long = *find(&c, "undo").map(|(_, t)| t).unwrap();
         long.description = Box::leak("word ".repeat(1000).into_boxed_str());
         let c = [("map", long)];
@@ -831,6 +934,51 @@ mod tests {
         assert!(!r.is_error, "{}", text(&r));
         assert_eq!(seen[1], ("move_objects", json!({ "ids": [7], "delta": [4, 5, 6] })));
         assert!(text(&r).starts_with("1 create_entity: {") && text(&r).contains("\n2 move_objects: {"));
+    }
+
+    #[test]
+    fn each_repeats_a_call() {
+        let c = catalog();
+        let place = |x: i64| json!({ "origin": [x, 0, 0] });
+        let calls = json!({ "calls": [
+            { "tool": "create_entity", "args": { "classname": "light", "origin": [0, 0, 0] },
+              "each": [place(1), place(2), place(3), { "classname": "info_target" }] },
+            { "tool": "move_objects", "args": { "ids": "$1.id", "offset": "$1.1.origin" } },
+        ]});
+        let mut seen = Vec::new();
+        let r = run(&c, "run_edit", &calls, |_, args| {
+            seen.push(args.clone());
+            ToolResult::json(json!({ "id": seen.len(), "origin": args["origin"] }))
+        });
+        assert!(!r.is_error, "{}", text(&r));
+        assert_eq!(seen[1], json!({ "classname": "light", "origin": [2, 0, 0] }), "the item goes over args");
+        assert_eq!(seen[3], json!({ "classname": "info_target", "origin": [0, 0, 0] }));
+        assert_eq!(seen[4], json!({ "ids": [1, 2, 3, 4], "offset": [2, 0, 0] }), "a name in a list: of every item");
+        let table = r#"1 create_entity: {"cols":["id","origin"],"rows":[[1,[1,0,0]],[2,[2,0,0]]"#;
+        assert!(text(&r).starts_with(table), "the keys come once: {}", text(&r));
+
+        let mut count = 0;
+        let r = run(&c, "run_edit", &calls, |_, _| {
+            count += 1;
+            if count < 3 { ToolResult::json(json!({ "id": count })) } else { ToolResult::error("no room") }
+        });
+        let t = text(&r);
+        assert!(r.is_error && count == 3, "{t}");
+        assert!(t.starts_with(r#"1 create_entity: [{"id":1},{"id":2}]"#), "what was made is told: {t}");
+        assert!(t.contains("item 3 of 4 of each: no room") && t.contains("1 more calls were not run"), "{t}");
+
+        for (each, why) in [
+            (json!([]), "each must be a list"),
+            (json!({ "id": 1 }), "each must be a list"),
+            (json!([1]), "each must be a list"),
+            (json!(vec![json!({}); MAX_RUNS + 1]), "at most 200 runs"),
+        ] {
+            let calls = json!({ "calls": [{ "tool": "get_entity", "args": { "id": 1 }, "each": each }] });
+            let r = run(&c, "run_read", &calls, |_, _| panic!("nothing may run"));
+            assert!(r.is_error && text(&r).contains(why), "{}", text(&r));
+        }
+        let one = json!({ "calls": [{ "tool": "get_entity", "each": [{ "id": 4 }] }] });
+        assert_eq!(text(&run(&c, "run_read", &one, |_, args| ToolResult::json(args))), r#"[{"id":4}]"#);
     }
 
     #[test]
@@ -898,6 +1046,10 @@ mod tests {
         {
             assert!(run(changes.clone()), "{changes}");
         }
+        let calls =
+            json!({ "calls": [{ "tool": spec.name, "args": { "fix": false }, "each": [{}, { "fix": true }] }] });
+        let hidden = super::run(&[("placement", spec)], "run_read", &calls, |_, _| panic!("nothing may run"));
+        assert!(text(&hidden).contains("use run_edit"), "{}", text(&hidden));
     }
 
     #[test]
@@ -925,12 +1077,24 @@ mod tests {
         let r = shorten(ToolResult::json(json!({ "count": 5, "entities": entities })));
         assert!(r.structured.is_none());
         let v: Value = serde_json::from_str(text(&r)).unwrap();
-        assert_eq!(v["entities"]["cols"], json!(["class", "id", "origin"]));
-        assert_eq!(v["entities"]["rows"][4], json!(["light", 4, [264, 0.3, 0, 0.000_12]]));
+        assert_eq!(v["entities"]["same"], json!({ "class": "light", "origin": [264, 0.3, 0, 0.000_12] }));
+        assert_eq!((&v["entities"]["cols"], &v["entities"]["rows"][4]), (&json!(["id"]), &json!([4])));
+
+        let list = |f: &dyn Fn(i64) -> Value| tidy(Value::Array((0..4).map(f).collect()));
+        let boxes = list(&|i| json!({ "id": i, "box": { "min": { "x": i }, "max": 9 }, "on": { "id": 7 } }));
+        assert_eq!(boxes["cols"], json!(["box.min.x", "id"]), "objects with the same keys make flat columns");
+        assert_eq!((&boxes["same"], &boxes["rows"][2]), (&json!({ "box.max": 9, "on.id": 7 }), &json!([2, 2])));
+        let mixed = list(&|i| if i == 0 { json!({ "a": null, "b": 1 }) } else { json!({ "a": { "x": i }, "b": 1 }) });
+        assert_eq!((&mixed["cols"], &mixed["rows"][1]), (&json!(["a"]), &json!([{ "x": 1 }])));
+        let twins = list(&|_| json!({ "a": 1 }));
+        assert_eq!(twins, json!({ "cols": ["a"], "rows": [[1], [1], [1], [1]] }), "how many there are is not lost");
 
         let source = ToolResult::json(json!({ "count": 2, "entities": [{ "id": 1, "x": 0 }, { "id": 2, "x": 0 }] }));
-        assert_eq!(answer_text(&source, &["entities.id".into()], 1000), r#"{"entities":[{"id":1},{"id":2}]}"#);
-        assert!(answer_text(&source, &["nope".into()], 1000).contains("the answer has: count, entities"));
+        assert_eq!(
+            answer_text(value_of(&source), &["entities.id".into()], 1000),
+            r#"{"entities":[{"id":1},{"id":2}]}"#
+        );
+        assert!(answer_text(value_of(&source), &["nope".into()], 1000).contains("the answer has: count, entities"));
     }
 
     #[test]

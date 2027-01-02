@@ -125,7 +125,7 @@ Every character an AI app reads counts against its limits, and the definitions o
 |---|---|
 | `find_tools` | Searches the tools by words (`query`), gives the arguments of the ones to use with a call that works (`names`), or lists a `category`. Without arguments: the categories. |
 | `run_read` | Runs up to 50 calls in one go, only of tools that read. Your AI app can allow it without asking each time: it refuses every tool that changes something. A tool that changes the map only when asked (the `fix` of `check_areaportals`, the `apply` of `optimize_map`) is accepted there for its report alone. |
-| `run_edit` | Runs up to 50 calls of any tool in one go, in order. |
+| `run_edit` | Runs up to 50 calls of any tool in one go, in order. `each` gives the arguments that change from one run to the next: the same bench at ten places is one call, and its answers come as one table. |
 
 A call in a group can use the answer of an earlier one (`"$1.id"` is the `id` in the answer of call 1), and `fields` keeps only the parts of an answer that matter:
 

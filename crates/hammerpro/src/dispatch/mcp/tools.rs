@@ -100,11 +100,12 @@ impl Worker {
         r
     }
 
-    pub(crate) fn poll(&self, state: &mut AppState) -> Option<ToolResult> {
-        match self.rx.try_recv() {
+    /// The result, waited for up to `wait`.
+    pub(crate) fn poll(&self, state: &mut AppState, wait: std::time::Duration) -> Option<ToolResult> {
+        match self.rx.recv_timeout(wait) {
             Ok((result, apply)) => Some(self.finish(state, result, apply)),
-            Err(std::sync::mpsc::TryRecvError::Empty) => None,
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(ToolResult::error("the worker stopped")),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => None,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Some(ToolResult::error("the worker stopped")),
         }
     }
 
@@ -197,8 +198,18 @@ pub(crate) fn all_specs() -> impl Iterator<Item = &'static hp_mcp::tools::ToolSp
     hp_mcp::tools::EDITOR_TOOLS.iter().chain(DOMAINS.iter().flat_map(|d| d.specs.iter()))
 }
 
+/// What a tool does to the map or outside it.
+fn kind_of(name: &str) -> Option<hp_mcp::tools::ToolKind> {
+    all_specs().find(|t| t.name == name).map(|t| t.kind)
+}
+
 pub(crate) fn is_read(name: &str) -> bool {
-    all_specs().any(|t| t.name == name && t.kind == hp_mcp::tools::ToolKind::Read)
+    kind_of(name) == Some(hp_mcp::tools::ToolKind::Read)
+}
+
+/// Whether a tool changes the map, which the user can undo.
+pub(crate) fn edits_map(name: &str) -> bool {
+    kind_of(name) == Some(hp_mcp::tools::ToolKind::Edit)
 }
 
 pub(crate) fn all_definitions() -> Vec<Value> {

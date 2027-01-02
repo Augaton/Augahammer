@@ -5,7 +5,7 @@ use hp_app::state::{Gfx, PropPreviewRequest};
 use hp_editor::prop_export::PropGeometry;
 use hp_render::{MeshBatch, ObjectFlags, ObjectMesh, RenderMode, Vertex, ViewKind};
 
-use super::{AssetManager, Preview, WIRE_OBJECT};
+use super::{AssetManager, WIRE_OBJECT};
 
 const VIEW: u32 = 1;
 const OBJECT: u32 = 3;
@@ -40,8 +40,8 @@ impl AssetManager {
         }
         self.note_gpu(&gfx.renderer);
         self.poll_results();
-        if self.preview.is_none() {
-            self.preview = Some(Preview::new(gfx));
+        if !self.ensure_preview(gfx) {
+            return None;
         }
         let rebuild =
             self.preview.as_ref()?.geometry.data.as_ref().is_none_or(|old| !Arc::ptr_eq(old, request.geometry));

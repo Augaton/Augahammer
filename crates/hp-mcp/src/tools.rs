@@ -51,7 +51,7 @@ fn ids(description: &str) -> Value {
 }
 
 fn solid_ids() -> Value {
-    ids("Solid ids, when a solid shares its id with an entity (ids picks the entity first).")
+    ids("Solids whose id is also that of an entity (ids names the entity).")
 }
 
 fn integer(description: &str, min: u64, max: u64) -> Value {
@@ -79,7 +79,7 @@ fn limit() -> Value {
 }
 
 fn offset() -> Value {
-    integer("Items skipped first, for paging (default 0).", 0, u64::from(u32::MAX))
+    integer("Items skipped first (default 0).", 0, u64::from(u32::MAX))
 }
 
 pub const EDITOR_TOOLS: &[ToolSpec] = &[
@@ -193,8 +193,8 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
             object(
                 json!({
                     "shape": { "type": "string", "enum": ["block", "wedge", "cylinder", "spike", "sphere", "arch", "torus", "stairs", "spiral_stairs", "ramp", "pillar", "doorway"], "description": "Shape (default block)." },
-                    "min": vec3("Lowest corner."),
-                    "max": vec3("Highest corner."),
+                    "min": vec3(""),
+                    "max": vec3(""),
                     "material": string("Material of every face (default: the editor's current material)."),
                     "sides": integer("Sides of round shapes (default 8).", 3, 128),
                     "entity_class": string("Brush entity class to put the brushes in (optional)."),
@@ -220,7 +220,6 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
                         "type": "array",
                         "maxItems": 10000,
                         "items": object(json!({ "solid": integer("Solid id.", 1, u64::from(u32::MAX)), "side": integer("Side index.", 0, 1000) }), &["solid", "side"]),
-                        "description": "Single faces.",
                     },
                 }),
                 &["material"],
@@ -408,9 +407,8 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "undo",
         title: "Undo",
-        description: "Undo the last edit (any edit, the user's included). With the setting \
-            edit.undo_restores_selection (on by default) a selection change is a step too: undo brings back the \
-            previous selection, faces included.",
+        description: "Undo the last step, the user's included. A change of selection is a step too, unless the setting \
+            edit.undo_restores_selection is off.",
         kind: ToolKind::Destructive,
         schema: empty,
     },

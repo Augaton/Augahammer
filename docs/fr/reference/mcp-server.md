@@ -125,7 +125,7 @@ Chaque caractère lu par une application d'IA compte dans ses limites, et les d�
 |---|---|
 | `find_tools` | Cherche les outils par mots (`query`), donne les arguments de ceux à utiliser avec un appel qui marche (`names`), ou liste une catégorie (`category`). Sans argument : les catégories. |
 | `run_read` | Lance jusqu'à 50 appels d'un coup, uniquement d'outils qui lisent. Votre application d'IA peut l'autoriser sans demander à chaque fois : il refuse tout outil qui modifie quelque chose. Un outil qui ne modifie la map que sur demande (le `fix` de `check_areaportals`, le `apply` de `optimize_map`) y est accepté pour son seul rapport. |
-| `run_edit` | Lance jusqu'à 50 appels de n'importe quel outil d'un coup, dans l'ordre. |
+| `run_edit` | Lance jusqu'à 50 appels de n'importe quel outil d'un coup, dans l'ordre. `each` donne les arguments qui changent d'une fois à l'autre : le même banc à dix endroits est un seul appel, et ses réponses tiennent dans un seul tableau. |
 
 Un appel du groupe peut reprendre la réponse d'un appel précédent (`"$1.id"` est le `id` de la réponse de l'appel 1), et `fields` ne garde que les parties utiles d'une réponse :
 

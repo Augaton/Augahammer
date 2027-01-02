@@ -167,8 +167,10 @@ impl Shared {
         q.len() + self.running.load(Ordering::Acquire)
     }
 
+    /// Drops the thumbnails that wait. The materials and the textures of the previews wait in the same lane: nobody
+    /// would ask for them again, and a picture would wait for them in vain.
     pub(crate) fn clear_thumbs(&self) {
-        self.queues.lock().thumbs.clear();
+        self.queues.lock().thumbs.retain(|job| !matches!(job, Job::Thumb { .. }));
     }
 
     pub(crate) fn env(&self) -> Option<FsEnv> {
@@ -251,4 +253,24 @@ pub(crate) fn spawn_workers(shared: &Arc<Shared>, n: usize) -> Vec<JoinHandle<()
                 .ok()
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clearing_the_thumbnails_keeps_the_textures_of_the_previews() {
+        let (tx, _rx) = crossbeam_channel::unbounded();
+        let shared = Shared::new(tx);
+        let env = FsEnv { fs: hp_fs::GameFs::empty(), epoch: 1 };
+        let name = "models/props_c17/oil_drum001a".to_owned();
+        let last_seen = Arc::new(AtomicU64::new(0));
+        shared.push(Lane::Thumb, Job::Thumb { name: name.clone(), fresh: false, last_seen, env: env.clone() });
+        let target = crate::texture::TexTarget::Preview;
+        shared.push(Lane::Thumb, Job::Texture { name, target, cap: 64, stream: false, env });
+        shared.clear_thumbs();
+        assert_eq!(shared.queued(), 1);
+        assert!(matches!(shared.next_job(), Some(Job::Texture { .. })));
+    }
 }

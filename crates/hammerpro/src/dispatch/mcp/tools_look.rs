@@ -30,12 +30,11 @@ domain! { "seeing";
         textured, lit, or baked (the real light after bake_lighting).",
         {
             "count": integer("Automatic views (default 4).", 1, MAX_VIEWS as i64),
-            "region": region("Only look at this box."),
-            "points": { "type": "array", "items": vec3("Eye."), "maxItems": MAX_VIEWS, "description": "Places to look from." },
+            "region": region(""),
+            "points": { "type": "array", "items": vec3("Eye."), "maxItems": MAX_VIEWS },
             "views": {
                 "type": "array", "maxItems": MAX_VIEWS,
                 "items": object(json!({ "position": vec3("Eye."), "look_at": vec3("Middle of the view, else yaw and pitch."), "yaw": number("Degrees, 0 is +X, 90 is +Y.", -360.0, 360.0), "pitch": number("Degrees, up is positive.", -90.0, 90.0) }), &["position"]),
-                "description": "Exact cameras.",
             },
             "plan": boolean("Add the plan (default: only with automatic views)."),
             "width": integer("Width of the picture (default 1024).", 256, 2048),
@@ -57,7 +56,7 @@ domain! { "seeing";
         answer. query keeps the \
         names that hold every word (or a pattern with * and ?), names shows exactly these.",
         {
-            "kind": choice("What to show.", &["materials", "models"]),
+            "kind": choice("", &["materials", "models"]),
             "query": string("Words of the name, like \"concrete floor\", or a pattern."),
             "names": strings("Exact names instead of a query.", MAX_ASSETS),
             "offset": offset(),

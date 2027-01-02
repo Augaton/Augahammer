@@ -15,5 +15,5 @@ Work in stages, and look at each one before the next. A good map is one clear id
 Rules that avoid most mistakes:
 - Everything on the grid: 16 for walls, 8 or 4 for details, 1 only for tiny trims.
 - Measure objects (`get_object_shape`, `get_model_info`) instead of guessing; put them down with `place_object` or `drop_to_surface`.
-- Send many edits in one run_edit; look after each stage, not after each edit.
+- Send many edits in one run_edit, with each for the same thing at several places; look after each stage, not after each edit.
 - Change what exists rather than adding on top; undo a failed try.

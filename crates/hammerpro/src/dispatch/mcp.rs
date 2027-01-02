@@ -138,6 +138,8 @@ pub(crate) struct Mcp;
 
 enum Answer {
     Now(ToolResult),
+    /// The same, when the tool only had the state to work on: nothing it did waits for a frame.
+    State(ToolResult),
     Later(automation::UiOp),
     Worker(tools::Worker),
 }
@@ -151,8 +153,8 @@ pub(crate) fn inject_input(app: &mut HammerProApp, ctx: &egui::Context, raw: &mu
     }
 }
 
-/// Reads answered in one frame: a client that asks several things in a row does not wait a frame for each.
-const READS_BUDGET: Duration = Duration::from_millis(10);
+/// Time for the calls of one frame: a client that sends several in a row does not wait a frame for each.
+const CALLS_BUDGET: Duration = Duration::from_millis(10);
 const NEXT_CALL: Duration = Duration::from_millis(2);
 /// How long a hidden window, which has no frame to draw, waits for the call after the last one.
 const NEXT_CALL_HIDDEN: Duration = Duration::from_millis(100);
@@ -180,6 +182,8 @@ pub(crate) struct State {
     window: window::McpWindow,
     ui: automation::UiAutomation,
     workers: Vec<(tools::Worker, ToolRequest)>,
+    /// A call that came right after an edit and must see it in a new frame.
+    held: Option<ToolRequest>,
     /// Since when calls wait for content that a tool just wrote.
     mounting: Option<Instant>,
     /// Since when they wait for a map that is opening.
@@ -193,6 +197,7 @@ impl State {
         self.server.is_some()
             && (self.ui.busy()
                 || !self.workers.is_empty()
+                || self.held.is_some()
                 || self.mounting.is_some()
                 || self.opening.is_some()
                 || self.served.is_some_and(|t| t.elapsed() < NEXT_CALL_HIDDEN))
@@ -283,6 +288,7 @@ impl HammerProApp {
     pub(crate) fn stop_mcp(&mut self) {
         let Some(mut server) = self.pkg.mcp.server.take() else { return };
         server.stop();
+        self.pkg.mcp.held = None;
         let rt = &mut self.state.runtime.mcp;
         rt.running = false;
         rt.port = None;
@@ -318,7 +324,7 @@ impl HammerProApp {
         let rt = &mut self.state.runtime.mcp;
         rt.clients = server.clients();
         rt.calls = server.calls();
-        let deadline = Instant::now() + READS_BUDGET;
+        let deadline = Instant::now() + CALLS_BUDGET;
         // A tool that writes textures reads the content again: the next call must find them.
         let was_mounting = self.content_is_mounting();
         let wait = was_mounting && self.pkg.mcp.mounting.is_some_and(|t| t.elapsed() < MOUNT_WAIT);
@@ -334,17 +340,28 @@ impl HammerProApp {
         if wait {
             ctx.request_repaint_after(MOUNT_POLL);
         }
-        let mut next = self.pkg.mcp.server.as_ref().filter(|_| !wait).and_then(|s| s.try_recv());
+        let held = if wait { None } else { self.pkg.mcp.held.take() };
+        let mut next = held.or_else(|| self.pkg.mcp.server.as_ref().filter(|_| !wait).and_then(|s| s.try_recv()));
+        let mut edited = false;
         while let Some(request) = next {
             ctx.request_repaint();
             self.pkg.mcp.served = Some(Instant::now());
             let name = request.name.clone();
-            let answer = self.run_mcp_tool(ctx, &name, &request.arguments);
+            let mut answer = self.run_mcp_tool(ctx, &name, &request.arguments);
             self.state.runtime.mcp.last_tool = Some(name.clone());
-            // An edit may need a frame to take effect: what follows it waits for the next one.
-            let more = matches!(answer, Answer::Now(_)) && tools::is_read(&name) && Instant::now() < deadline;
+            // Most workers have little to do: their answer is worth a short wait.
+            if let Answer::Worker(w) = &answer
+                && let Some(result) = w.poll(&mut self.state, deadline.saturating_duration_since(Instant::now()))
+            {
+                answer = Answer::State(result);
+            }
+            // An edit may need a frame to take effect: only other edits of the map follow it in this one.
+            let edits = matches!(answer, Answer::State(_)) && tools::edits_map(&name) && self.nothing_requested();
+            edited |= edits;
+            let answered = matches!(answer, Answer::Now(_) | Answer::State(_));
+            let more = answered && (edits || tools::is_read(&name)) && Instant::now() < deadline;
             match answer {
-                Answer::Now(result) => {
+                Answer::Now(result) | Answer::State(result) => {
                     if result.is_error {
                         log::info!("MCP {name}: {}", result.first_text());
                     }
@@ -354,12 +371,25 @@ impl HammerProApp {
                 Answer::Worker(w) => self.pkg.mcp.workers.push((w, request)),
             }
             next = self.pkg.mcp.server.as_ref().filter(|_| more).and_then(|s| s.recv_timeout(NEXT_CALL));
+            if edited && next.as_ref().is_some_and(|r| !tools::edits_map(&r.name)) {
+                self.pkg.mcp.held = next.take();
+            }
         }
         self.poll_ui_ops(ctx);
         self.poll_workers(ctx);
         if !was_mounting && self.content_is_mounting() {
             self.pkg.mcp.mounting = Some(Instant::now());
         }
+    }
+
+    /// Whether the last tool left nothing for the editor to do in its next frame.
+    fn nothing_requested(&self) -> bool {
+        let s = &self.state;
+        s.requested_actions.is_empty()
+            && s.requested_tool.is_none()
+            && s.requested_open.is_none()
+            && s.runtime.placement.create_request.is_none()
+            && !self.content_is_mounting()
     }
 
     fn content_is_mounting(&self) -> bool {
@@ -369,7 +399,7 @@ impl HammerProApp {
     fn poll_workers(&mut self, ctx: &egui::Context) {
         let workers = std::mem::take(&mut self.pkg.mcp.workers);
         for (w, request) in workers {
-            match w.poll(&mut self.state) {
+            match w.poll(&mut self.state, Duration::ZERO) {
                 Some(result) => {
                     if result.is_error {
                         log::info!("MCP {}: {}", request.name, result.first_text());
@@ -421,7 +451,7 @@ impl HammerProApp {
     fn run_mcp_tool(&mut self, ctx: &egui::Context, name: &str, arguments: &Value) -> Answer {
         let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             match tools::run(&mut self.state, name, arguments) {
-                Outcome::Done(r) => Answer::Now(r),
+                Outcome::Done(r) => Answer::State(r),
                 Outcome::App(op) => Answer::Now(self.run_app_op(ctx, op)),
                 Outcome::AppFn(f) => {
                     let answer = Answer::Now((f.0)(self, ctx));

@@ -74,7 +74,7 @@ domain! { "layout";
                                     "slope": number("Units down per unit away (default 1.5).", 0.05, 16.0),
                                 }), &["at"]) },
                             "clear": { "type": "array", "maxItems": 64, "description": "Boxes the rock never enters, like the way of a cabin.",
-                                "items": object(json!({ "min": vec3("Lowest corner."), "max": vec3("Highest corner.") }), &["min", "max"]) },
+                                "items": object(json!({ "min": vec3(""), "max": vec3("") }), &["min", "max"]) },
                             "tile": number("Width of a displacement (default: from the depth).", 32.0, 1024.0),
                             "seed": integer("Another seed makes another cave (default: a new one each call).", 0, i64::from(u32::MAX)),
                         }), &[]),

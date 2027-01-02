@@ -299,7 +299,7 @@ pub struct Renderer {
     max_buffer: u64,
     max_storage: u64,
     shared: Shared,
-    pipelines: [Option<PipelineSet>; 2],
+    pipelines: [Option<std::sync::Arc<PipelineSet>>; 2],
     sampler: wgpu::Sampler,
     sampler_clamp: wgpu::Sampler,
     particle_samplers: [wgpu::Sampler; 4],
@@ -990,11 +990,27 @@ pub struct PipelineStats {
 
 impl Renderer {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        Self::with_shared(device, queue, Shared::new(device))
+    }
+
+    /// Another renderer on the same device, for a preview. It takes the pipelines of this one: making them again
+    /// holds the window for seconds. None while this one still makes them.
+    pub fn sibling(&mut self) -> Option<Self> {
+        self.collect_prewarm(None);
+        if self.prewarm.is_some() {
+            return None;
+        }
+        let mut other = Self::with_shared(&self.device, &self.queue, self.shared.clone());
+        other.pipelines = self.pipelines.clone();
+        other.light_cull = self.light_cull.clone();
+        Some(other)
+    }
+
+    fn with_shared(device: &wgpu::Device, queue: &wgpu::Queue, shared: Shared) -> Self {
         let device = device.clone();
         let queue = queue.clone();
         let limits = device.limits();
         let supports_bc = device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
-        let shared = Shared::new(&device);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("hp-render sampler"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -2527,7 +2543,7 @@ impl Renderer {
                         background: true,
                     });
                     if let Some(slot) = self.pipelines.get_mut(built.slot).filter(|p| p.is_none()) {
-                        *slot = Some(built.set);
+                        *slot = Some(std::sync::Arc::new(built.set));
                     }
                 }
                 Err(true) => self.prewarm = None,
@@ -2559,7 +2575,7 @@ impl Renderer {
         }
         if self.pipelines[i].is_none() {
             let started = std::time::Instant::now();
-            self.pipelines[i] = Some(PipelineSet::new(&self.device, &self.shared, samples));
+            self.pipelines[i] = Some(std::sync::Arc::new(PipelineSet::new(&self.device, &self.shared, samples)));
             self.pipeline_timings.push(PipelineTiming {
                 samples,
                 ms: started.elapsed().as_secs_f64() * 1000.0,
@@ -3410,7 +3426,7 @@ impl Renderer {
         let mut kept_frame: Option<frame_cache::FrameLists> = None;
         let mut kept_2d: Option<frame_cache::Bundle2d> = None;
         let mut main_marked = false;
-        if let (Some(view), Some(ps)) = (self.views.get(&view_id), self.pipelines[pi].as_ref())
+        if let (Some(view), Some(ps)) = (self.views.get(&view_id), self.pipelines[pi].as_deref())
             && let Some(bind_group) = view.bind_group.as_ref()
         {
             if uniform_dirty {

@@ -15,6 +15,23 @@ fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
 
 const MAT: MaterialId = 7;
 
+#[test]
+fn a_preview_takes_the_pipelines_of_the_view() {
+    let Some((device, queue)) = gpu() else { return };
+    let mut main = Renderer::new(&device, &queue);
+    main.prewarm_pipelines(false);
+    let mut preview = loop {
+        match main.sibling() {
+            Some(r) => break r,
+            None => std::thread::sleep(std::time::Duration::from_millis(5)),
+        }
+    };
+    assert_eq!(preview.pipeline_stats().ready, [true, true]);
+    preview.ensure_pipelines(1);
+    preview.ensure_pipelines(4);
+    assert!(preview.pipeline_stats().sets.is_empty(), "none was made again");
+}
+
 fn cube(min: [f32; 3], max: [f32; 3]) -> ObjectMesh {
     let c = |i: usize| -> [f32; 3] {
         [
