@@ -68,7 +68,7 @@ fn touched(state: &AppState) -> Vec<ObjRef> {
     out
 }
 
-fn add_field(result: &mut ToolResult, key: &str, value: Value) {
+pub(super) fn add_field(result: &mut ToolResult, key: &str, value: Value) {
     if let Some(Value::Object(m)) = result.structured.as_mut() {
         m.insert(key.to_owned(), value);
         let pretty = matches!(result.content.first(), Some(Content::Text(t)) if t.contains('\n'));

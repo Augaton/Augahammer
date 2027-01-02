@@ -18,7 +18,7 @@ Hammer Pro window with MCP on       runs the tools on the map it shows
 - The AI app starts `hammerpro.exe --mcp` itself once it is installed. That process opens no window: it forwards the tool calls to a Hammer Pro window whose server is on.
 - When no window has MCP on, the AI still sees the tools, and each tool answers that you must open Hammer Pro and switch MCP on.
 - Tool calls run on the editor's own thread, between two frames, like one of your clicks. The bridge waits up to 150 seconds for an answer.
-- The bridge speaks the MCP protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 (JSON-RPC 2.0 over stdio).
+- The bridge speaks the MCP protocol versions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 (JSON-RPC 2.0 over stdio).
 
 ## The MCP pill
 
@@ -123,8 +123,8 @@ Every character an AI app reads counts against its limits, and the definitions o
 
 | Tool | What it does |
 |---|---|
-| `find_tools` | Searches the tools by words (`query`), gives the arguments of the ones to use (`names`), or lists a `category`. Without arguments: the categories. |
-| `run_read` | Runs up to 50 calls in one go, only of tools that read. Your AI app can allow it without asking each time: it refuses every tool that changes something. |
+| `find_tools` | Searches the tools by words (`query`), gives the arguments of the ones to use with a call that works (`names`), or lists a `category`. Without arguments: the categories. |
+| `run_read` | Runs up to 50 calls in one go, only of tools that read. Your AI app can allow it without asking each time: it refuses every tool that changes something. A tool that changes the map only when asked (the `fix` of `check_areaportals`, the `apply` of `optimize_map`) is accepted there for its report alone. |
 | `run_edit` | Runs up to 50 calls of any tool in one go, in order. |
 
 A call in a group can use the answer of an earlier one (`"$1.id"` is the `id` in the answer of call 1), and `fields` keeps only the parts of an answer that matter:
@@ -139,6 +139,8 @@ A call in a group can use the answer of an earlier one (`"$1.id"` is the `id` in
 
 A group stops at the first error and says how many calls were not run. Each edit keeps its own undo step.
 
+A tool refuses a wrong argument even when it has no use for it, and `ignored_arguments` in an answer names the right ones that changed nothing (a spacing given together with exact places, for example).
+
 Answers are short too: sent once, without indentation, long decimals rounded, lists of similar objects as one line of names (`cols`) and rows of values (`rows`). An answer longer than 24,000 characters is cut and says what was cut; `max_chars` of a group changes this limit.
 
 For an app that needs the complete list and the full answers, set the environment variable `HAMMERPRO_MCP_TOOLS` to `full` in its configuration.
@@ -151,7 +153,7 @@ An AI knows many facts about mapping, but it does not see the map and guesses si
 |---|---|
 | `mapping_guide` | Short topics read when they are needed: the order of the work, player and room sizes, materials, light values and colors, detail, outdoor areas, sound, gameplay, optimization, ready made styles, clean modern buildings, caves. It also says which of the named materials and models your content does not have. |
 | `browse_assets` | One picture with many numbered materials or models, with their size: the AI chooses with its eyes, not from a name. An arrow shows which way each model is turned, and the answer names the front of the seats, screens and furniture where it could be found. |
-| `build_layout` | Whole rooms from a floor plan: sealed walls, floors and ceilings with their materials, doors, windows, arches, frames, baseboards and crowns, without gap or overlap, in one undo step. With an outside, the rooms become a building with its facades and its roof, on a ground under the sky, with hills around its yard if you want. A room can also be a cavern: natural rock grows from its walls and stays clear of the rooms that lead into it. |
+| `build_layout` | Whole rooms from a floor plan: sealed walls, floors and ceilings with their materials, doors, windows with their glass, arches, frames, baseboards and crowns, without gap or overlap, in one undo step. With an outside, the rooms become a building with its facades and its roof, on a ground under the sky, with hills around its yard if you want. A room can also be a cavern: natural rock grows from its walls and stays clear of the rooms that lead into it. |
 | `create_surface` | Clean and realistic materials made without any image: concrete, wall panels, resin floors, ceiling tiles, tread plate, painted metal, warning stripes, in the color you want, with relief and reflections. They go to a custom texture folder together with their shader graph, which the shader editor opens. |
 | `create_sign` | A sign with text in any language, a style, a symbol and a band, drawn as a texture and hung on a wall. It also makes screens that shine by themselves. |
 | `build_object` | One object made of many small brushes, and its copies: beams, cylinders, railings, lattice masts, desks, cabinets, shelves, glass cases. |
@@ -160,7 +162,7 @@ An AI knows many facts about mapping, but it does not see the map and guesses si
 | `add_ambience` | The sound of a room or a street, in one call: an ambience by its mood (office, laboratory, machines, cave, street, forest...) taken from the soundscapes the game really has, set where the players hear it, and the noises of the things that are there: neon tubes, fans, machines, water, fire... It tells which part of the room hears it. |
 | `look_around` | One picture with several numbered views of the map, taken from places where a player can stand, and the plan from above. It waits for the textures and shows only what the game shows: no icons, no selection. |
 | `what_is_at` | Which object, face, material or model a point of such a picture shows, to correct what the AI sees without searching for it. |
-| `review_map` | Reads the map like an experienced mapper: dev or nodraw textures in sight, stretched textures, dark or evenly lit places, lights without a lamp, props that the compiler would delete, bare walls, empty floors, low ceilings, missing sounds or reflections... with the places, the ids and what to do. |
+| `review_map` | Reads the map like an experienced mapper: dev or nodraw textures in sight, stretched textures, dark or evenly lit places, lights without a lamp, props that the compiler would delete, shadows that do not follow the sun, props too large in the 3D skybox, bare walls, empty floors, low ceilings, missing sounds or reflections... with the places, the ids and what to do. |
 
 You do not have to name these tools: the AI is told to work in this order. Ask for a place with a use, a mood and a time of day ("an abandoned hospital reception at night, one flickering lamp above the desk"), then ask it to look and improve again: each round makes the map better.
 

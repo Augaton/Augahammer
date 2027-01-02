@@ -7,8 +7,9 @@ use super::areaportals;
 use super::detail::{self, DetailKind, classify};
 use super::hints::{HINT, HintCandidate, HintReason};
 use super::lights::{self, LightKnowledge, lamp_model, light_material_by_name};
-use super::sample::two_rooms;
+use super::sample::{self, two_rooms};
 use super::{Finding, Impact, Topic, sort_findings};
+use crate::Id;
 use crate::selection::ObjRef;
 
 fn no_model(_: &hp_vmf::Entity) -> Option<Aabb> {
@@ -68,6 +69,29 @@ fn suggests_verified_func_detail_and_converts() {
 }
 
 #[test]
+fn the_pieces_of_a_wall_stay_structural() {
+    let mut s = two_rooms();
+    let v = DVec3::new;
+    // A wall through the first room, around a door and a window, and a pillar that only touches the floor.
+    let pieces: Vec<Id> = [
+        (v(248.0, 0.0, 0.0), v(264.0, 300.0, 256.0)),
+        (v(248.0, 300.0, 108.0), v(264.0, 348.0, 256.0)),
+        (v(248.0, 348.0, 0.0), v(264.0, 400.0, 256.0)),
+        (v(248.0, 400.0, 0.0), v(264.0, 464.0, 40.0)),
+        (v(248.0, 400.0, 88.0), v(264.0, 464.0, 256.0)),
+        (v(248.0, 464.0, 0.0), v(264.0, 512.0, 256.0)),
+    ]
+    .into_iter()
+    .map(|(min, max)| sample::block(&mut s.doc, min, max, sample::WALL))
+    .collect();
+    let pillar = sample::block(&mut s.doc, v(360.0, 360.0, 0.0), v(376.0, 376.0, 256.0), sample::WALL);
+    let sug = detail::suggest(&s.doc, None, &AtomicBool::new(false));
+    assert!(sug.verified);
+    assert!(pieces.iter().all(|id| !sug.ids().contains(id)), "{:?}", sug.candidates);
+    assert!(sug.ids().contains(&pillar) && s.crates.iter().all(|id| sug.ids().contains(id)), "{:?}", sug.candidates);
+}
+
+#[test]
 fn detail_suggestion_never_offers_a_sealing_brush() {
     let mut s = two_rooms();
     let cancel = AtomicBool::new(false);
@@ -100,7 +124,11 @@ fn areaportal_suggestion_check_and_fixes() {
     let door = sug.iter().find(|p| p.door == Some(s.door)).expect("door suggestion");
     assert!(door.sealed, "{door:?}");
     let f = door.finding();
-    assert_eq!(f.code, "areaportal_door");
+    assert_eq!(f.code, "areaportal_door_closed", "without a compile, no count of visleaves");
+    let counted = areaportals::PortalSuggestion { sides: (3, 4), ..door.clone() }.finding();
+    assert!(counted.code == "areaportal_door" && counted.message.contains("3 and 4 visleaves"), "{counted:?}");
+    let open = areaportals::PortalSuggestion { sealed: false, ..door.clone() }.finding();
+    assert!(open.code == "areaportal_door_unsealed" && open.fix.is_none(), "{open:?}");
     assert_eq!(f.fix, Some("place_areaportal"));
     let portal = s.doc.place_areaportal(door.bounds, door.door).expect("place");
     let issues = areaportals::check(&s.doc, None, &no_model);
@@ -248,6 +276,11 @@ fn hint_brush_has_one_hint_face() {
     let ids = s.doc.add_hint_brushes(&[c]).expect("add");
     assert_eq!(ids.len(), 1);
     assert!(s.doc.add_hint_brushes(&[]).is_err());
+}
+
+#[test]
+fn points_have_no_negative_zero() {
+    assert_eq!(super::fmt_point(DVec3::new(-392.4, -0.3, 54.0)), "-392 0 54");
 }
 
 #[test]

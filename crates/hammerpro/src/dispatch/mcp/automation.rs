@@ -293,7 +293,7 @@ impl UiAutomation {
                         !matches!(host.state().assets.model_info(path), hp_app::state::ModelState::Loading)
                     }
                     Wait::Picture { frame, until, .. } => {
-                        now >= *until || self.frame >= *frame && host.state().assets.pending_work() == 0
+                        now >= *until || self.frame >= *frame && super::tools_look::content_ready(host.state())
                     }
                 };
             if done {
@@ -622,8 +622,8 @@ fn encode_on_worker(
     let reply = Arc::new(Mutex::new(Some(reply)));
     let worker_reply = reply.clone();
     let spawned = std::thread::Builder::new().name("hp-mcp-screenshot".into()).spawn(move || {
-        let result = encode_png(&shot, max_size, region, ppp)
-            .map(|(png, w, h)| ToolResult::png(&png, format!("{label}, {w} x {h} pixels")))
+        let result = encode_shot(&shot, max_size, region, ppp)
+            .map(|(png, w, h)| ToolResult::picture(&png, format!("{label}, {w} x {h} pixels")))
             .unwrap_or_else(|e| ToolResult::error(format!("screenshot_window: {e}")));
         if let Some(r) = worker_reply.lock().unwrap_or_else(PoisonError::into_inner).take() {
             r(result);
@@ -636,7 +636,7 @@ fn encode_on_worker(
     }
 }
 
-pub(crate) fn encode_png(
+pub(crate) fn encode_shot(
     shot: &egui::ColorImage,
     max_size: u32,
     region: Option<Rect>,
@@ -673,11 +673,7 @@ pub(crate) fn encode_png(
         img = image::imageops::resize(&img, nw, nh, image::imageops::FilterType::Triangle);
     }
     let (iw, ih) = img.dimensions();
-    let mut png = Vec::new();
-    image::DynamicImage::ImageRgba8(img)
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .map_err(|e| format!("PNG encoding failed: {e}"))?;
-    Ok((png, iw, ih))
+    Ok((super::tools::encode_picture(iw, ih, img.into_raw())?, iw, ih))
 }
 
 impl UiHost for crate::app::HammerProApp {
@@ -749,21 +745,21 @@ mod tests {
     #[test]
     fn screenshots_are_cropped_and_scaled() {
         let shot = egui::ColorImage::filled([400, 200], egui::Color32::from_rgb(10, 20, 30));
-        let (png, w, h) = encode_png(&shot, 100, None, 1.0).unwrap();
+        let (png, w, h) = encode_shot(&shot, 100, None, 1.0).unwrap();
         assert_eq!((w, h), (100, 50));
         assert!(png.starts_with(b"\x89PNG"));
         let decoded = image::load_from_memory(&png).unwrap().to_rgba8();
         assert_eq!(decoded.get_pixel(10, 10).0, [10, 20, 30, 255]);
         let region = Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(50.0, 20.0));
-        let (_, w, h) = encode_png(&shot, 4096, Some(region), 2.0).unwrap();
+        let (_, w, h) = encode_shot(&shot, 4096, Some(region), 2.0).unwrap();
         assert_eq!((w, h), (100, 40));
         let region = Rect::from_min_size(egui::pos2(150.0, 90.0), egui::vec2(500.0, 500.0));
-        assert_eq!(encode_png(&shot, 4096, Some(region), 1.0).unwrap().1, 250);
+        assert_eq!(encode_shot(&shot, 4096, Some(region), 1.0).unwrap().1, 250);
         let outside = Rect::from_min_size(egui::pos2(1000.0, 1000.0), egui::vec2(10.0, 10.0));
-        assert!(encode_png(&shot, 4096, Some(outside), 1.0).unwrap_err().contains("outside"));
-        assert!(encode_png(&shot, 4096, Some(region), f32::NAN).is_ok());
+        assert!(encode_shot(&shot, 4096, Some(outside), 1.0).unwrap_err().contains("outside"));
+        assert!(encode_shot(&shot, 4096, Some(region), f32::NAN).is_ok());
         let empty = egui::ColorImage::filled([0, 0], egui::Color32::BLACK);
-        assert!(encode_png(&empty, 100, None, 1.0).is_err());
+        assert!(encode_shot(&empty, 100, None, 1.0).is_err());
     }
 
     #[test]

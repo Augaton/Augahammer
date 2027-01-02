@@ -1823,7 +1823,8 @@ Probably too many areaportals"
         for p in &problems {
             log(&format!("Error! {p}"));
         }
-        return Err(CompileError::Failed(format!("the BSP failed its checks ({} problems)", problems.len())));
+        let first = problems.iter().take(3).map(String::as_str).collect::<Vec<_>>().join("; ");
+        return Err(CompileError::Failed(format!("the BSP failed {} of its checks: {first}", problems.len())));
     }
     stage("write, validate");
     log("BSP checked: every index and range is valid");

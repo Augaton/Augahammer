@@ -167,7 +167,41 @@ pub fn prepare(doc: &Document) -> DetailJob {
         let c = DetailCandidate { id: n.solid.id, kind, size, center: n.geom.aabb.center(), leaves_touched: 0 };
         items.push((c, n.geom.aabb));
     }
+    keep_walls_whole(doc, &mut items);
     DetailJob { input, items }
+}
+
+/// Takes the pieces of walls, floors and ceilings out of the candidates: the small brushes that go on between the same
+/// two planes as a large one beside them. Around a door or a window they look like pillars, but as func_detail they
+/// open the rooms into each other for the visibility, and no areaportal closes them any more.
+fn keep_walls_whole(doc: &Document, items: &mut Vec<(DetailCandidate, Aabb)>) {
+    const NEAR: f64 = 0.1;
+    let mut small: std::collections::HashMap<Id, Aabb> = items.iter().map(|(c, b)| (c.id, *b)).collect();
+    // The walls, each with the axis it is thin along.
+    let mut walls: Vec<(Aabb, usize)> = Vec::new();
+    for n in doc.scene.solids.values() {
+        if n.owner != Owner::World || !n.geom.valid || small.contains_key(&n.solid.id) || !axial(n) {
+            continue;
+        }
+        let size = n.geom.aabb.size();
+        let k = (0..3).min_by(|a, b| size[*a].total_cmp(&size[*b])).unwrap_or(0);
+        if (0..3).all(|j| j == k || size[j] >= size[k] * 2.0) {
+            walls.push((n.geom.aabb, k));
+        }
+    }
+    while let Some((wall, k)) = walls.pop() {
+        for id in doc.solids_in_box(&wall.expand(NEAR)) {
+            let goes_on = |b: &Aabb| {
+                (b.min[k] - wall.min[k]).abs() < NEAR
+                    && (b.max[k] - wall.max[k]).abs() < NEAR
+                    && b.intersects(&wall.expand(NEAR))
+            };
+            if small.get(&id).is_some_and(goes_on) {
+                walls.extend(small.remove(&id).map(|b| (b, k)));
+            }
+        }
+    }
+    items.retain(|(c, _)| small.contains_key(&c.id));
 }
 
 pub fn suggest(doc: &Document, vis: Option<&BspVis>, cancel: &AtomicBool) -> DetailSuggestion {

@@ -109,6 +109,8 @@ fn looking_down(parts: &mut [Part]) {
 
 /// The ceiling above a place, when a lamp of this half size lies flat on it.
 fn ceiling(state: &AppState, from: DVec3, corners: [DVec2; 4], max: f64) -> Option<f64> {
+    // A place may be given at the height of the ceiling itself.
+    let from = from - DVec3::Z * 2.0;
     let up = |at: DVec3| spots::hit(state, at, DVec3::Z, max).filter(|h| h.normal.z < -0.99 && h.t > 1.0);
     let h = up(from)?;
     if spots::material_at(state, &h).is_some_and(|m| spots::is_sky(&m)) {
@@ -196,7 +198,8 @@ fn hang_lamps(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
         lamps.push((brushes(state, &body, (spot, turn), 0.25, &pixels, &mut next)?.0, spot));
     }
     if lamps.is_empty() {
-        return Err("no place has a flat ceiling above it: a beam, a slope or the sky is there; give at".to_owned());
+        let other = if region.is_some() { "give at" } else { "give places under a flat ceiling, or kind wall" };
+        return Err(format!("no place has a flat ceiling above it: a beam, a slope or the sky is there; {other}"));
     }
     let text = |brightness: f64| format!("{} {} {} {}", rgb[0], rgb[1], rgb[2], brightness.round().max(1.0));
     let set = |extra: &[(&str, String)]| -> Vec<(String, String)> {

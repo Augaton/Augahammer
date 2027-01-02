@@ -223,6 +223,16 @@ pub const TR: TrTable = &[
         "Mettez un areaportal dans le cadre de la porte {0} en {1} : porte fermée, rien derrière n'est dessiné ({2} et {3} visleaves de chaque côté).",
     ),
     (
+        "optimize.f.areaportal_door_closed",
+        "Put an areaportal in the frame of door {0} at {1}: when the door is closed nothing behind it is drawn.",
+        "Mettez un areaportal dans le cadre de la porte {0} en {1} : porte fermée, rien derrière n'est dessiné.",
+    ),
+    (
+        "optimize.f.areaportal_door_unsealed",
+        "Door {0} at {1} could have an areaportal, but the world does not close its frame on all four sides: close it with world brushes first (not func_detail or props).",
+        "La porte {0} en {1} pourrait avoir un areaportal, mais le monde ne ferme pas les quatre côtés de son cadre : fermez-le d'abord avec des brushes du monde (ni func_detail ni props).",
+    ),
+    (
         "optimize.f.areaportal_opening",
         "Put an areaportal in the opening at {1}: it is the only way between {2} and {3} visleaves, so it separates two areas.",
         "Mettez un areaportal dans l'ouverture en {1} : c'est le seul passage entre {2} et {3} visleaves, il sépare donc deux zones.",

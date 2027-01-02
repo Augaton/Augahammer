@@ -41,8 +41,11 @@ pub(super) fn classify(moving: &TriMesh, world: &World, i: usize, tol: f64, max_
     if s.delta.is_none() && max_drop > near {
         s = place_ops::settle(moving, world, DVec3::NEG_Z, max_drop, &[i], tol.max(0.01));
     }
-    let touching =
-        || SIDE_DIRS.iter().any(|(_, d)| place_ops::clearance(moving, world, *d, tol + 0.05, &[i]).is_some());
+    // What floats on the water or swims in it is held by it.
+    let touching = || {
+        SIDE_DIRS.iter().any(|(_, d)| place_ops::clearance(moving, world, *d, tol + 0.05, &[i]).is_some())
+            || world.in_water(&moving.bounds().expand(tol + 0.05))
+    };
     let class = match s.delta {
         Some(g) if g > tol => {
             if touching() {

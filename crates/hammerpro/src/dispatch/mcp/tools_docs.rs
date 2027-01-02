@@ -62,8 +62,9 @@ domain! { "documents";
         reads (_lightsrad: the map's texture light file) with their value, default and meaning.",
         {}, [];
     set_map_properties: Edit, "Set map properties",
-        "Set or remove worldspawn keyvalues (skyname, detailmaterial, detailvbsp, maxpropscreenwidth...). A value of \
-        \"\" removes the key. Lighting compiler key: _lightsrad (a texture light file read like -lights: relative to \
+        "Set or remove worldspawn keyvalues (skyname, detailmaterial, detailvbsp, maxpropscreenwidth...). The skies \
+        of the game: browse_assets materials skybox/*ft, a name without its last two letters. A value of \"\" \
+        removes the key. Lighting compiler key: _lightsrad (a texture light file read like -lights: relative to \
         the game folder or the map folder, or a full path).",
         { "keyvalues": keyvalues("Keys and values.") }, ["keyvalues"];
 }
@@ -94,16 +95,26 @@ fn tab_id(state: &AppState, a: &Args<'_>) -> R<u64> {
     Ok(id)
 }
 
-fn switch_tab(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
-    let id = tab_id(state, a)?;
-    if state.runtime.workflow.tab_request.is_some() {
-        return Err("another tab change is pending; try again".to_owned());
-    }
-    state.runtime.workflow.tab_request = Some(TabRequest::Switch(id));
-    Ok(ToolResult::json(json!({ "switching_to": id, "note": "The map is shown from the next frame on." })))
+/// Requests a tab change, unless a question about unsaved changes waits for the user: the editor drops the
+/// requests that come meanwhile.
+fn request_tab(tool: &'static str, request: TabRequest, answer: Value) -> Outcome {
+    Outcome::AppFn(AppFn(Box::new(move |app, _ctx| {
+        if let Some(op) = &app.pending {
+            let question = op.unsaved_question(&crate::files::map_display_name(&app.state));
+            return ToolResult::error(format!("{tool}: nothing changed, the user must first answer: {question}"));
+        }
+        app.state.runtime.workflow.tab_request = Some(request);
+        ToolResult::json(answer)
+    })))
 }
 
-fn close_tab(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
+fn switch_tab(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
+    let id = tab_id(state, a)?;
+    let answer = json!({ "switching_to": id, "note": "The map is shown from the next frame on." });
+    Ok(request_tab("switch_tab", TabRequest::Switch(id), answer))
+}
+
+fn close_tab(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     let id = tab_id(state, a)?;
     let others = a.opt_bool("others")?.unwrap_or(false);
     let tabs = &state.runtime.workflow.tabs;
@@ -116,17 +127,18 @@ fn close_tab(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     if !dirty.is_empty() {
         return Err(format!("these maps have unsaved changes (save them first): {}", dirty.join(", ")));
     }
-    if state.runtime.workflow.tab_request.is_some() {
-        return Err("another tab change is pending; try again".to_owned());
-    }
-    state.runtime.workflow.tab_request = Some(if others { TabRequest::CloseOthers(id) } else { TabRequest::Close(id) });
-    Ok(ToolResult::json(json!({ "closing": if others { "others" } else { "this" }, "id": id })))
+    let request = if others { TabRequest::CloseOthers(id) } else { TabRequest::Close(id) };
+    Ok(request_tab("close_tab", request, json!({ "closing": if others { "others" } else { "this" }, "id": id })))
 }
 
 fn new_map(_state: &mut AppState, _a: &Args<'_>) -> R<Outcome> {
     Ok(Outcome::AppFn(AppFn(Box::new(|app, ctx| {
         app.execute(ctx, hp_app::Action::NewMap);
-        ToolResult::json(json!({ "requested": true, "note": "list_tabs shows the new map." }))
+        let note = match &app.pending {
+            Some(_) => "Hammer Pro asks the user to save or discard the changes of the current map first.",
+            None => "list_tabs shows the new map.",
+        };
+        ToolResult::json(json!({ "requested": true, "note": note }))
     }))))
 }
 
@@ -215,6 +227,8 @@ fn export_obj(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         return Err("the map has no brushes to export".to_owned());
     }
     let input = crate::export::ObjInput::from_state(state);
+    let made = path.parent().map_or(Ok(()), std::fs::create_dir_all);
+    made.map_err(|e| format!("cannot create the folder: {e}"))?;
     Ok(Worker::spawn("export_obj", move || match crate::export::export_obj(&input, &path) {
         Ok(stats) => ToolResult::json(json!({
             "written": path.display().to_string(),
@@ -366,7 +380,14 @@ mod tests {
         assert!(t["tabs"].is_array());
         err(&mut s, "switch_tab", json!({ "id": 99 }));
         err(&mut s, "close_tab", json!({ "id": 99 }));
-        assert!(needs_app(&mut s, "new_map", json!({})));
+        let title = "a.vmf".to_owned();
+        let tab = hp_app::runtime::MapTabInfo { id: 1, title, path: None, dirty: false, pristine: false };
+        s.runtime.workflow.tabs = vec![tab];
+        for (name, args) in
+            [("switch_tab", json!({ "id": 1 })), ("close_tab", json!({ "id": 1 })), ("new_map", json!({}))]
+        {
+            assert!(needs_app(&mut s, name, args), "{name} asks the editor whether a question waits");
+        }
         ok(&mut s, "list_recent_maps", json!({}));
         ok(&mut s, "set_map_properties", json!({ "keyvalues": { "skyname": "sky_borealis01", "detailmaterial": "" } }));
         let p = ok(&mut s, "get_map_properties", json!({}));

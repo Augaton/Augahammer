@@ -1,7 +1,7 @@
 use hp_app::AppState;
 use hp_mcp::protocol::ToolResult;
 use hp_mcp::tools::{ToolKind, ToolSpec};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::schema::{object, string};
 use super::tools::{DOMAINS, Domain, Outcome, R, args};
@@ -53,59 +53,6 @@ const CORE: &[(&str, &str)] = &[
     ("redo", "history"),
     ("set_camera", "views"),
     ("screenshot_view", "views"),
-];
-
-const EXAMPLES: &[(&str, &str)] = &[
-    (
-        "build_layout",
-        r#"{"rooms":[{"name":"hall","min":[0,0,0],"max":[512,384,160]},{"name":"office","min":[528,64,0],"max":[784,320,128]}],"openings":[{"between":["hall","office"],"kind":"door"}],"floor":"wood/woodfloor007a","walls":"plaster/plasterwall005c","ceiling":"plaster/plasterceiling003a","baseboard":{"material":"cs_italy/pwtrim2"},"dry_run":true}"#,
-    ),
-    ("look_around", r#"{"count":4}"#),
-    ("what_is_at", r#"{"position":[256,256,64],"yaw":0,"pitch":-6,"points":[[0.5,0.5]]}"#),
-    ("browse_assets", r#"{"kind":"materials","query":"concrete floor"}"#),
-    ("review_map", r#"{}"#),
-    ("mapping_guide", r#"{"topic":"lighting"}"#),
-    ("get_object_shape", r#"{"solid_ids":[2]}"#),
-    ("check_placement", r#"{"solid_ids":[3]}"#),
-    ("place_object", r#"{"solid_ids":[3],"mode":"drop","dry_run":true}"#),
-    ("render_shape", r#"{"solid_ids":[2],"width":512,"height":384}"#),
-    ("preview_prop_lods", r#"{"keep_percent":60,"lod":2}"#),
-    ("find_floating_objects", r#"{"include":"all"}"#),
-    ("drop_to_surface", r#"{"ids":[4]}"#),
-    ("create_brush", r#"{"min":[0,0,0],"max":[512,512,16],"material":"dev/dev_measuregeneric01b"}"#),
-    (
-        "create_road",
-        r#"{"points":[[0,0],[512,0],[1024,256,32]],"lanes":2,"center_line":"dashed","edge_line":"solid","follow_terrain":false}"#,
-    ),
-    ("create_entity", r#"{"classname":"light","origin":[0,0,128],"keyvalues":{"_light":"255 255 255 400"}}"#),
-    ("list_entities", r#"{"classname":"prop_*","limit":20}"#),
-    ("set_camera", r#"{"position":[-512,-512,256],"look_at":[0,0,0]}"#),
-    ("screenshot_view", r#"{"view":"3d","width":1280,"height":720}"#),
-    ("compile_map", r#"{"preset":"draft"}"#),
-    ("save_map", r#"{}"#),
-    ("run_action", r#"{"action":"select_all"}"#),
-    ("list_actions", r#"{"category":"view","query":"render"}"#),
-    ("set_setting", r#"{"path":"view.fov_deg","value":90}"#),
-    ("get_settings", r#"{"path":"view"}"#),
-    ("set_keybinding", r#"{"action":"carve","shortcut":"Ctrl+Shift+C"}"#),
-    ("set_view_layout", r#"{"quadrants":["3d","top","front","side"],"maximize":"none"}"#),
-    ("set_render_mode", r#"{"mode":"wireframe"}"#),
-    ("zoom_2d", r#"{"view":"top","factor":2}"#),
-    ("pan_2d", r#"{"view":"top","center":[0,0,0]}"#),
-    ("player_view", r#"{"active":true,"wireframe":1}"#),
-    ("screenshot_window", r#"{"max_size":1280}"#),
-    ("describe_ui", r#"{"console_lines":10}"#),
-    ("ui_click", r#"{"view":"top","world":[0,0,0]}"#),
-    ("ui_double_click", r#"{"x":400,"y":300}"#),
-    ("ui_drag", r#"{"view":"top","from":{"world":[0,0,0]},"to":{"world":[256,256,0]}}"#),
-    ("ui_scroll", r#"{"view":"3d","dy":3}"#),
-    ("ui_key", r#"{"key":"Ctrl+Z"}"#),
-    ("ui_type", r#"{"text":"prop_physics"}"#),
-    ("ui_move", r#"{"view":"3d","fx":0.5,"fy":0.5}"#),
-    ("wait_frames", r#"{"frames":5}"#),
-    ("get_capabilities", r#"{"category":"ui automation"}"#),
-    ("use_instance", r#"{"pid":1234}"#),
-    ("delete_storage", r#"{"ids":["thumbnails"],"confirm":false}"#),
 ];
 
 const ORDER: &[&str] = &[
@@ -167,48 +114,8 @@ fn categories(catalog: &[(&'static str, &'static ToolSpec)]) -> Vec<&'static str
     out
 }
 
-fn sample(schema: &Value) -> Value {
-    if let Some(first) = schema.get("enum").and_then(Value::as_array).and_then(|e| e.first()) {
-        return first.clone();
-    }
-    let min = schema.get("minimum").and_then(Value::as_f64);
-    let max = schema.get("maximum").and_then(Value::as_f64);
-    match schema.get("type").and_then(Value::as_str) {
-        Some("integer") => {
-            let v = 1.0f64.clamp(min.unwrap_or(f64::MIN), max.unwrap_or(f64::MAX));
-            json!(v as i64)
-        }
-        Some("number") => json!(0.0f64.clamp(min.unwrap_or(f64::MIN), max.unwrap_or(f64::MAX))),
-        Some("boolean") => json!(true),
-        Some("string") => json!("text"),
-        Some("array") => {
-            let n = schema.get("minItems").and_then(Value::as_u64).unwrap_or(1).min(8);
-            let item = schema.get("items").map_or(Value::Null, sample);
-            Value::Array((0..n).map(|_| item.clone()).collect())
-        }
-        Some("object") => example_of(schema),
-        _ => Value::Null,
-    }
-}
-
-fn example_of(schema: &Value) -> Value {
-    let mut out = Map::new();
-    let props = schema.get("properties");
-    for r in schema.get("required").and_then(Value::as_array).into_iter().flatten() {
-        if let Some(name) = r.as_str() {
-            let s = props.and_then(|p| p.get(name)).cloned().unwrap_or(Value::Null);
-            out.insert(name.to_owned(), sample(&s));
-        }
-    }
-    Value::Object(out)
-}
-
 pub(crate) fn example(spec: &ToolSpec) -> Value {
-    EXAMPLES
-        .iter()
-        .find(|(n, _)| *n == spec.name)
-        .and_then(|(_, text)| serde_json::from_str(text).ok())
-        .unwrap_or_else(|| example_of(&(spec.schema)()))
+    hp_mcp::examples::of(spec.name).and_then(|text| serde_json::from_str(text).ok()).unwrap_or_else(|| json!({}))
 }
 
 fn distance(a: &str, b: &str) -> usize {
@@ -441,9 +348,9 @@ mod tests {
                 assert!(e.get(r.as_str().unwrap()).is_some(), "{}: example misses {r}", t.name);
             }
         }
-        for (name, text) in EXAMPLES {
+        for (name, text) in hp_mcp::examples::all() {
             assert!(serde_json::from_str::<Value>(text).is_ok(), "{name}");
-            assert!(catalog.iter().any(|(_, t)| t.name == *name), "example of an unknown tool {name}");
+            assert!(catalog.iter().any(|(_, t)| t.name == name), "example of an unknown tool {name}");
         }
         for (name, _) in CORE {
             assert!(hp_mcp::tools::EDITOR_TOOLS.iter().any(|t| t.name == *name), "{name} is not a core tool");

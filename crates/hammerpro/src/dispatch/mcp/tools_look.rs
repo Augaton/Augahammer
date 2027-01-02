@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use super::automation::UiOp;
 use super::semantic::*;
 use super::spots;
-use super::tools::{Args, MAX_NAME, Outcome, R, Worker, args, asset_matches, encode_png, render_image, v3};
+use super::tools::{Args, MAX_NAME, Outcome, R, Worker, args, asset_matches, encode_picture, render_image, v3};
 
 const MAX_VIEWS: usize = 12;
 const MAX_ASSETS: usize = 40;
@@ -232,8 +232,17 @@ pub(super) fn request_content(state: &mut AppState) {
     let opts = state.scene_options();
     let AppState { assets, doc, gfx, .. } = state;
     if let Some(gfx) = gfx {
+        assets.refresh_sky();
         assets.sync_scene(doc, gfx, &opts);
     }
+}
+
+/// Whether all that the map shows is loaded. Asked twice: the textures of the sky tell which others it needs.
+pub(super) fn content_ready(state: &mut AppState) -> bool {
+    (0..2).all(|_| {
+        request_content(state);
+        state.assets.pending_work() == 0
+    })
 }
 
 fn shot_image(state: &mut AppState, s: &Shot, cell: (u32, u32)) -> R<(Image, String)> {
@@ -247,6 +256,7 @@ fn shot_image(state: &mut AppState, s: &Shot, cell: (u32, u32)) -> R<(Image, Str
 }
 
 pub(super) fn draw(state: &mut AppState, picture: Picture) -> R<ToolResult> {
+    request_content(state);
     let loading = state.assets.pending_work() > 0;
     let (shots, columns, cell) = match picture {
         Picture::View { kind, w, h } => {
@@ -262,12 +272,11 @@ pub(super) fn draw(state: &mut AppState, picture: Picture) -> R<ToolResult> {
             if loading {
                 text.push_str(LOADING);
             }
-            return Ok(ToolResult::png(&encode_png(w, h, rgba)?, text));
+            return Ok(ToolResult::picture(&encode_picture(w, h, rgba)?, text));
         }
         Picture::Sheet { shots, columns, cell } => (shots, columns, cell),
     };
     // The map alone, as in the game: no selection marks, no icons, no invisible brushes.
-    request_content(state);
     let mut left_out = state.assets.editor_marks();
     let solids = state.doc.scene().solids().iter();
     // The picture of the sky takes the place of the sky brushes: lit and baked views open their sky faces, and the
@@ -295,7 +304,7 @@ pub(super) fn draw(state: &mut AppState, picture: Picture) -> R<ToolResult> {
     if loading {
         answer["note"] = json!(LOADING.trim_start_matches([',', ' ']));
     }
-    Ok(ToolResult::png(&encode_png(sheet.width, sheet.height, sheet.rgba)?, answer.to_string()))
+    Ok(ToolResult::picture(&encode_picture(sheet.width, sheet.height, sheet.rgba)?, answer.to_string()))
 }
 
 fn browse_assets(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
@@ -332,18 +341,29 @@ fn browse_assets(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         let mut rows = Vec::new();
         let mut cells: Vec<(Image, String)> = Vec::new();
         for name in &names {
-            let texture = fs.material(name).and_then(|m| m.base_texture());
+            let material = fs.material(name);
+            let texture = material.as_ref().and_then(|m| m.base_texture());
             let loaded = texture.and_then(|t| fs.load_texture(&t, Some(160)).ok());
+            // Water has no texture: its fog tells its colour.
+            let fog = material
+                .as_ref()
+                .filter(|_| loaded.is_none())
+                .and_then(|m| hp_vmt::parse_vec3(m.get("$fogcolor")?))
+                .map(|c| c.map(|v| (v * 255.0).round() as u8));
             // A material whose texture is missing would be purple in the game: it is not a choice.
-            if loaded.is_none() && !given {
+            if loaded.is_none() && fog.is_none() && !given {
                 continue;
             }
-            let size = loaded.as_ref().map(|t| format!("{}x{}", t.original_width, t.original_height));
-            rows.push(json!([cells.len() + 1, name, size.unwrap_or_else(|| "no picture".to_owned())]));
-            let img = match loaded {
-                Some(t) => square(Image { width: t.width, height: t.height, rgba: t.rgba }, 160),
-                None => blank(160),
+            let (img, what) = match (loaded, fog) {
+                (Some(t), _) => {
+                    let size = format!("{}x{}", t.original_width, t.original_height);
+                    (square(Image { width: t.width, height: t.height, rgba: t.rgba }, 160), size)
+                }
+                (None, Some(c)) => (flat(160, c), format!("water, color of its depth {} {} {}", c[0], c[1], c[2])),
+                (None, None) if material.is_some() => (blank(160), "no picture".to_owned()),
+                (None, None) => (blank(160), "NOT IN THE GAME".to_owned()),
             };
+            rows.push(json!([cells.len() + 1, name, what]));
             cells.push((img, tail(name)));
         }
         if cells.is_empty() {
@@ -368,7 +388,11 @@ fn tail(name: &str) -> String {
 }
 
 fn blank(side: u32) -> Image {
-    Image { width: side, height: side, rgba: [70, 40, 40, 255].repeat((side * side) as usize) }
+    flat(side, [70, 40, 40])
+}
+
+fn flat(side: u32, [r, g, b]: [u8; 3]) -> Image {
+    Image { width: side, height: side, rgba: [r, g, b, 255].repeat((side * side) as usize) }
 }
 
 /// Fits a picture in a square of this side, keeping its shape.
@@ -408,14 +432,14 @@ fn sheet_result(
     };
     let sheet = contact_sheet(cells, columns);
     debug_assert!(sheet.height >= LABEL);
-    match encode_png(sheet.width, sheet.height, sheet.rgba) {
+    match encode_picture(sheet.width, sheet.height, sheet.rgba) {
         Ok(png) => {
             let cols: Vec<&str> = ["n", "name"].iter().chain(last).copied().collect();
             let mut text = json!({ "shown": { "cols": cols, "rows": rows }, "total": total });
             if let Some(note) = note {
                 text["front"] = json!(note);
             }
-            ToolResult::png(&png, text.to_string())
+            ToolResult::picture(&png, text.to_string())
         }
         Err(e) => ToolResult::error(format!("browse_assets: {e}")),
     }
@@ -427,7 +451,7 @@ pub(super) fn read_sizes(state: &AppState, names: &[String]) -> Arc<AtomicBool> 
     let (flag, list, fs) = (done.clone(), names.to_vec(), state.assets.fs().cloned());
     let started = std::thread::Builder::new().name("mcp-model-sizes".to_owned()).spawn(move || {
         for m in &list {
-            let _ = super::place_world::model_shape(fs.as_ref(), m, 0);
+            let _ = super::place_world::shown_shape(fs.as_ref(), m);
         }
         flag.store(true, Ordering::Release);
     });
@@ -447,7 +471,7 @@ pub(super) fn models_sheet(state: &mut AppState, names: &[String], total: usize)
     let mut rows = Vec::new();
     let mut cells = Vec::new();
     for (i, name) in names.iter().enumerate() {
-        let shape = super::place_world::model_shape(state.assets.fs(), name, 0).ok();
+        let shape = super::place_world::shown_shape(state.assets.fs(), name).ok();
         let size = shape.as_deref().map(|s| s.render.bounds()).filter(|b| !b.is_empty()).map(|b| b.size().round());
         let front = shape.as_deref().and_then(hp_shape::front).map(|f| f.yaw);
         rows.push(json!([i + 1, name, size.map_or(json!("no model"), v3), front]));
@@ -524,6 +548,28 @@ mod tests {
         let seen = spots::spread(&s, &spots, 3);
         assert_eq!(seen.len(), 3);
         assert!(seen[0].from.distance(seen[1].from) > 128.0);
+    }
+
+    #[test]
+    fn automatic_views_show_the_rooms_and_the_building() {
+        let mut s = hp_app::testing::test_state();
+        let plan = json!({
+            "rooms": [{ "name": "shop", "min": [4000, 0, 4], "max": [4512, 384, 148], "floor": "custom/f" }],
+            "outside": { "min": [2000, -1800, 0], "max": [6400, 2200, 900], "ground": "custom/dirt", "facade": "custom/brick" },
+            "openings": [{ "between": ["shop", "outside"], "side": "-y", "kind": "doorway" }],
+        });
+        ok(&mut s, "build_layout", plan);
+        let region = Aabb::new(DVec3::new(2000., -1800., -50.), DVec3::new(6400., 2200., 900.));
+        let spots = spots::walkable(&s, Some(region), 600);
+        let looks = spots::spread(&s, &spots, 4);
+        let shop = Aabb::new(DVec3::new(3984., -16., 0.), DVec3::new(4528., 400., 200.));
+        let (inside, outside): (Vec<_>, Vec<_>) = looks.iter().partition(|l| shop.contains_point(l.from));
+        assert_eq!((inside.len(), outside.len()), (2, 2));
+        for l in outside {
+            let (sin, cos) = l.yaw.to_radians().sin_cos();
+            let h = spots::hit(&s, l.from, DVec3::new(cos, sin, 0.0), 1600.0).expect("something ahead");
+            assert!(h.t >= 200.0 && shop.contains_point(h.point), "{} sees {} at {}", l.from, h.point, h.t);
+        }
     }
 
     #[test]

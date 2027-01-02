@@ -2914,9 +2914,9 @@ mod tests {
         let kv = [("model".to_owned(), "models/a.mdl".to_owned())];
         let prop = s.doc.create_point_entity("prop_static", glam::DVec3::ZERO, &kv).unwrap();
         let e = err(&mut s, "prop_to_brushes", json!({ "id": prop, "shape": "cube" }));
-        assert!(e.contains("unknown shape"), "{e}");
+        assert!(e.contains("shape must be one of"), "{e}");
         let e = err(&mut s, "prop_to_brushes", json!({ "id": prop, "target": "sky" }));
-        assert!(e.contains("unknown target"), "{e}");
+        assert!(e.contains("target must be one of"), "{e}");
         err(&mut s, "prop_to_brushes", json!({ "shape": "render", "keep_prop": true }));
         err(&mut s, "prop_to_brushes", json!({ "id": 2 }));
         assert!(s.doc.scene().entity(prop).is_some(), "nothing changed");

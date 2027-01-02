@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use super::Package;
 use crate::app::HammerProApp;
 
+mod args_check;
 pub(crate) mod automation;
 mod describe;
 #[cfg(test)]

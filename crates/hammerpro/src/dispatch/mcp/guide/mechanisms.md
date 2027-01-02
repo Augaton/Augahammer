@@ -11,6 +11,7 @@ Button: a wall button for anything else. targets names entities and their inputs
 Make it part of the place:
 - Show what it does: a sign above the door (`create_sign`), a lamp in the cabin, stripes at the edge of the platform.
 - Something that moves with a shuttle or a lift (light_dynamic, func_door, env_sprite) takes its name as parentname. Things that do not move cannot be lit by it: a light does not follow.
+- What moves keeps the light of the place where it stands in the editor, all along its way: put it at its brightest usual stop, and light its other stops alike.
 - A door says when it opens: its outputs OnOpen and OnFullyClosed start a light or a sound with `add_connection`.
 - Read the notes: in_the_way lists the solids that block the way. Cut them before going on.
 - `get_io_graph` shows the wiring. Try it in the game before you give the map: walk in, press, come back.

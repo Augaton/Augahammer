@@ -4,6 +4,17 @@ use serde_json::{Map, Value, json};
 
 pub const SUPPORTED_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 pub const LATEST_VERSION: &str = SUPPORTED_VERSIONS[0];
+/// The revision without a handshake: every request tells its version in `_meta`. The versions above start with
+/// `initialize`; one process serves both.
+pub const MODERN_VERSION: &str = "2026-07-28";
+
+mod meta {
+    pub const VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+    pub const CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
+    pub const SERVER: &str = "io.modelcontextprotocol/serverInfo";
+}
+/// How long a client may keep the list of tools, which only changes with the program.
+const LIST_TTL_MS: u64 = 3_600_000;
 
 pub mod codes {
     pub const PARSE_ERROR: i64 = -32700;
@@ -11,10 +22,15 @@ pub mod codes {
     pub const METHOD_NOT_FOUND: i64 = -32601;
     pub const INVALID_PARAMS: i64 = -32602;
     pub const INTERNAL_ERROR: i64 = -32603;
+    pub const UNSUPPORTED_VERSION: i64 = -32022;
 }
 
 pub fn negotiate_version(requested: Option<&str>) -> &'static str {
     requested.and_then(|r| SUPPORTED_VERSIONS.iter().copied().find(|v| *v == r)).unwrap_or(LATEST_VERSION)
+}
+
+fn all_versions() -> Vec<&'static str> {
+    std::iter::once(MODERN_VERSION).chain(SUPPORTED_VERSIONS).collect()
 }
 
 fn has_structured_content(version: &str) -> bool {
@@ -174,10 +190,12 @@ impl ToolResult {
         Self { content: vec![Content::Text(text)], structured, is_error: false }
     }
 
-    pub fn png(png: &[u8], caption: impl Into<String>) -> Self {
+    /// A PNG or a JPEG, told apart by its first bytes.
+    pub fn picture(image: &[u8], caption: impl Into<String>) -> Self {
+        let mime = if image.starts_with(&[0xFF, 0xD8, 0xFF]) { "image/jpeg" } else { "image/png" };
         Self {
             content: vec![
-                Content::Image { data: crate::b64::encode(png), mime_type: "image/png".to_owned() },
+                Content::Image { data: crate::b64::encode(image), mime_type: mime.to_owned() },
                 Content::Text(caption.into()),
             ],
             structured: None,
@@ -330,13 +348,67 @@ impl Session {
             }
             Ok(Incoming::Request { id, method, params }) => (id, method, params),
         };
+        let asked = params.get("_meta").and_then(|m| m.get(meta::VERSION));
+        if method != "initialize" && (method == "server/discover" || asked.is_some()) {
+            return Some(self.modern(id, &method, &params, host));
+        }
         Some(match method.as_str() {
             "initialize" => self.initialize(id, &params),
             "ping" => result_response(id, json!({})),
             "tools/list" => result_response(id, json!({ "tools": host.list_tools() })),
-            "tools/call" => self.call(id, &params, host),
+            "tools/call" => self.call(id, &params, self.version(), host),
             other => error_response(id, codes::METHOD_NOT_FOUND, format!("Method not found: {other}")),
         })
+    }
+
+    /// A request of the revision without a handshake: it says all there is to know.
+    fn modern(&mut self, id: Value, method: &str, params: &Value, host: &mut dyn ToolHost) -> Value {
+        let meta = |key: &str| params.get("_meta").and_then(|m| m.get(key));
+        let Some(version) = meta(meta::VERSION).and_then(Value::as_str) else {
+            let text = format!("Invalid params: _meta must have \"{}\"", meta::VERSION);
+            return error_response(id, codes::INVALID_PARAMS, text);
+        };
+        if version != MODERN_VERSION {
+            let mut answer = error_response(id, codes::UNSUPPORTED_VERSION, "Unsupported protocol version");
+            answer["error"]["data"] = json!({ "supported": all_versions(), "requested": version });
+            return answer;
+        }
+        if !meta(meta::CAPABILITIES).is_some_and(Value::is_object) {
+            let text = format!("Invalid params: _meta must have \"{}\", an object", meta::CAPABILITIES);
+            return error_response(id, codes::INVALID_PARAMS, text);
+        }
+        let mut answer = match method {
+            "server/discover" => {
+                let mut result = json!({
+                    "supportedVersions": all_versions(),
+                    "capabilities": { "tools": {} },
+                    "ttlMs": LIST_TTL_MS,
+                    "cacheScope": "public",
+                });
+                if let Some(text) = &self.info.instructions {
+                    result["instructions"] = Value::String(text.clone());
+                }
+                result_response(id, result)
+            }
+            "tools/list" => {
+                result_response(id, json!({ "tools": host.list_tools(), "ttlMs": LIST_TTL_MS, "cacheScope": "public" }))
+            }
+            "tools/call" => self.call(id, params, MODERN_VERSION, host),
+            other => error_response(id, codes::METHOD_NOT_FOUND, format!("Method not found: {other}")),
+        };
+        if let Some(result) = answer.get_mut("result") {
+            result["resultType"] = json!("complete");
+            result["_meta"] = json!({ meta::SERVER: self.server_info(MODERN_VERSION) });
+        }
+        answer
+    }
+
+    fn server_info(&self, version: &str) -> Value {
+        let mut info = json!({ "name": self.info.name, "version": self.info.version });
+        if has_structured_content(version) {
+            info["title"] = Value::String(self.info.title.clone());
+        }
+        info
     }
 
     fn initialize(&mut self, id: Value, params: &Value) -> Value {
@@ -345,14 +417,10 @@ impl Session {
         };
         let version = negotiate_version(Some(requested));
         self.version = Some(version);
-        let mut server_info = json!({ "name": self.info.name, "version": self.info.version });
-        if has_structured_content(version) {
-            server_info["title"] = Value::String(self.info.title.clone());
-        }
         let mut result = json!({
             "protocolVersion": version,
             "capabilities": { "tools": { "listChanged": false } },
-            "serverInfo": server_info,
+            "serverInfo": self.server_info(version),
         });
         if let Some(text) = &self.info.instructions {
             result["instructions"] = Value::String(text.clone());
@@ -360,7 +428,7 @@ impl Session {
         result_response(id, result)
     }
 
-    fn call(&mut self, id: Value, params: &Value, host: &mut dyn ToolHost) -> Value {
+    fn call(&mut self, id: Value, params: &Value, version: &'static str, host: &mut dyn ToolHost) -> Value {
         let Some(name) = params.get("name").and_then(Value::as_str) else {
             return error_response(id, codes::INVALID_PARAMS, "Invalid params: name is required");
         };
@@ -368,13 +436,9 @@ impl Session {
             None | Some(Value::Null) => Value::Object(Map::new()),
             Some(Value::Object(m)) => Value::Object(m.clone()),
             Some(_) => {
-                return result_response(
-                    id,
-                    ToolResult::error("arguments must be a JSON object").to_value(self.version()),
-                );
+                return result_response(id, ToolResult::error("arguments must be a JSON object").to_value(version));
             }
         };
-        let version = self.version();
         match host.call_tool(name, arguments, version) {
             Some(result) => result_response(id, result.to_value(version)),
             None => error_response(id, codes::INVALID_PARAMS, format!("Unknown tool: {name}")),
@@ -484,11 +548,68 @@ mod tests {
         assert_eq!(r["result"]["isError"], true);
         let r = ask(&mut s, r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{}}"#);
         assert_eq!(r["error"]["code"], codes::INVALID_PARAMS);
-        for method in ["server/discover", "resources/list", "prompts/list", "whatever"] {
+        for method in ["resources/list", "prompts/list", "whatever"] {
             let r = ask(&mut s, &format!(r#"{{"jsonrpc":"2.0","id":8,"method":"{method}"}}"#));
             assert_eq!(r["error"]["code"], codes::METHOD_NOT_FOUND, "{method}");
             assert_eq!(r["id"], 8);
         }
+    }
+
+    fn modern(method: &str, version: &str, mut params: Value) -> String {
+        params["_meta"] = json!({
+            "io.modelcontextprotocol/protocolVersion": version,
+            "io.modelcontextprotocol/clientCapabilities": {},
+        });
+        json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string()
+    }
+
+    #[test]
+    fn the_revision_without_a_handshake_is_served() {
+        let mut s = session();
+        for method in ["server/discover", "tools/list", "tools/call"] {
+            let r = ask(&mut s, &modern(method, MODERN_VERSION, json!({ "name": "echo", "arguments": { "a": 1 } })));
+            let result = &r["result"];
+            assert_eq!(result["resultType"], "complete", "{method}");
+            assert_eq!(result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "hammer-pro", "{method}");
+            match method {
+                "server/discover" => {
+                    assert_eq!(result["supportedVersions"][0], MODERN_VERSION);
+                    assert_eq!(result["supportedVersions"][1], LATEST_VERSION);
+                    assert!(result["capabilities"]["tools"].is_object());
+                    assert!(result["instructions"].as_str().is_some_and(|t| t.contains("Hammer Pro")));
+                }
+                "tools/list" => {
+                    assert_eq!(result["tools"][0]["name"], "echo");
+                    assert!(result["ttlMs"].is_u64());
+                    assert_eq!(result["cacheScope"], "public");
+                }
+                _ => assert_eq!(result["structuredContent"]["a"], 1),
+            }
+        }
+        let r = ask(&mut s, &modern("tools/call", MODERN_VERSION, json!({ "name": "fail" })));
+        assert_eq!(r["result"]["isError"], true);
+        let r = ask(&mut s, &modern("ping", MODERN_VERSION, json!({})));
+        assert_eq!(r["error"]["code"], codes::METHOD_NOT_FOUND);
+    }
+
+    #[test]
+    fn a_modern_request_must_say_what_it_speaks() {
+        let mut s = session();
+        let r = ask(&mut s, &modern("tools/list", "2099-01-01", json!({})));
+        assert_eq!(r["error"]["code"], codes::UNSUPPORTED_VERSION);
+        assert_eq!(r["error"]["data"]["requested"], "2099-01-01");
+        assert_eq!(r["error"]["data"]["supported"][0], MODERN_VERSION);
+        for params in [
+            r#"{}"#,
+            r#"{"_meta":{"io.modelcontextprotocol/protocolVersion":7}}"#,
+            r#"{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}"#,
+        ] {
+            let text = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{params}}}"#);
+            assert_eq!(ask(&mut s, &text)["error"]["code"], codes::INVALID_PARAMS, "{params}");
+        }
+        // A client of an older revision may put other things in _meta.
+        let r = ask(&mut s, r#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"progressToken":1}}}"#);
+        assert!(r["result"].get("resultType").is_none());
     }
 
     #[test]
@@ -525,12 +646,14 @@ mod tests {
         assert!(r.to_value("2025-06-18").get("structuredContent").is_some());
         assert!(r.to_value("2025-11-25").get("structuredContent").is_some());
         assert!(r.to_value("2025-03-26").get("structuredContent").is_none());
-        let png = ToolResult::png(&[1, 2, 3], "shot");
+        let png = ToolResult::picture(&[1, 2, 3], "shot");
         let v = png.to_value(LATEST_VERSION);
         assert_eq!(v["content"][0]["type"], "image");
         assert_eq!(v["content"][0]["mimeType"], "image/png");
         assert_eq!(v["content"][0]["data"], "AQID");
         assert_eq!(ToolResult::from_value(&v), Some(png));
+        let jpeg = ToolResult::picture(&[0xFF, 0xD8, 0xFF, 0xE0], "shot").to_value(LATEST_VERSION);
+        assert_eq!(jpeg["content"][0]["mimeType"], "image/jpeg");
     }
 
     #[test]

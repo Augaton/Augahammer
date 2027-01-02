@@ -186,8 +186,8 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
         name: "create_brush",
         title: "Create a brush",
         description: "Create a brush of a shape (block, cylinder, arch, stairs, ramp, doorway...) filling a box, with a \
-            material. With entity_class the brushes become a brush entity (func_detail, trigger_multiple...). The \
-            new objects become the selection. One undo step.",
+            material. A water material makes water. With entity_class the brushes become a brush \
+            entity (func_detail, trigger_multiple...). The new objects become the selection. One undo step.",
         kind: ToolKind::Edit,
         schema: || {
             object(
@@ -208,7 +208,7 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
         name: "apply_material",
         title: "Apply a material",
         description: "Apply a material to every face of objects, or to single faces (solid id and side index, as \
-            listed by list_solids). One undo step.",
+            listed by list_solids). One undo step. fit_texture then shows it once per face.",
         kind: ToolKind::Edit,
         schema: || {
             object(
@@ -444,10 +444,10 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "screenshot_view",
         title: "Screenshot of a view",
-        description: "Render the 3D view or a 2D view (top, front, side) with the current cameras and return it as a \
-            PNG image. The 2D logical view (the I/O schematic a quadrant can show) is not a render: look at it \
-            with screenshot_window. While show_visleaves is on, the visleaves and portals of the last analysis \
-            are drawn too (and the selected finding of the Optimize the map window).",
+        description: "Render the 3D view or a 2D view (top, front, side) with the current cameras and return it as an \
+            image. The 2D logical view (the I/O schematic a quadrant can show) is not a render: look at it \
+            with screenshot_window. With show_visleaves on, the visleaves and portals of the last analysis are \
+            drawn too.",
         kind: ToolKind::Read,
         schema: || {
             object(

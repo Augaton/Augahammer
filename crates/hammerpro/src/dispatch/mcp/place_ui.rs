@@ -456,7 +456,7 @@ pub(crate) fn sheet_job_selection(state: &AppState, width: u32, height: u32) -> 
 
 pub(crate) fn sheet_job_model(state: &AppState, path: &str, width: u32, height: u32) -> SheetJob {
     let p = path.trim().replace('\\', "/").to_ascii_lowercase();
-    let objs = vec![tp::model_obj(&p, DVec3::ZERO, DVec3::ZERO, 1.0, 0, "prop_static")];
+    let objs = vec![tp::model_obj(&p, DVec3::ZERO, DVec3::ZERO, 1.0, 0, tp::class_of(state, &p))];
     let label = p.to_ascii_uppercase();
     sheet_job(state, objs, label, width, height)
 }

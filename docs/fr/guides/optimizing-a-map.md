@@ -95,7 +95,7 @@ Les vérifications :
 | Visleaves | Le PVS moyen et maximal, les pires visleaves (le plus de leaves visibles, de triangles dessinés), les visleaves minuscules fragmentées, le coût de VVIS. |
 | func_detail | Les brushes du monde qui devraient être func_detail : petits brushes, marches, moulures, piliers, gravats et formes complexes qui ne font pas partie de la coque. Ils sont vérifiés avec la détection de fuites : les convertir n'ouvre jamais la map. |
 | Hints | Des plans de hint trouvés à partir des portails (haut des portes, bords des ouvertures dans les angles), chacun mesuré en compilant la map avec : seuls ceux qui réduisent le PVS sont listés, avec le gain. |
-| Areaportals | Chaque areaportal : un seul brush, fin, ouverture étroite, scellé sur les quatre côtés, ne touchant pas un autre, lien et état de départ de la porte, séparant vraiment deux zones. Les portes sans areaportal et les ouvertures sans porte qui sont le seul passage entre deux groupes de visleaves reçoivent un areaportal suggéré, ajusté à l'ouverture. |
+| Areaportals | Chaque areaportal : un seul brush, fin, ouverture étroite, scellé sur les quatre côtés, ne touchant pas un autre, lien et état de départ de la porte, séparant vraiment deux zones. Les portes sans areaportal et les ouvertures sans porte qui sont le seul passage entre deux groupes de visleaves reçoivent un areaportal suggéré, ajusté à l'ouverture. Celui d'une porte n'est proposé que si une compilation d'essai confirme qu'il sépare deux zones : une pièce dont la fenêtre donne sur la même rue que sa porte n'en reçoit pas. |
 | Lumières | Lumières flottantes, lampes sans lumière, lumières bloquées, lampes du même modèle avec des lumières différentes, lumières redondantes, spots dirigés dans les murs, trop de lumières commutables, light_environment manquant, valeurs d'atténuation incorrectes. |
 | Cubemaps | Pièces avec des matériaux réfléchissants et aucun cubemap qui les voit, faces qui prennent le cubemap d'une autre pièce ou derrière un mur, faces loin de leur cubemap, cubemaps dans des brushes, dans le vide, au ras du sol, trop proches, trop grands ou trop petits, trop de cubemaps. Les corrections se placent avec l'[outil Cubemaps](../features/cubemaps.md). |
 | Overlays | Overlays sur plus de 16 faces de brush (au delà de 64 le moteur les refuse) et overlays qui listent des faces que leur rectangle ne touche pas. **Corriger** et **Corriger tous les overlays** rognent les listes de faces et découpent les overlays au delà de la limite. |
@@ -146,7 +146,7 @@ Dans les deux pièces, 8 brushes sont devenus un func_detail, 3 brushes hint mes
 
 **La fenêtre dit que la map fuit.** Corrigez d'abord la fuite : sans coque étanche il n'y a pas de visibilité, donc rien d'autre ne peut être mesuré. Voir [Fuites et pointfiles](../features/leaks-pointfiles.md).
 
-**Pourquoi un brush n'est-il pas proposé en func_detail ?** Il fait partie de la coque (il touche l'extérieur), il est trop grand, il n'est pas fait de matériaux étanches, ou le transformer en func_detail ouvrirait la map.
+**Pourquoi un brush n'est-il pas proposé en func_detail ?** Il fait partie de la coque (il touche l'extérieur), c'est un morceau de mur, de sol ou de plafond (à côté d'une porte ou d'une fenêtre, par exemple), il est trop grand, il n'est pas fait de matériaux étanches, ou le transformer en func_detail ouvrirait la map.
 
 **Pourquoi si peu de suggestions de hint ?** Seuls les hints qui réduisent le PVS quand la map est compilée avec sont listés. Beaucoup de maps n'en ont besoin d'aucun.
 

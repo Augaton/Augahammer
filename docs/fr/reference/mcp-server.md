@@ -18,7 +18,7 @@ Fenêtre Hammer Pro avec MCP actif   exécute les outils sur la map qu'elle affi
 - Une fois installée, l'application d'IA lance elle-même `hammerpro.exe --mcp`. Ce processus n'ouvre aucune fenêtre : il transmet les appels d'outils à une fenêtre Hammer Pro dont le serveur est actif.
 - Quand aucune fenêtre n'a MCP actif, l'IA voit quand même les outils, et chaque outil répond qu'il faut ouvrir Hammer Pro et activer MCP.
 - Les appels d'outils s'exécutent sur le fil de l'éditeur, entre deux images, comme un de vos clics. Le pont attend une réponse jusqu'à 150 secondes.
-- Le pont parle les versions 2025-11-25, 2025-06-18, 2025-03-26 et 2024-11-05 du protocole MCP (JSON-RPC 2.0 sur stdio).
+- Le pont parle les versions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26 et 2024-11-05 du protocole MCP (JSON-RPC 2.0 sur stdio).
 
 ## La pastille MCP
 
@@ -123,8 +123,8 @@ Chaque caractère lu par une application d'IA compte dans ses limites, et les d�
 
 | Outil | Rôle |
 |---|---|
-| `find_tools` | Cherche les outils par mots (`query`), donne les arguments de ceux à utiliser (`names`), ou liste une catégorie (`category`). Sans argument : les catégories. |
-| `run_read` | Lance jusqu'à 50 appels d'un coup, uniquement d'outils qui lisent. Votre application d'IA peut l'autoriser sans demander à chaque fois : il refuse tout outil qui modifie quelque chose. |
+| `find_tools` | Cherche les outils par mots (`query`), donne les arguments de ceux à utiliser avec un appel qui marche (`names`), ou liste une catégorie (`category`). Sans argument : les catégories. |
+| `run_read` | Lance jusqu'à 50 appels d'un coup, uniquement d'outils qui lisent. Votre application d'IA peut l'autoriser sans demander à chaque fois : il refuse tout outil qui modifie quelque chose. Un outil qui ne modifie la map que sur demande (le `fix` de `check_areaportals`, le `apply` de `optimize_map`) y est accepté pour son seul rapport. |
 | `run_edit` | Lance jusqu'à 50 appels de n'importe quel outil d'un coup, dans l'ordre. |
 
 Un appel du groupe peut reprendre la réponse d'un appel précédent (`"$1.id"` est le `id` de la réponse de l'appel 1), et `fields` ne garde que les parties utiles d'une réponse :
@@ -139,6 +139,8 @@ Un appel du groupe peut reprendre la réponse d'un appel précédent (`"$1.id"` 
 
 Un groupe s'arrête à la première erreur et indique combien d'appels n'ont pas été lancés. Chaque modification garde sa propre étape d'annulation.
 
+Un outil refuse un argument faux même s'il n'en a pas l'usage, et `ignored_arguments` dans une réponse nomme les arguments justes qui n'ont rien changé (un espacement donné avec des emplacements exacts, par exemple).
+
 Les réponses sont courtes elles aussi : envoyées une seule fois, sans indentation, longues décimales arrondies, listes d'objets semblables sous la forme d'une ligne de noms (`cols`) et de lignes de valeurs (`rows`). Une réponse de plus de 24 000 caractères est coupée et indique ce qui l'a été ; `max_chars` change cette limite pour un groupe.
 
 Pour une application qui a besoin de la liste complète et des réponses entières, donnez à la variable d'environnement `HAMMERPRO_MCP_TOOLS` la valeur `full` dans sa configuration.
@@ -151,7 +153,7 @@ Une IA connaît beaucoup de choses sur le mapping, mais elle ne voit pas la map 
 |---|---|
 | `mapping_guide` | Des sujets courts, lus au moment utile : l'ordre du travail, les tailles du joueur et des pièces, les matériaux, les valeurs et couleurs de lumière, le détail, les extérieurs, le son, le jeu, l'optimisation, des styles tout prêts, les bâtiments modernes et propres, les cavernes. Il dit aussi quels matériaux et modèles cités manquent dans votre contenu. |
 | `browse_assets` | Une image avec beaucoup de matériaux ou de modèles numérotés, avec leur taille : l'IA choisit avec ses yeux, pas d'après un nom. Une flèche montre dans quel sens chaque modèle est tourné, et la réponse donne l'avant des sièges, des écrans et des meubles quand il a pu être trouvé. |
-| `build_layout` | Des pièces entières à partir d'un plan : murs, sols et plafonds étanches avec leurs matériaux, portes, fenêtres, arches, cadres, plinthes et corniches, sans trou ni chevauchement, en une seule étape d'annulation. Avec un extérieur, les pièces deviennent un bâtiment avec ses façades et son toit, sur un sol et sous le ciel, avec des collines autour de sa cour si on le veut. Une pièce peut aussi devenir une caverne : une roche naturelle pousse depuis ses murs et laisse libres les pièces qui y mènent. |
+| `build_layout` | Des pièces entières à partir d'un plan : murs, sols et plafonds étanches avec leurs matériaux, portes, fenêtres avec leurs vitres, arches, cadres, plinthes et corniches, sans trou ni chevauchement, en une seule étape d'annulation. Avec un extérieur, les pièces deviennent un bâtiment avec ses façades et son toit, sur un sol et sous le ciel, avec des collines autour de sa cour si on le veut. Une pièce peut aussi devenir une caverne : une roche naturelle pousse depuis ses murs et laisse libres les pièces qui y mènent. |
 | `create_surface` | Des matériaux propres et réalistes fabriqués sans aucune image : béton, panneaux muraux, sols en résine, dalles de plafond, tôle antidérapante, métal peint, bandes de danger, dans la couleur voulue, avec relief et reflets. Ils vont dans un dossier de textures personnalisé avec leur graphe de shader, que l'éditeur de shaders ouvre. |
 | `create_sign` | Un panneau avec du texte dans n'importe quelle langue, un style, un symbole et une bande, dessiné en texture et accroché au mur. Il fait aussi des écrans qui brillent d'eux-mêmes. |
 | `build_object` | Un objet fait de nombreux petits brushes, et ses copies : poutres, cylindres, garde-corps, pylônes en treillis, bureaux, armoires, étagères, vitrines. |
@@ -160,7 +162,7 @@ Une IA connaît beaucoup de choses sur le mapping, mais elle ne voit pas la map 
 | `add_ambience` | Le son d'une pièce ou d'une rue, en un seul appel : une ambiance choisie par son caractère (office, laboratory, machines, cave, street, forest...) parmi les soundscapes que le jeu possède vraiment, posée là où les joueurs l'entendent, et les bruits de ce qui s'y trouve : néons, ventilateurs, machines, eau, feu... La réponse dit quelle part de la pièce l'entend. |
 | `look_around` | Une image avec plusieurs vues numérotées de la map, prises là où un joueur peut se tenir, et le plan vu de dessus. L'outil attend les textures et ne montre que ce que le jeu montre : ni icônes, ni sélection. |
 | `what_is_at` | Quel objet, face, matériau ou modèle montre un point d'une de ces images, pour corriger ce que l'IA voit sans le chercher. |
-| `review_map` | Relit la map comme un mappeur expérimenté : textures dev ou nodraw visibles, textures étirées, endroits sombres ou éclairés partout pareil, lumières sans lampe, props que le compilateur supprimerait, murs nus, sols vides, plafonds bas, sons ou reflets manquants... avec les endroits, les ids et quoi faire. |
+| `review_map` | Relit la map comme un mappeur expérimenté : textures dev ou nodraw visibles, textures étirées, endroits sombres ou éclairés partout pareil, lumières sans lampe, props que le compilateur supprimerait, ombres qui ne suivent pas le soleil, props trop grands dans la 3D skybox, murs nus, sols vides, plafonds bas, sons ou reflets manquants... avec les endroits, les ids et quoi faire. |
 
 Vous n'avez pas à nommer ces outils : l'IA reçoit la consigne de travailler dans cet ordre. Demandez un lieu avec un usage, une ambiance et une heure (« l'accueil d'un hôpital abandonné, de nuit, une seule lampe au-dessus du comptoir »), puis demandez-lui de regarder et d'améliorer encore : chaque passage rend la map meilleure.
 

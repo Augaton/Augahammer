@@ -744,7 +744,7 @@ fn apply_options(state: &AppState, s: &mut CompileSettings, a: &Args<'_>, like_w
             s.build_cubemaps = hp_app::settings::CubemapBuildSetting::parse(&v).unwrap_or_default();
         }
     }
-    match a.map.get("parallax_cubemaps") {
+    match a.raw("parallax_cubemaps") {
         Some(serde_json::Value::Bool(b)) => {
             s.parallax_cubemaps =
                 if *b { hp_app::settings::CubemapBuildSetting::On } else { hp_app::settings::CubemapBuildSetting::Off };
@@ -1286,9 +1286,12 @@ fn get_leak(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
             "path": p.points.iter().take(max).map(|x| v3(*x)).collect::<Vec<_>>(),
         })
     });
-    Ok(ToolResult::json(
-        json!({ "checking": h.leak_checking, "instant_check": instant, "compile_pointfile": pointfile }),
-    ))
+    let mut out = json!({ "checking": h.leak_checking, "instant_check": instant, "compile_pointfile": pointfile });
+    let portal = |e: &hp_vmf::Entity| hp_editor::optimize::areaportals::is_portal_class(&e.classname);
+    if state.doc.scene().entities().values().any(|n| portal(&n.entity)) {
+        out["note"] = json!("the instant check leaves the areaportals out: check_areaportals tells theirs");
+    }
+    Ok(ToolResult::json(out))
 }
 
 fn load_pointfile(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
@@ -1595,7 +1598,7 @@ fn get_lighting_status(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
         "budget": l.budget.as_ref().map(|b| json!({
             "faces": b.faces, "luxels": b.luxels, "bytes": b.bytes, "limit": b.limit,
             "tiny_faces": b.tiny_faces, "wide_faces": b.wide_faces, "oversized_displacements": b.oversized_displacements,
-            "top": b.top.iter().take(20).map(|e| json!({ "face": { "solid": e.solid, "side": e.side }, "bytes": e.bytes, "scale": e.scale, "luxels": e.dims, "displacement": e.displacement })).collect::<Vec<_>>(),
+            "top": b.top.iter().take(5).map(|e| json!({ "face": { "solid": e.solid, "side": e.side }, "bytes": e.bytes, "scale": e.scale, "luxels": e.dims, "displacement": e.displacement })).collect::<Vec<_>>(),
         })),
     })))
 }

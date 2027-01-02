@@ -39,6 +39,7 @@ macro_rules! eprint {
 pub mod b64;
 pub mod bridge;
 pub mod compact;
+pub mod examples;
 pub mod install;
 pub mod protocol;
 pub mod registry;

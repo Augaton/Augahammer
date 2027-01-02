@@ -5,7 +5,7 @@ use hp_ui_mapping::propper::combine::{CombineSettings, plan, summary};
 use serde_json::{Value, json};
 
 use super::semantic::*;
-use super::tools::{ApplyFn, Args, MAX_NAME, Outcome, R, Worker, encode_png};
+use super::tools::{ApplyFn, Args, MAX_NAME, Outcome, R, Worker, encode_picture};
 
 domain! { "props";
     combine_props: Edit, "Combine props",
@@ -415,8 +415,8 @@ fn preview_prop_lods(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         let mut result = ToolResult::json(body.clone());
         if image {
             let sheet = lod_sheet(&levels, size);
-            match encode_png(sheet.width, sheet.height, sheet.rgba) {
-                Ok(png) => result.content.extend(ToolResult::png(&png, "levels of detail, LOD 0 first").content),
+            match encode_picture(sheet.width, sheet.height, sheet.rgba) {
+                Ok(png) => result.content.extend(ToolResult::picture(&png, "levels of detail, LOD 0 first").content),
                 Err(e) => return ToolResult::error(format!("preview_prop_lods: {e}")),
             }
         }
@@ -589,9 +589,9 @@ fn preview_collision(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         let mut result = ToolResult::json(body.clone());
         if image {
             let sheet = collision_sheet(&tris, &pieces, size, format!("{} PIECES", pieces.len()));
-            match encode_png(sheet.width, sheet.height, sheet.rgba) {
+            match encode_picture(sheet.width, sheet.height, sheet.rgba) {
                 Ok(png) => {
-                    result.content.extend(ToolResult::png(&png, "collision pieces in color over the mesh").content)
+                    result.content.extend(ToolResult::picture(&png, "collision pieces in color over the mesh").content)
                 }
                 Err(e) => return ToolResult::error(format!("preview_collision: {e}")),
             }

@@ -1284,9 +1284,10 @@ work only for operations that deserve a semantic tool. To add one:
 
 Tests check every tool has a schema and an implementation, that failing
 calls leave no undo step, that undo labels are translated, and
-`harness.rs` calls every tool through the protocol with its example (from
-`get_capabilities`; add one to `EXAMPLES` of `tools_help.rs` when the one
-built from the schema is not useful) and with invalid arguments.
+`harness.rs` calls every tool through the protocol with its example (a line
+of `crates/hp-mcp/src/examples.txt`, needed as soon as an argument is) and
+with invalid arguments. Every example also runs on the small map that
+`examples_map.txt` builds: use the ids of its objects.
 
 Actions that close the app, publish, start the game or a program, or show
 a file dialog are listed in `NEEDS_CONFIRM` of `tools_actions.rs`: add new

@@ -568,6 +568,7 @@ mod tests {
 
     #[test]
     fn every_refusal_has_a_clean_translated_text() {
+        let _lang = hp_app::testing::lang_lock();
         assert!(hp_app::i18n::lint_table(super::TR).is_empty());
         hp_app::i18n::register(super::TR);
         for refusal in Refusal::ALL {

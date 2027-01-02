@@ -8,7 +8,7 @@ use hp_ui_lab::particle_editor::{EditorSession, PreviewOptions};
 use serde_json::{Value, json};
 
 use super::semantic::*;
-use super::tools::{AppFn, Args, Outcome, R, edit, encode_png};
+use super::tools::{AppFn, Args, Outcome, R, edit, encode_picture};
 
 const CATEGORIES: &[&str] = &["emitters", "initializers", "operators", "forces", "constraints", "renderers"];
 const TYPES: &[&str] = &[
@@ -90,7 +90,7 @@ domain! { "particle editor";
             "restart": boolean("Restart preview from its initial state."),
         }, ["op"];
     capture_particle_preview: Read, "Capture the particle editor preview",
-        "PNG of the particle editor's shared 3D renderer output. Open the editor and allow a frame to render before capture (particle_editor op show, then wait_frames). Includes the current simulation, camera, materials and grid.",
+        "A picture of the particle editor's shared 3D renderer output. Open the editor and allow a frame to render before capture (particle_editor op show, then wait_frames). Includes the current simulation, camera, materials and grid.",
         {}, [];
 }
 
@@ -128,8 +128,8 @@ fn capture_particle_preview(_state: &mut AppState, _a: &Args<'_>) -> R<Outcome> 
                 .renderer
                 .read_view_rgba8(hp_ui_lab::particle_editor::EDITOR_VIEW_ID)
                 .map_err(|e| format!("the particle preview has not rendered yet: {e}"))?;
-            let png = encode_png(w, h, pixels)?;
-            Ok::<_, String>(ToolResult::png(&png, format!("Particle editor preview, {w}x{h}")))
+            let png = encode_picture(w, h, pixels)?;
+            Ok::<_, String>(ToolResult::picture(&png, format!("Particle editor preview, {w}x{h}")))
         })();
         result.unwrap_or_else(ToolResult::error)
     }))))
@@ -137,7 +137,7 @@ fn capture_particle_preview(_state: &mut AppState, _a: &Args<'_>) -> R<Outcome> 
 
 fn particle_editor(_state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     validate_editor_arguments(a)?;
-    let values = Value::Object(a.map.clone());
+    let values = Value::Object(a.whole().clone());
     Ok(Outcome::AppFn(AppFn(Box::new(move |app, ctx| {
         app.flush_particle_edits();
         let handle = app.pkg.lab.particle_editor.clone();

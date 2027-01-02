@@ -95,7 +95,7 @@ The checks:
 | Visleaves | The average and largest PVS, the worst visleaves (most visible leaves, triangles drawn), tiny fragmented visleaves, the VVIS cost. |
 | func_detail | World brushes that should be func_detail: small brushes, stair steps, trims, pillars, rubble and complex shapes that are not part of the hull. They are verified with the leak check, so converting them never opens the map. |
 | Hints | Hint planes found from the portals (top of doorways, edges of openings at corners), each measured by compiling the map with it: only those that lower the PVS are listed, with the gain. |
-| Areaportals | Every areaportal: one brush, thin, narrow opening, sealed on all four sides, not touching another, door link and start state, really separating two areas. Doors without areaportal and doorless openings that are the only way between two groups of visleaves get a suggested areaportal fitted to the opening. |
+| Areaportals | Every areaportal: one brush, thin, narrow opening, sealed on all four sides, not touching another, door link and start state, really separating two areas. Doors without areaportal and doorless openings that are the only way between two groups of visleaves get a suggested areaportal fitted to the opening. The one of a door is offered only when a test compile confirms that it separates two areas: a room whose window gives on the same street as its door gets none. |
 | Lights | Floating lights, lamps without light, blocked lights, lamps of the same model with different lights, redundant lights, spot lights aimed into walls, too many switchable lights, a missing light_environment, broken falloff values. |
 | Cubemaps | Rooms with reflective materials and no cubemap that sees them, faces taking the cubemap of another room or one behind a wall, faces far from their cubemap, cubemaps inside brushes, in the void, at floor level, too close together, too big or too small, too many cubemaps. Fixes are placed with the [Cubemaps tool](../features/cubemaps.md). |
 | Overlays | Overlays on more than 16 brush faces (more than 64 is refused by the engine) and overlays listing faces their rectangle does not touch. **Fix** and **Fix all overlays** trim the face lists and split the overlays over the limit. |
@@ -146,7 +146,7 @@ In the two rooms, 8 brushes became one func_detail, 3 measured hint brushes were
 
 **The window says the map leaks.** Fix the leak first: without a sealed hull there is no visibility, so nothing else can be measured. See [Leaks and pointfiles](../features/leaks-pointfiles.md).
 
-**Why is a brush not offered as func_detail?** It is part of the hull (it touches the outside), it is too big, it is not made of sealing materials, or turning it into func_detail would open the map.
+**Why is a brush not offered as func_detail?** It is part of the hull (it touches the outside), it is a piece of a wall, a floor or a ceiling (beside a door or a window, for example), it is too big, it is not made of sealing materials, or turning it into func_detail would open the map.
 
 **Why so few hint suggestions?** Only hints that lower the PVS when the map is compiled with them are listed. Many maps need none.
 

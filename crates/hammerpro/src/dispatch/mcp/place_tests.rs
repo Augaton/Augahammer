@@ -199,6 +199,35 @@ fn brushes_and_displacements_move_too() {
 }
 
 #[test]
+fn water_is_a_surface_to_look_at_not_to_stand_on() {
+    let m = "models/hp_test/water_crate.mdl";
+    pin_shape(m, 0, crate_shape(m));
+    let mut s = hp_app::testing::test_state();
+    let water = "nature/water_canals_water001";
+    let r = ok(&mut s, "create_brush", json!({ "min": [0, 0, 0], "max": [256, 256, 40], "material": water }));
+    assert!(r["note"].as_str().is_some_and(|n| n.contains("nodraw")), "{r}");
+    let id = r["solid_ids"][0].as_u64().unwrap() as u32;
+    let faces: Vec<_> = {
+        let n = s.doc.scene().solid(id).unwrap();
+        n.geom.faces.iter().map(|f| (f.plane.normal.z > 0.7, n.solid.sides[f.side_index].material.clone())).collect()
+    };
+    assert_eq!(faces.len(), 6);
+    for (top, material) in faces {
+        assert!(material.eq_ignore_ascii_case(if top { water } else { "tools/toolsnodraw" }), "{top} {material}");
+    }
+    ok(&mut s, "create_brush", json!({ "min": [0, 0, -16], "max": [256, 256, 0], "material": "dev/f" }));
+    let r = ok(&mut s, "place_object", json!({ "model": m, "position": [128, 128, 64] }));
+    assert!(near(origin(&s, r["id"].as_u64().unwrap()).z, 3.0), "on the bed, not on the surface: {r}");
+    assert!(r.to_string().contains("surface is at z 40"), "{r}");
+    let id = r["id"].as_u64().unwrap();
+    for (z, floats) in [(41.0, 0), (30.0, 0), (80.0, 1)] {
+        ok(&mut s, "place_object", json!({ "ids": [id], "mode": "at", "anchor": "origin", "position": [128, 128, z] }));
+        let r = ok(&mut s, "find_floating_objects", json!({}));
+        assert_eq!(r["floating_total"], floats, "at {z}: {r}");
+    }
+}
+
+#[test]
 fn place_modes_touch_exactly() {
     let m = "models/hp_test/place_crate.mdl";
     let lamp = "models/hp_test/place_lamp.mdl";

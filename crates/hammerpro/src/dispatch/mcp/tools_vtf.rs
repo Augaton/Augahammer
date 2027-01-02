@@ -11,7 +11,7 @@ use hp_vtf::{EncodeQuality, ImageFormat, MipFilter, VtfDocument, flags};
 use serde_json::{Value, json};
 
 use super::semantic::*;
-use super::tools::{ApplyFn, Args, MAX_NAME, Outcome, R, Worker, encode_png};
+use super::tools::{ApplyFn, Args, MAX_NAME, Outcome, R, Worker, encode_picture};
 use super::tools_assets::{custom_dirs, inside};
 
 type RunOut = (Value, Option<(PathBuf, String, bool, bool)>);
@@ -37,7 +37,7 @@ domain! { "vtf textures";
             "file": string("A .vtf file: absolute, or relative to the map folder."),
         }, [];
     preview_vtf: Read, "VTF image view",
-        "A PNG image of a VTF texture as the VTF editor shows it: choose the mip level, frame, cubemap face, volume \
+        "An image of a VTF texture as the VTF editor shows it: choose the mip level, frame, cubemap face, volume \
         slice and the channels (rgba, rgb, r, g, b, a: a alone is shown as grayscale). The long edge is cut to size \
         pixels.",
         {
@@ -313,8 +313,8 @@ fn preview_vtf(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     } else {
         shown
     };
-    let png = encode_png(shown.width, shown.height, shown.pixels)?;
-    Ok(ToolResult::png(&png, format!("{}x{} mip {mip} frame {frame} face {face}", w, h)))
+    let png = encode_picture(shown.width, shown.height, shown.pixels)?;
+    Ok(ToolResult::picture(&png, format!("{}x{} mip {mip} frame {frame} face {face}", w, h)))
 }
 
 fn export_vtf(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {

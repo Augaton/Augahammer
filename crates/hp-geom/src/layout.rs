@@ -9,6 +9,8 @@ use crate::{Aabb, GeomError, Plane, face_axes, hull_solid};
 const NODRAW: &str = "tools/toolsnodraw";
 const SKY: &str = "tools/toolsskybox";
 const MAX_CELLS: usize = 6_000_000;
+/// Thickness of a pane.
+const GLASS: f64 = 2.0;
 const ARCH_SEGMENTS: usize = 8;
 /// Shifts repeat with the texture: every size used by the engine divides this.
 const SHIFT_PERIOD: f64 = 4096.0;
@@ -74,6 +76,8 @@ pub struct Opening {
     pub arch: bool,
     pub reveal: String,
     pub frame: Option<Board>,
+    /// The material of the pane that closes it.
+    pub glass: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -93,6 +97,8 @@ pub struct LayoutBrushes {
     pub frames: Vec<Vec<Side>>,
     /// Baseboards and crown mouldings.
     pub trims: Vec<Vec<Side>>,
+    /// The panes of the windows.
+    pub glass: Vec<Vec<Side>>,
 }
 
 const DIRS: [DVec3; 6] = [DVec3::NEG_X, DVec3::X, DVec3::NEG_Y, DVec3::Y, DVec3::NEG_Z, DVec3::Z];
@@ -436,6 +442,9 @@ impl Layout {
             if let Some(f) = &o.frame {
                 self.frame(o, f, &mut out)?;
             }
+            if let Some(g) = &o.glass {
+                self.pane(o, g, &mut out)?;
+            }
         }
         Ok(out)
     }
@@ -582,6 +591,23 @@ impl Layout {
         Ok(())
     }
 
+    /// A thin pane in the middle of the wall. Only its two large faces are drawn.
+    fn pane(&self, o: &Opening, glass: &str, out: &mut LayoutBrushes) -> Result<(), GeomError> {
+        let (j, k) = (1 - o.axis, o.axis);
+        let (lo, hi, bottom, top) = (o.air.min[j], o.air.max[j], o.air.min.z, o.air.max.z);
+        let mut across = vec![DVec2::new(lo, bottom), DVec2::new(hi, bottom)];
+        if o.arch {
+            across.extend(Self::curve(o, 0.0));
+        } else {
+            across.extend([DVec2::new(hi, top), DVec2::new(lo, top)]);
+        }
+        let (mid, half) = (o.air.center()[k], (o.air.size()[k] / 2.0).min(GLASS / 2.0));
+        out.glass.push(solid(&wall_prism(k, &across, mid - half, mid + half), self.tex_scale, |n| {
+            (n[k].abs() > 0.999).then(|| (glass.to_owned(), o.air.min))
+        })?);
+        Ok(())
+    }
+
     fn frame(&self, o: &Opening, f: &Board, out: &mut LayoutBrushes) -> Result<(), GeomError> {
         let j = 1 - o.axis;
         let (lo, hi, bottom, top) = (o.air.min[j], o.air.max[j], o.air.min.z, o.air.max.z);
@@ -662,6 +688,7 @@ mod tests {
             arch: false,
             reveal: "door/reveal".to_owned(),
             frame: None,
+            glass: None,
         }
     }
 
@@ -879,6 +906,29 @@ mod tests {
                     assert!(holding(&all, p) <= 1, "{p}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_pane_closes_its_window() {
+        let glass = || Some("glass/pane".to_owned());
+        let mut l = two_rooms();
+        l.openings = vec![
+            Opening { glass: glass(), ..door([256., 40., 40.], [272., 104., 88.]) },
+            Opening { glass: glass(), arch: true, ..door([256., 176., 40.], [272., 240., 100.]) },
+        ];
+        let b = l.build().unwrap();
+        assert_eq!(b.glass.len(), 2);
+        for (s, o) in b.glass.iter().zip(&l.openings) {
+            crate::validate_solid(s).unwrap();
+            assert_eq!(s.iter().filter(|x| x.material == "glass/pane").count(), 2);
+            let pane = planes(std::slice::from_ref(s));
+            let (lo, hi) = (o.air.min, o.air.max);
+            for (x, inside) in [(262.9, 0), (263.1, 1), (264.9, 1), (265.1, 0)] {
+                assert_eq!(holding(&pane, DVec3::new(x, (lo.y + hi.y) / 2.0, hi.z - 1.0)), inside);
+                assert_eq!(holding(&pane, DVec3::new(x, lo.y + 0.5, lo.z + 0.5)), inside);
+            }
+            assert_eq!(holding(&pane, DVec3::new(264., lo.y + 1.0, hi.z - 1.0)), usize::from(!o.arch));
         }
     }
 

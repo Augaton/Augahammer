@@ -330,11 +330,15 @@ fn tile_displacements_from_selection(state: &mut AppState, a: &Args<'_>) -> R<To
     if state.doc.in_transaction() {
         return Err("Hammer Pro is in the middle of another edit (a drag in a view?); try again".to_owned());
     }
-    if a.get("ids").is_some() || a.get("solid_ids").is_some() {
-        let objs = targets(state, a)?;
-        state.doc.select(&objs, hp_editor::SelectOp::Replace);
-    }
-    let r = edit(state, "tile_displacements_from_selection", |doc| doc.tile_selection(&opts))?;
+    let named = a.get("ids").is_some() || a.get("solid_ids").is_some();
+    let objs = named.then(|| targets(state, a)).transpose()?;
+    let r = edit(state, "tile_displacements_from_selection", |doc| {
+        if let Some(objs) = &objs {
+            doc.clear_selection();
+            doc.select(objs, hp_editor::SelectOp::Replace);
+        }
+        doc.tile_selection(&opts)
+    })?;
     let ids: Vec<u32> = r.solids.iter().copied().take(MAX_LISTED).collect();
     Ok(ToolResult::json(json!({
         "tiles": r.tiles,

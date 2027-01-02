@@ -68,7 +68,11 @@ fn get_history(state: &mut AppState, _a: &Args<'_>) -> R<ToolResult> {
         "next_undo": doc.undo_label(),
         "next_redo": doc.redo_label(),
         "bytes": doc.history_bytes(),
-        "limits": format!("{limits:?}"),
+        "limits": {
+            "max_steps": limits.max_steps,
+            "max_bytes": limits.max_bytes,
+            "merge_seconds": limits.merge_window.map(|w| w.as_secs_f64()),
+        },
     })))
 }
 

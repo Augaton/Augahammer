@@ -11,7 +11,7 @@ use super::place_ops::{self, OverlapInfo, Settle};
 use super::place_scan::{self, Class, SIDE_DIRS};
 use super::place_world::{self as pw, EnvOptions, Key, MeshChoice, Obj, Resolved, World};
 use super::semantic::*;
-use super::tools::{Args, MAX_NAME, Outcome, R, Worker, args, check_class, encode_png};
+use super::tools::{Args, MAX_NAME, Outcome, R, Worker, args, check_class, encode_picture};
 
 pub(super) const UNITS: &str = "Source units (1 unit = 1 inch = 2.54 cm), Z up, angles are pitch yaw roll in degrees";
 
@@ -134,7 +134,7 @@ domain! { "placement";
             "limit": limit(),
         }, [];
     render_shape: Read, "Drawing of a shape with dimensions",
-        "A PNG drawing of objects, of a model file or of every object in a box, from several axes at once (top, \
+        "A drawing of objects, of a model file or of every object in a box, from several axes at once (top, \
         front, side, iso by default) with the true mesh shaded, a unit grid, the size on each axis, the origin \
         (red), the lowest point (green), attachments and the ground line. Collision meshes can be drawn as a wire \
         over the render mesh (mesh both). Use it to see what a model really looks like before placing it.",
@@ -249,6 +249,11 @@ pub(super) fn model_obj(path: &str, origin: DVec3, angles: DVec3, scale: f64, bo
         pending: false,
         solid_ids: Vec::new(),
     }
+}
+
+/// The class that a model is placed as, which decides its pose.
+pub(super) fn class_of(state: &AppState, path: &str) -> &'static str {
+    class_keys::lasting_prop_class(state.assets.fs(), path).unwrap_or("prop_static")
 }
 
 fn objects_of(state: &AppState, a: &Args<'_>, include_tools: bool) -> R<Vec<Obj>> {
@@ -446,7 +451,7 @@ fn get_object_shape(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
             let angles = angles_arg(a, "angles")?.unwrap_or(DVec3::ZERO);
             let scale = a.opt_f64("scale", 0.01, 100.0)?.unwrap_or(1.0);
             let body = a.opt_u64("body", 0, 65535)?.unwrap_or(0) as u32;
-            vec![model_obj(&path, origin, angles, scale, body, "prop_static")]
+            vec![model_obj(&path, origin, angles, scale, body, class_of(state, &path))]
         }
         None => {
             for k in ["origin", "angles", "scale", "body"] {
@@ -1210,6 +1215,14 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         };
         env.extend(extra);
     }
+    let water: Vec<Aabb> = state
+        .doc
+        .solids_in_box(&region)
+        .into_iter()
+        .filter_map(|id| state.doc.scene().solid(id))
+        .filter(|n| pw::is_water(n))
+        .map(|n| n.bounds)
+        .collect();
     let fs = state.assets.fs().cloned();
     let revision = state.doc.revision();
     Ok(Worker::spawn_then("place_object", move || {
@@ -1265,7 +1278,11 @@ fn place_object(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
         if let Some((class, _, _)) = new_entity.as_ref().filter(|(class, _, _)| class != "prop_static") {
             report["classname"] = json!(class);
         }
-        let notes: Vec<String> = r.notes.iter().cloned().chain(class_note).collect();
+        let foot = fb.center().with_z(fb.min.z);
+        let wet = water.iter().find(|w| w.expand(0.5).contains_point(foot)).map(|w| {
+            format!("it stands in water, whose surface is at z {}: what floats goes there with mode at", fmt_n(w.max.z))
+        });
+        let notes: Vec<String> = r.notes.iter().cloned().chain(class_note).chain(wet).collect();
         if !notes.is_empty() {
             report["notes"] = json!(notes);
         }
@@ -1501,7 +1518,8 @@ fn render_shape(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     };
     let (objs, label) = match (model_arg(a)?, region) {
         (Some(path), None) => {
-            (vec![model_obj(&path, DVec3::ZERO, angles, scale, body, "prop_static")], path.to_ascii_uppercase())
+            let class = class_of(state, &path);
+            (vec![model_obj(&path, DVec3::ZERO, angles, scale, body, class)], path.to_ascii_uppercase())
         }
         (None, Some(r)) => {
             if r.size().min_element() <= 0.0 {
@@ -1543,8 +1561,8 @@ fn render_shape(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     let fs = state.assets.fs().cloned();
     let req = SheetReq { objs, mesh, views, width, height, markers, dims, grid, label, clip: region };
     Ok(Worker::spawn("render_shape", move || match draw_sheet(req, fs.as_ref()) {
-        Ok((img, caption)) => match encode_png(img.width, img.height, img.rgba) {
-            Ok(png) => ToolResult::png(&png, caption),
+        Ok((img, caption)) => match encode_picture(img.width, img.height, img.rgba) {
+            Ok(png) => ToolResult::picture(&png, caption),
             Err(e) => ToolResult::error(format!("render_shape: {e}")),
         },
         Err(e) => ToolResult::error(format!("render_shape: {e}")),
@@ -1912,7 +1930,7 @@ pub(super) fn drop_to_surface(state: &mut AppState, a: &Args<'_>) -> R<Outcome> 
 }
 
 pub(super) fn with_model_shape(fs: Option<&hp_fs::GameFs>, path: &str, mut v: Value) -> Value {
-    match pw::model_shape(fs, path, 0) {
+    match pw::shown_shape(fs, path) {
         Ok(shape) => {
             let b = shape.render.bounds();
             let mut s = json!({

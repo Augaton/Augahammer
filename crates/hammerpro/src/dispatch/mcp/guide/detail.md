@@ -6,6 +6,7 @@ Order, from big to small:
 3. Services: pipes along the ceiling and down a corner (`create_pipe`), ducts, cable trays, radiators under windows, sockets, switches near doors. They come from somewhere and go somewhere.
 4. Furniture in groups: a desk has a chair, a lamp, papers, a bin. Put 3 to 7 objects together, leave free floor between the groups. Against walls and in corners first, rarely alone in the middle.
 5. Traces: posters, stains, trash, a fallen chair, light under a door.
+6. Air: func_dustmotes (a box of tools/toolstrigger, tied to it) in the light of a window or of a lamp, env_steam at the joint of a pipe, env_spark at a torn cable, func_precipitation over an outside. What moves draws the eye: one such place per room, where the player should look.
 
 Rules:
 - Density follows interest: rich near the point of attention, calm elsewhere. A calm wall makes the rich one visible.

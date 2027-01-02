@@ -56,7 +56,7 @@ fn suggestion_json(i: usize, s: &Suggestion) -> Value {
         "kind": if s.is_new() { "new" } else { "sides" },
         "origin": v3(s.origin),
         "size": s.size,
-        "sides": s.sides,
+        "sides": s.sides.len(),
         "faces": s.faces,
         "room": s.room,
         "cubemap": s.probe,

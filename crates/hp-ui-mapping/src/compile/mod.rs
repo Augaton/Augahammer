@@ -963,6 +963,7 @@ impl CompileDialog {
         let handle = hp_compile::start_with_waker(plan, &workdir, hp_app::widgets::progress_waker(ctx));
         self.job = Some(handle);
         state.runtime.compile.badge = None;
+        state.runtime.compile.compiled = false;
         state.log(Severity::Info, tf!("compile.console_started", state.map_title()));
     }
 
@@ -1002,6 +1003,7 @@ impl CompileDialog {
 
     fn finish(&mut self, state: &mut AppState, summary: Summary, same_map: bool) {
         let Some(cur) = self.current.take() else { return };
+        state.runtime.compile.compiled = summary.success;
         if summary.leaked {
             state.runtime.compile.badge = Some(CompileBadge::Leak);
         } else if !summary.success && !summary.cancelled {

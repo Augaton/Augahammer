@@ -43,7 +43,7 @@ domain! { "pipes";
             "sides": integer("Side count of a round profile (default 12).", i64::from(MIN_SIDES), i64::from(MAX_SIDES)),
             "radius": number("Half the width of the pipe (default 32).", 1.0, MAX_RADIUS),
             "hollow": boolean("A hollow tube made of wall brushes (default true); false makes solid brushes."),
-            "wall": number("Wall thickness of a hollow pipe (default 8), smaller than the radius.", 0.5, MAX_RADIUS),
+            "wall": number("Wall thickness of a hollow pipe (default 8, less in a thin pipe), smaller than the radius.", 0.5, MAX_RADIUS),
             "segments": integer("Brushes along each straight run (default 4).", 1, i64::from(MAX_SEGMENTS)),
             "segment_length": number("Length of a straight brush instead of segments (default 0: use segments).", 0.0, MAX_LENGTH),
             "bend_radius": number("Radius of the 90 degree bends at the axis (default 64), larger than the radius.", 1.0, MAX_RADIUS * 4.0),
@@ -112,7 +112,7 @@ fn spec_from(state: &AppState, a: &Args<'_>, frame: &hp_app::grid::GridFrame) ->
     }
     spec.radius = a.opt_f64("radius", 1.0, MAX_RADIUS)?.unwrap_or(spec.radius);
     spec.hollow = a.opt_bool("hollow")?.unwrap_or(spec.hollow);
-    spec.wall = a.opt_f64("wall", 0.5, MAX_RADIUS)?.unwrap_or(spec.wall);
+    spec.wall = a.opt_f64("wall", 0.5, MAX_RADIUS)?.unwrap_or(spec.wall.min(spec.radius / 4.0));
     if let Some(v) = a.opt_u64("segments", 1, u64::from(MAX_SEGMENTS))? {
         spec.segments = v as u32;
     }

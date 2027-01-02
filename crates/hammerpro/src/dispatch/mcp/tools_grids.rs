@@ -354,7 +354,7 @@ fn apply_fields(spec: &mut GridSpec, a: &Args<'_>) -> R<()> {
     if let Some(m) = a.opt_u64("major_every", 0, u64::from(MAX_MAJOR_EVERY))? {
         spec.major_every = m as u32;
     }
-    match a.map.get("bounds") {
+    match a.raw("bounds") {
         Some(Value::Null) => spec.bounds = None,
         Some(Value::Object(b)) => {
             let read = |k: &str| -> R<DVec3> {
@@ -375,7 +375,7 @@ fn apply_fields(spec: &mut GridSpec, a: &Args<'_>) -> R<()> {
         Some(_) => return Err("bounds must be {min, max} or null".to_owned()),
         None => {}
     }
-    match a.map.get("color") {
+    match a.raw("color") {
         Some(Value::Null) => spec.color = None,
         Some(Value::Array(arr)) if arr.len() == 3 => {
             let mut c = [0u8; 3];

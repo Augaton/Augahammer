@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use glam::{DVec2, DVec3};
 use hp_app::AppState;
 use hp_app::foliage::is_tool_material;
+use hp_editor::sky::SkyRoom;
 use hp_editor::{FaceRef, Hit, ObjRef, Owner, PickOptions, SolidNode};
 use hp_geom::{Aabb, DispMesh, Ray};
 
@@ -41,6 +42,8 @@ pub(super) struct Spot {
     pub(super) sky: bool,
     /// Floor area this sample stands for.
     pub(super) area: f64,
+    /// Natural ground: a displacement.
+    pub(super) terrain: bool,
 }
 
 impl Spot {
@@ -107,13 +110,26 @@ fn inside_outline(outline: &[DVec3], p: DVec2) -> bool {
     })
 }
 
+/// The 3D skyboxes of the map, which nobody walks in. A sky_camera left among the rooms does not make them one.
+pub(super) fn sky_rooms(state: &AppState) -> Vec<SkyRoom> {
+    let entities = state.doc.scene().entities();
+    let start = |id: &u32| {
+        entities.get(id).is_some_and(|n| n.entity.classname.to_ascii_lowercase().starts_with("info_player_"))
+    };
+    hp_editor::sky::sky_cameras(&state.doc)
+        .iter()
+        .filter_map(|c| hp_editor::sky::find_sky_room(&state.doc, c.origin))
+        .filter(|r| !r.entities.iter().any(start))
+        .collect()
+}
+
 fn flat_area(outline: &[DVec3]) -> f64 {
     let n = outline.len();
     (0..n).map(|i| outline[i].truncate().perp_dot(outline[(i + 1) % n].truncate())).sum::<f64>().abs() / 2.0
 }
 
-/// At most about `max` places to stand, spread evenly over the floors. A large ground has wider steps than the rooms:
-/// it must not take all the places.
+/// At most about `max` places to stand, spread evenly over the floors, out of the 3D skybox unless a region is given.
+/// A large ground has wider steps than the rooms: it must not take all the places.
 pub(super) fn walkable(state: &AppState, region: Option<Aabb>, max: usize) -> Vec<Spot> {
     let scene = state.doc.scene();
     let mut solids: Vec<&SolidNode> = Vec::new();
@@ -136,10 +152,11 @@ pub(super) fn walkable(state: &AppState, region: Option<Aabb>, max: usize) -> Ve
             n.bounds.contains_point(p) && n.geom.faces.iter().all(|f| f.plane.normal.dot(p) < f.plane.dist - 0.01)
         })
     };
+    let skies = if region.is_none() { sky_rooms(state) } else { Vec::new() };
     let floors: Vec<(&hp_geom::FaceGeom, Option<&DispMesh>)> = scene
         .solids()
         .iter()
-        .filter(|(_, n)| n.geom.valid && is_wall(scene, n))
+        .filter(|(id, n)| n.geom.valid && is_wall(scene, n) && !skies.iter().any(|r| r.solids.contains(*id)))
         .flat_map(|(_, n)| n.geom.faces.iter().map(move |f| (n, f)))
         .filter(|(n, f)| {
             f.plane.normal.z > 0.7 && n.solid.sides.get(f.side_index).is_some_and(|s| !is_tool_material(&s.material))
@@ -193,7 +210,7 @@ pub(super) fn walkable(state: &AppState, region: Option<Aabb>, max: usize) -> Ve
                     continue;
                 }
                 let sky = material_at(state, &above).is_some_and(|m| is_sky(&m));
-                out.push(Spot { floor, height, sky, area: step * step });
+                out.push(Spot { floor, height, sky, area: step * step, terrain: disp.is_some() });
             }
         }
     }
@@ -258,27 +275,58 @@ pub(super) fn best_look(state: &AppState, eye: DVec3) -> Look {
     Look { from: eye - dir(best) * back, yaw: best as f64 * 360.0 / N as f64, depth: view(best) }
 }
 
-/// Far apart places that together show the map, the most open first.
+/// The view from outside toward the nearest room.
+fn toward_a_room(state: &AppState, eye: DVec3, rooms: &[&Spot]) -> Look {
+    let way = |s: &Spot| (s.eye() - eye).truncate();
+    let near = rooms.iter().map(|s| way(s)).min_by(|a, b| a.length().total_cmp(&b.length())).unwrap_or(DVec2::X);
+    let dir = near.normalize_or(DVec2::X);
+    let free = hit(state, eye, dir.extend(0.0), 1536.0).map_or(1536.0, |h| h.t);
+    // Close enough for the building to fill the picture, and far enough to see it whole.
+    let depth = if (256.0..1536.0).contains(&near.length()) { free.min(1024.0) } else { 32.0 };
+    Look { from: eye, yaw: dir.y.atan2(dir.x).to_degrees().rem_euclid(360.0), depth }
+}
+
+/// Far apart places that together show the map, the most open first. With rooms and an outside, half of the views are
+/// in the rooms and the others look at them from outside: the outside is so large that it would take them all.
 pub(super) fn spread(state: &AppState, spots: &[Spot], count: usize) -> Vec<Look> {
+    struct Place {
+        at: DVec3,
+        look: Look,
+        start: bool,
+        sky: bool,
+    }
     let start = |s: &Spot| {
         state.doc.scene().entities().iter().any(|(_, e)| {
             e.entity.classname.to_ascii_lowercase().starts_with("info_player")
                 && e.entity.origin().is_some_and(|o| o.distance(s.floor) < 128.0)
         })
     };
+    let (outside, rooms): (Vec<&Spot>, Vec<&Spot>) = spots.iter().partition(|s| s.sky);
+    let both = !outside.is_empty() && !rooms.is_empty();
     // Looking everywhere costs time: judge an even choice of the places.
-    let some = spots.iter().step_by((spots.len() / 160).max(1));
-    let looks: Vec<(DVec3, Look, bool)> = some.map(|s| (s.floor, best_look(state, s.eye()), start(s))).collect();
-    let mut chosen: Vec<usize> = Vec::new();
-    while chosen.len() < count.min(looks.len()) {
-        let score = |i: usize| {
-            let (at, look, start) = &looks[i];
-            let apart = chosen.iter().map(|c| looks[*c].0.distance(*at)).fold(4096.0, f64::min);
-            if chosen.contains(&i) { -1.0 } else { apart * look.depth.max(32.0) * if *start { 2.0 } else { 1.0 } }
+    let some = |list: &[&Spot]| -> Vec<Place> {
+        let step = (list.len() / if both { 80 } else { 160 }).max(1);
+        let place = |s: &&Spot| {
+            let look = if both && s.sky { toward_a_room(state, s.eye(), &rooms) } else { best_look(state, s.eye()) };
+            Place { at: s.floor, look, start: start(s), sky: s.sky }
         };
-        let Some(next) = (0..looks.len()).max_by(|a, b| score(*a).total_cmp(&score(*b))) else { break };
+        list.iter().step_by(step).map(place).collect()
+    };
+    let mut places = some(&rooms);
+    places.extend(some(&outside));
+    let mut chosen: Vec<usize> = Vec::new();
+    while chosen.len() < count.min(places.len()) {
+        let sky = chosen.len() % 2 == 1;
+        let score = |i: usize| {
+            let p = &places[i];
+            let apart = chosen.iter().map(|c| places[*c].at.distance(p.at)).fold(4096.0, f64::min);
+            let turn = if both && p.sky != sky { 0.0 } else { 1.0 };
+            let fit = apart * p.look.depth.max(32.0) * if p.start { 2.0 } else { 1.0 };
+            if chosen.contains(&i) { -1.0 } else { fit * turn }
+        };
+        let Some(next) = (0..places.len()).max_by(|a, b| score(*a).total_cmp(&score(*b))) else { break };
         chosen.push(next);
     }
-    let mut looks: Vec<Option<Look>> = looks.into_iter().map(|(_, l, _)| Some(l)).collect();
+    let mut looks: Vec<Option<Look>> = places.into_iter().map(|p| Some(p.look)).collect();
     chosen.into_iter().filter_map(|i| looks[i].take()).collect()
 }

@@ -23,14 +23,11 @@ pub(crate) struct TestHost {
 
 impl TestHost {
     pub(crate) fn new() -> Self {
-        Self {
-            state: hp_app::testing::test_state(),
-            executed: Vec::new(),
-            text: String::new(),
-            clicks: 0,
-            undrawn: None,
-            published: 0,
-        }
+        let mut state = hp_app::testing::test_state();
+        // The example of create_prefab must not write in the library of the developer.
+        let library = std::env::temp_dir().join(format!("hp_mcp_library_{}", std::process::id()));
+        state.settings.placement.prefab_library = Some(library);
+        Self { state, executed: Vec::new(), text: String::new(), clicks: 0, undrawn: None, published: 0 }
     }
 
     fn quadrant(&self, i: usize) -> hp_app::QuadrantView {
@@ -312,6 +309,102 @@ fn every_tool_through_the_protocol() {
     assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
     assert!(host.executed.contains(&Action::SelectAll), "run_action ran select_all");
     assert!(!host.state.doc.selected_objects().is_empty());
+}
+
+/// Why an example may fail in a test: no game, no files, no other program, nobody to confirm, or nothing yet of what
+/// it speaks about. Its arguments are right.
+const EXAMPLES_OUTSIDE: &[&str] = &[
+    "(list_",
+    "confirm",
+    "game content",
+    "custom texture folder",
+    "does not exist",
+    "found in paths",
+    "game folder",
+    "is not a folder",
+    "is not connected",
+    "map has no file",
+    "map leaks",
+    "no FGD is loaded",
+    "no base texture",
+    "no link with Blender",
+    "no local copy",
+    "no object is hidden",
+    "no sniff",
+    "no spawnflag named",
+    "no such file",
+    "no visibility analysis",
+    "only a connected guest",
+    "renderer is not ready",
+    "save and compile the map first",
+    "save the map first",
+    "the live link is off",
+    "window is not open",
+];
+
+/// The examples are what an AI copies: each of them works on a small map, whose objects have the ids they name.
+#[test]
+fn every_example_works_on_a_small_map() {
+    let _lang = hp_app::testing::lang_lock();
+    crate::app::register_all_translations();
+    let mut state = TestHost::new().state;
+    let run = |state: &mut AppState, name: &str, args: &Value| match tools::run(state, name, args) {
+        Outcome::Done(r) => Some(r),
+        Outcome::Worker(w) => Some(w.wait(state, Duration::from_secs(60))),
+        Outcome::App(_) | Outcome::AppFn(_) | Outcome::Ui(_) => None,
+    };
+    for line in include_str!("examples_map.txt").lines() {
+        let (name, args): (String, Value) = serde_json::from_str(line).unwrap();
+        let r = run(&mut state, &name, &args).expect("a map tool");
+        assert!(!r.is_error, "{line}: {}", r.first_text());
+    }
+    // Some examples write a file: never outside a folder of this test.
+    let folder = std::env::temp_dir().join(format!("hp_mcp_examples_{}", std::process::id()));
+    let home = folder.to_string_lossy().replace('\\', "/");
+    let (base, _) = state.doc.history_len();
+    let mut problems = Vec::new();
+    for (_, spec) in catalog().iter().filter(|(category, _)| *category != "windows") {
+        let args = serde_json::from_str(&example(spec).to_string().replace("/home/me", &home)).unwrap();
+        let Some(r) = run(&mut state, spec.name, &args) else { continue };
+        let steps = state.doc.history_len().0 as i64 - base as i64;
+        let text = r.first_text();
+        let lower = text.to_lowercase();
+        if r.is_error && !EXAMPLES_OUTSIDE.iter().any(|why| lower.contains(&why.to_lowercase()))
+            || text.contains("\"ignored_arguments\"")
+        {
+            problems.push(format!("{} {args}: {}", spec.name, text.chars().take(300).collect::<String>()));
+        }
+        if steps > 1 || (r.is_error && steps != 0) {
+            problems.push(format!("{}: {steps} undo steps", spec.name));
+        }
+        while state.doc.history_len().0 > base && state.doc.undo() {}
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// run_read takes these tools for readers as long as nobody asks them to change the map.
+#[test]
+fn tools_that_change_on_request_only_report() {
+    let _lang = hp_app::testing::lang_lock();
+    let mut state = hp_app::testing::test_state();
+    let map = hp_editor::optimize::sample::two_rooms().doc.to_vmf_string();
+    state.doc = hp_editor::Document::from_map(hp_vmf::parse(&map).expect("vmf"));
+    let before = (state.doc.history_len().0, state.doc.to_vmf_string());
+    let tools = catalog();
+    for (name, key) in hp_mcp::compact::ON_REQUEST {
+        let spec = tools.iter().find(|(_, s)| s.name == *name).unwrap_or_else(|| panic!("{name} exists")).1;
+        assert_eq!(spec.kind, hp_mcp::tools::ToolKind::Edit, "{name}");
+        let help = (spec.schema)()["properties"][key]["description"].as_str().unwrap_or_default().to_owned();
+        assert!(help.contains("(default false)") || help.contains("default: report only"), "{name}: {help}");
+        let r = match tools::run(&mut state, name, &json!({})) {
+            Outcome::Done(r) => r,
+            Outcome::Worker(w) => w.wait(&mut state, Duration::from_secs(60)),
+            _ => panic!("{name} answers by itself"),
+        };
+        assert!(!r.is_error, "{name}: {}", r.first_text());
+        assert_eq!((state.doc.history_len().0, state.doc.to_vmf_string()), before, "{name}");
+    }
 }
 
 #[test]

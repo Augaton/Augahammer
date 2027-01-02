@@ -140,6 +140,14 @@ fn nodraw(m: &str) -> bool {
     m.trim().replace('\\', "/").eq_ignore_ascii_case("tools/toolsnodraw")
 }
 
+/// The kind of an object that a `World` keeps as a volume to float in, without its faces.
+const WATER: &str = "water";
+
+/// A brush of water: things stand in it, not on it.
+pub(super) fn is_water(n: &hp_editor::SolidNode) -> bool {
+    n.solid.sides.iter().any(|s| hp_editor::limits::checks::MaterialFacts::guess(&s.material).water)
+}
+
 pub(super) fn non_solid_class(class: &str) -> bool {
     let c = class.to_ascii_lowercase();
     NON_SOLID_CLASSES.iter().any(|p| if p.ends_with('_') { c.starts_with(p) } else { c == *p })
@@ -476,7 +484,11 @@ pub(super) fn env_solid(state: &AppState, id: u32, skip_solids: &IdSet, opts: &E
     if node.owner != Owner::World || skip_solids.contains(&id) || !near {
         return None;
     }
-    solid_obj(state, id, opts.include_tools).filter(|o| !o.meshes.is_empty())
+    let mut obj = solid_obj(state, id, opts.include_tools).filter(|o| !o.meshes.is_empty())?;
+    if !opts.include_tools && is_water(node) {
+        obj.kind = WATER;
+    }
+    Some(obj)
 }
 
 pub(super) fn env_entity(
@@ -716,6 +728,11 @@ pub(super) fn model_shape(fs: Option<&hp_fs::GameFs>, path: &str, body: u32) -> 
     loaded
 }
 
+/// A model as the game shows it: in its first sequence, which turns the leaf of most doors away from the bind pose.
+pub(super) fn shown_shape(fs: Option<&hp_fs::GameFs>, path: &str) -> Result<Arc<ModelShape>, String> {
+    model_shape(fs, &hp_shape::shape_key(path, Some(hp_mdl::FIRST_SEQUENCE_KEY)), 0)
+}
+
 #[derive(Clone, Debug, Default)]
 pub(super) struct Resolved {
     pub(super) pieces: Vec<TriMesh>,
@@ -772,6 +789,7 @@ pub(super) struct World {
     pub(super) resolved: Vec<Resolved>,
     index: PieceIndex,
     boxes: Vec<Aabb>,
+    water: Vec<Aabb>,
 }
 
 const CELL: f64 = 512.0;
@@ -889,7 +907,12 @@ impl World {
     ) -> World {
         let mut keep = Vec::new();
         let mut resolved = Vec::new();
+        let mut water = Vec::new();
         for o in objs {
+            if o.kind == WATER {
+                water.push(o.hint);
+                continue;
+            }
             let mut r = resolve(&o, fs, choice);
             if chunk && r.pieces.iter().any(|p| p.tris.len() > CHUNK_FROM) {
                 r.pieces = std::mem::take(&mut r.pieces).into_iter().flat_map(chunked).collect();
@@ -915,7 +938,12 @@ impl World {
         for (k, &(o, _)) in index.slots.iter().enumerate() {
             boxes[o] = boxes[o].union(&index.bounds[k]);
         }
-        World { objs: keep, resolved, index, boxes }
+        World { objs: keep, resolved, index, boxes, water }
+    }
+
+    /// Whether this box touches the water or is in it.
+    pub(super) fn in_water(&self, b: &Aabb) -> bool {
+        self.water.iter().any(|w| w.intersects(b))
     }
 
     pub(super) fn near(&self, region: &Aabb) -> Vec<(&TriMesh, usize)> {

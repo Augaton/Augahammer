@@ -1,6 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use hp_app::AppState;
 use hp_editor::compile_export::CompileExport;
@@ -71,6 +71,8 @@ pub(crate) struct Analysis {
     pub(crate) hints: Vec<HintCandidate>,
     pub(crate) hints_note: Option<String>,
     pub(crate) after: Option<Result<VisReport, String>>,
+    /// The doors whose areaportal separates two areas for the compiler, or why it could not tell.
+    pub(crate) doors: Option<Result<Vec<Id>, String>>,
     pub(crate) ms: u64,
     pub(crate) revision: u64,
 }
@@ -82,6 +84,21 @@ impl Analysis {
 
     pub(crate) fn bsp(&self) -> Option<&BspAnalysis> {
         self.before.as_ref().and_then(|b| b.as_ref().ok())
+    }
+
+    /// The areaportals to suggest, without those of the doors that close nothing off.
+    pub(crate) fn portal_suggestions(
+        &self,
+        doc: &Document,
+        model: &dyn Fn(&hp_vmf::Entity) -> Option<Aabb>,
+        include_open: bool,
+    ) -> Vec<PortalSuggestion> {
+        let portals = self.bsp().and_then(|b| b.portals.as_ref());
+        let mut list = areaportals::suggest(doc, portals, model, include_open);
+        if let Some(Ok(good)) = &self.doors {
+            list.retain(|s| !s.sealed || s.door.is_none_or(|d| good.contains(&d)));
+        }
+        list
     }
 
     pub(crate) fn error(&self) -> Option<String> {
@@ -252,8 +269,9 @@ pub(crate) fn simulate(
     detail: &[Id],
     hint_list: &[HintCandidate],
     doors: &[(PortalSuggestion, String)],
-) {
+) -> Vec<Id> {
     let mut ids = next_ids(map);
+    let mut door_brushes = Vec::new();
     if !detail.is_empty() {
         let set: std::collections::HashSet<Id> = detail.iter().copied().collect();
         let (moved, kept): (Vec<hp_vmf::Solid>, Vec<hp_vmf::Solid>) =
@@ -275,6 +293,7 @@ pub(crate) fn simulate(
         }
     }
     for (d, name) in doors {
+        door_brushes.push(ids.0);
         let mut next = 0u32;
         let Ok(sides) = hp_geom::hull_solid(&d.bounds.corners(), AREAPORTAL, 0.25, 16, &mut || {
             next += 1;
@@ -296,6 +315,38 @@ pub(crate) fn simulate(
             ..hp_vmf::Entity::default()
         });
         ids.0 += 1;
+    }
+    door_brushes
+}
+
+/// Compiles the map with the areaportals of these doors, without those the compiler refuses: it stops on an areaportal
+/// that has the same area on both sides, like the one of a room whose window gives on the same street as its door.
+/// They are tried all together, as two doors may lead from one area to the other.
+fn compile_with_doors(
+    map: &hp_vmf::Map,
+    fs: Option<&hp_fs::GameFs>,
+    full: bool,
+    mut doors: Vec<(PortalSuggestion, String)>,
+    until: Instant,
+) -> Result<(Vec<Id>, VisReport), String> {
+    loop {
+        if !doors.is_empty() && Instant::now() > until {
+            return Err("checking them takes too long on this map".to_owned());
+        }
+        let mut with = map.clone();
+        let brushes = simulate(&mut with, &[], &[], &doors);
+        let (b, leaked, log) = compile(&with, fs, full)?;
+        let refused = |brush: &Id| log.iter().any(|l| l.starts_with(&format!("Brush {brush}: areaportal brush")));
+        let mut kept = brushes.iter().map(|b| !refused(b));
+        let before = doors.len();
+        doors.retain(|_| kept.next().unwrap_or(false));
+        if doors.len() < before {
+            continue;
+        }
+        if leaked {
+            return Err(log.into_iter().rfind(|l| l.contains("leak")).unwrap_or_else(|| "it leaks".to_owned()));
+        }
+        return Ok((doors.iter().filter_map(|(d, _)| d.door).collect(), b.report));
     }
 }
 
@@ -369,6 +420,7 @@ pub(crate) fn run(p: Prepared, o: Options, cancel: &AtomicBool) -> Analysis {
         hints: Vec::new(),
         hints_note: None,
         after: None,
+        doors: None,
         ms: 0,
         revision: p.revision,
     };
@@ -408,33 +460,44 @@ pub(crate) fn run(p: Prepared, o: Options, cancel: &AtomicBool) -> Analysis {
         a.hints = list;
         a.hints_note = note;
     }
-    let too_slow = start.elapsed().as_secs_f64() + base_secs > (o.budget_secs + MEASURE_MARGIN) as f64;
-    if o.measure_after && !a.leaked && a.bsp().is_some() && too_slow {
-        a.after = Some(Err(format!(
-            "not measured: one compile takes {base_secs:.0} s, too long for the time limit; run analyze_visibility after the fixes"
-        )));
-    } else if o.measure_after && !a.leaked && a.bsp().is_some() {
+    let limit = Duration::from_secs(o.budget_secs + MEASURE_MARGIN);
+    let too_slow = start.elapsed().as_secs_f64() + base_secs > limit.as_secs_f64();
+    let slow = || format!("one compile takes {base_secs:.0} s, too long for the time limit");
+    let doors: Vec<(PortalSuggestion, String)> = p
+        .doors
+        .iter()
+        .filter(|d| o.after_doors && d.sealed)
+        .map(|d| {
+            let name = d.door.and_then(|id| p.door_names.iter().find(|(i, _)| *i == id));
+            (d.clone(), name.map(|(_, n)| n.clone()).unwrap_or_default())
+        })
+        .collect();
+    if a.leaked || a.bsp().is_none() || !o.measure_after && doors.is_empty() {
+        // Nothing to compile again.
+    } else if too_slow {
+        a.doors = (!doors.is_empty()).then(|| Err(slow()));
+        if o.measure_after {
+            a.after = Some(Err(format!("not measured: {}; run analyze_visibility after the fixes", slow())));
+        }
+    } else {
         let mut map = p.map.clone();
         let detail: Vec<Id> = a.detail.as_ref().filter(|d| d.verified).map(|d| d.ids()).unwrap_or_default();
         let good: Vec<HintCandidate> = a.hints.iter().filter(|c| c.gain.is_some_and(|g| g > 0)).cloned().collect();
-        let doors: Vec<(PortalSuggestion, String)> = if o.after_doors {
-            p.doors
-                .iter()
-                .filter(|d| d.sealed)
-                .map(|d| {
-                    let name = d
-                        .door
-                        .and_then(|id| p.door_names.iter().find(|(i, _)| *i == id))
-                        .map(|(_, n)| n.clone())
-                        .unwrap_or_default();
-                    (d.clone(), name)
-                })
-                .collect()
-        } else {
-            Vec::new()
+        simulate(&mut map, &detail, &good, &[]);
+        let had_doors = !doors.is_empty();
+        let checked = compile_with_doors(&map, p.fs.as_ref(), o.full_vis, doors, start + limit);
+        let after = match checked {
+            Ok((good, report)) => {
+                a.doors = Some(Ok(good));
+                Ok(report)
+            }
+            Err(why) if !had_doors => Err(why),
+            Err(why) => {
+                a.doors = Some(Err(why));
+                compile(&map, p.fs.as_ref(), o.full_vis).map(|(b, _, _)| b.report)
+            }
         };
-        simulate(&mut map, &detail, &good, &doors);
-        a.after = Some(compile(&map, p.fs.as_ref(), o.full_vis).map(|(b, _, _)| b.report));
+        a.after = o.measure_after.then_some(after);
     }
     a.ms = start.elapsed().as_millis() as u64;
     a
@@ -494,8 +557,7 @@ pub(crate) fn compose(state: &AppState, a: &Analysis, include_open: bool) -> Com
     findings.extend(a.hints.iter().filter(|c| c.gain.is_some_and(|g| g > 0)).take(12).map(HintCandidate::finding));
     let portal_issues = areaportals::check(&state.doc, a.report(), &model);
     findings.extend(portal_issues.iter().cloned());
-    let portals = a.bsp().and_then(|b| b.portals.as_ref());
-    let portal_suggestions = areaportals::suggest(&state.doc, portals, &model, include_open);
+    let portal_suggestions = a.portal_suggestions(&state.doc, &model, include_open);
     findings.extend(portal_suggestions.iter().map(PortalSuggestion::finding));
     let lights = light_audit(state);
     findings.extend(lights.findings.iter().cloned());
@@ -656,7 +718,12 @@ pub(crate) fn apply(
             Err(e) => out.errors.push(format!("{}: {e}", f.code)),
         }
     }
-    for s in c.portal_suggestions.iter().filter(|s| s.sealed && (s.door.is_some() || level == Level::All)) {
+    let refused = a.doors.as_ref().and_then(|d| d.as_ref().err());
+    if let Some(why) = refused {
+        out.errors.push(format!("no areaportal was placed, the map was not compiled with them: {why}"));
+    }
+    let portals = c.portal_suggestions.iter().filter(|_| refused.is_none());
+    for s in portals.filter(|s| s.sealed && (s.door.is_some() || level == Level::All)) {
         if s.door.is_some_and(|d| doc.scene().entity(d).is_none()) {
             continue;
         }
@@ -707,11 +774,11 @@ pub(crate) struct Job {
 
 impl Job {
     pub(crate) fn start(state: &mut AppState) -> Option<Job> {
-        let prepared = prepare(state, false);
+        let prepared = prepare(state, true);
         let (tx, rx) = std::sync::mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&cancel);
-        let opts = Options { hint_evals: 6, budget_secs: 120, ..Options::default() };
+        let opts = Options { hint_evals: 6, budget_secs: 120, after_doors: true, ..Options::default() };
         let spawned = std::thread::Builder::new().name("hp-optimize".to_owned()).spawn(move || {
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(prepared, opts, &flag)));
             if let Ok(a) = r {

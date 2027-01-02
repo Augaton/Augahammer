@@ -176,7 +176,7 @@ fn schema_base(key: &str) -> Value {
 }
 
 fn auto_requested(a: &Args<'_>, key: &str) -> bool {
-    match a.map.get(key) {
+    match a.raw(key) {
         Some(Value::Null) => true,
         Some(Value::String(s)) => s.trim().eq_ignore_ascii_case("auto"),
         _ => false,
@@ -196,7 +196,7 @@ pub(super) fn apply(s: &mut CompileSettings, a: &Args<'_>) -> R<()> {
         s.raytracing.config = RayConfigSetting::Custom;
         s.raytracing.on = true;
     }
-    match a.map.get("rt_gpu_share") {
+    match a.raw("rt_gpu_share") {
         Some(Value::String(t)) if t.trim().eq_ignore_ascii_case("auto") => s.raytracing.preview_gpu_share = 0.0,
         Some(Value::Null) => s.raytracing.preview_gpu_share = 0.0,
         Some(_) => {

@@ -397,7 +397,7 @@ mod tests {
                                     undo_count += 1;
                                     ToolResult::text(format!("undone {undo_count}"))
                                 }
-                                "screenshot_view" => ToolResult::png(&[0x89, b'P', b'N', b'G'], "3d view"),
+                                "screenshot_view" => ToolResult::picture(&[0x89, b'P', b'N', b'G'], "3d view"),
                                 other => ToolResult::error(format!("not in this test: {other}")),
                             };
                             req.respond(result);

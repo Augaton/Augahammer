@@ -7,7 +7,7 @@ use hp_render::{MaterialId, ModelId, ModelInstance, ModelPart, Overlay, RenderMo
 
 use crate::AssetManager;
 use crate::material::{AnaLook, MatKind, texture_keys};
-use crate::models::PreparedModel;
+use crate::models::{FIRST_SEQUENCE_KEY, PreparedModel, model_data_key};
 use crate::preview::{BACKGROUND, Preview, orbit_camera};
 use crate::util::model_key;
 
@@ -31,6 +31,11 @@ struct Key {
 impl Key {
     fn px(&self) -> u32 {
         if self.large { LARGE_PX } else { THUMB_PX }
+    }
+
+    /// The model as the game shows it: the bind pose turns the leaf of most doors another way.
+    fn data(&self) -> String {
+        model_data_key(&self.path, Some(FIRST_SEQUENCE_KEY))
     }
 }
 
@@ -114,7 +119,7 @@ impl AssetManager {
                 .max_by_key(|(k, f)| (k.large, **f))
                 .map(|(k, _)| k.clone());
             let Some(key) = next else { break };
-            let loaded_for_thumb = !self.models.map.contains_key(&key.path);
+            let loaded_for_thumb = !self.models.map.contains_key(&key.data());
             self.model_thumbs.jobs.push(Job { key, loaded_for_thumb, model: None, started: Instant::now() });
         }
         let mut rendered = 0;
@@ -122,7 +127,7 @@ impl AssetManager {
         let mut keep = Vec::with_capacity(jobs.len());
         for mut job in jobs {
             if job.model.is_none() {
-                match self.model_data(&job.key.path) {
+                match self.model_data(&job.key.data()) {
                     Some(data) => {
                         job.model = self.thumb_build(&data);
                         job.started = Instant::now();
@@ -133,7 +138,7 @@ impl AssetManager {
                         }
                     }
                     None => {
-                        if matches!(self.models.map.get(&job.key.path), Some(crate::models::ModelEntry::Failed(_))) {
+                        if matches!(self.models.map.get(&job.key.data()), Some(crate::models::ModelEntry::Failed(_))) {
                             self.model_thumbs.map.insert(job.key.clone(), Entry::Missing);
                             self.drop_thumb_data(&job);
                         } else if self.model_thumbs.wanted.contains_key(&job.key) {
@@ -306,10 +311,11 @@ impl AssetManager {
         if !job.loaded_for_thumb {
             return;
         }
-        let in_scene = self.models.render.keys().any(|(p, _)| p == &job.key.path);
-        let in_preview = self.preview.as_ref().and_then(Preview::model_path) == Some(job.key.path.as_str());
+        let data = job.key.data();
+        let in_scene = self.models.render.keys().any(|(p, _)| *p == data);
+        let in_preview = self.preview.as_ref().and_then(Preview::model_path) == Some(data.as_str());
         if !in_scene && !in_preview {
-            self.models.map.remove(&job.key.path);
+            self.models.map.remove(&data);
         }
     }
 }

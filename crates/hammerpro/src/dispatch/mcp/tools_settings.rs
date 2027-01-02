@@ -370,7 +370,7 @@ fn values_match(a: &Value, b: &Value) -> bool {
 fn set_setting(state: &AppState, v: &Value) -> R<Outcome> {
     let a = args(v, &["path", "value"])?;
     let path = a.str("path", MAX_PATH)?.trim();
-    let value = a.map.get("value").ok_or("value is required")?;
+    let value = a.raw("value").ok_or("value is required")?;
     let normalized = if path == "ui.floating_panels" {
         value.as_array().filter(|values| values.iter().all(Value::is_string)).map(|values| {
             let values: std::collections::BTreeSet<_> = values.iter().filter_map(Value::as_str).collect();

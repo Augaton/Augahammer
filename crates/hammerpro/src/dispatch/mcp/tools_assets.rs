@@ -8,7 +8,7 @@ use hp_ui_textures::matedit::{self, ParamOp, VmtLocation};
 use serde_json::{Value, json};
 
 use super::semantic::*;
-use super::tools::{ApplyFn, Args, MAX_NAME, MAX_VALUE, Outcome, R, Worker, encode_png, material_name, v3};
+use super::tools::{ApplyFn, Args, MAX_NAME, MAX_VALUE, Outcome, R, Worker, encode_picture, material_name, v3};
 
 const MAX_EDIT: usize = 64;
 const MAX_IMPORT: usize = 16;
@@ -51,7 +51,7 @@ domain! { "assets";
         render_shape tell more. Models load in the background: call again while loading is true.",
         { "model": string("Model path (models/....mdl).") }, ["model"];
     get_material_preview: Read, "Material preview image",
-        "A PNG image of a material's base texture (or of a texture), decoded at most size pixels on its longest \
+        "An image of a material's base texture (or of a texture), decoded at most size pixels on its longest \
         side, to see what it looks like.",
         { "material": string("Material name."), "texture": string("Texture name instead (a .vtf path)."), "size": integer("Longest side (default 256).", 16, 1024) }, [];
     read_material: Read, "Read a material",
@@ -665,8 +665,8 @@ fn get_material_preview(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
             Ok(t) => t,
             Err(e) => return ToolResult::error(format!("get_material_preview: {texture}: {e}")),
         };
-        match encode_png(tex.width, tex.height, tex.rgba) {
-            Ok(png) => ToolResult::png(
+        match encode_picture(tex.width, tex.height, tex.rgba) {
+            Ok(png) => ToolResult::picture(
                 &png,
                 format!(
                     "{label} ({}x{} texture, shown {}x{})",

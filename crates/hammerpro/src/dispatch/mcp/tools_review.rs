@@ -334,12 +334,17 @@ fn space(state: &AppState, places: &[Spot], seen: &Seen, region: Option<Aabb>, o
         let level = |t: &&Aabb| t.max.z > s.floor.z + 8.0 && t.min.z < s.floor.z + 160.0;
         things.iter().filter(level).map(|t| (p.clamp(t.min, t.max) - p).truncate().length()).fold(4096.0, f64::min)
     };
-    let mut empty: Vec<(f64, &Spot)> = places.iter().map(|s| (away(s), s)).filter(|(d, _)| *d > EMPTY).collect();
+    // Hills and fields are empty by nature, and the outside has wider spaces than the rooms.
+    let floors = || places.iter().filter(|s| !s.terrain);
+    let far = |(d, s): &(f64, &Spot)| *d > if s.sky { EMPTY * 2.0 } else { EMPTY };
+    let mut empty: Vec<(f64, &Spot)> = floors().map(|s| (away(s), s)).filter(far).collect();
     empty.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let total: f64 = places.iter().map(|s| s.area).sum();
-    let share = percent(empty.iter().map(|(_, s)| s.area).sum(), total);
+    let share = percent(empty.iter().map(|(_, s)| s.area).sum(), floors().map(|s| s.area).sum());
     if share >= 25.0 {
-        let what = format!("{share:.0}% of the floor has no prop, detail or small brush within {EMPTY} units");
+        let what = format!(
+            "{share:.0}% of the floor has no prop, detail or small brush within {EMPTY} units ({} outside)",
+            EMPTY * 2.0
+        );
         let todo = "make the room smaller, or give it a use: a group of props that tells what is done here, a change of \
              level, a floor border";
         let r = row("empty_floors", 20.0 + share / 2.0, what, todo);
@@ -361,12 +366,12 @@ fn space(state: &AppState, places: &[Spot], seen: &Seen, region: Option<Aabb>, o
         let solids = bare.iter().map(|b| ObjRef::Solid(b.2));
         out.improve.push(r.at(apart(bare.iter().map(|b| b.1), 128.0, 4)).objects(solids));
     }
+    let total: f64 = places.iter().map(|s| s.area).sum();
     let low: Vec<&Spot> = places.iter().filter(|s| s.height < 96.0).collect();
-    if !low.is_empty() {
-        let what = format!(
-            "ceiling under 96 units over {:.0}% of the floor: it feels like crawling",
-            percent(low.iter().map(|s| s.area).sum(), total)
-        );
+    let share = percent(low.iter().map(|s| s.area).sum(), total);
+    // Less than that is the lintel of a door or the underside of a shelf.
+    if share >= 1.0 {
+        let what = format!("ceiling under 96 units over {share:.0}% of the floor: it feels like crawling");
         let r = row(
             "low_ceilings",
             40.0,
@@ -741,6 +746,46 @@ fn missing(state: &AppState, outdoor: bool, far: f64, out: &mut Rows) {
             );
         }
     }
+    if let Some((_, a)) = sun {
+        out.fix.extend(shadow_mismatch(state, a));
+    }
+}
+
+/// The shadows of the props that move, which the game throws along its own direction.
+fn shadow_mismatch(state: &AppState, sun: &hp_vmf::Entity) -> Option<Row> {
+    let named = |n: &hp_editor::EntityNode| n.entity.classname.eq_ignore_ascii_case("shadow_control");
+    let (id, _) = state.doc.scene().entities().iter().rfind(|(_, n)| named(n))?;
+    let cast = DVec3::from(hp_app::runtime::shadow::preview(state)?.direction.map(f64::from));
+    let light = hp_light::lights::light_normal(sun);
+    let angle = cast.angle_between(light).to_degrees();
+    // The pitch of its angles goes down when it is positive, the pitch key of a light when it is negative.
+    let (pitch, yaw) = (-light.z.asin().to_degrees(), light.y.atan2(light.x).to_degrees());
+    let what = format!("the shadows of shadow_control are {angle:.0} degrees away from the light of light_environment");
+    let todo = format!("set_entity_keyvalues with angles \"{pitch:.0} {yaw:.0} 0\"");
+    (angle > 20.0).then(|| row("shadow_mismatch", 50.0, what, &todo).objects([ObjRef::Entity(*id)]))
+}
+
+/// Props of normal size in the 3D skybox, which the game shows 16 times larger.
+fn sky_giants(state: &AppState) -> Option<Row> {
+    let scene = state.doc.scene();
+    let giant = |id: &u32| {
+        let e = &scene.entity(*id)?.entity;
+        let model = e.get("model")?.to_ascii_lowercase();
+        let scale = ["modelscale", "uniformscale"].iter().find_map(|k| e.get(k)?.trim().parse::<f64>().ok());
+        let small = model.contains("skybox") || scale.is_some_and(|s| s < 0.5);
+        (e.classname.to_ascii_lowercase().starts_with("prop_") && !small).then(|| (*id, e.origin().unwrap_or_default()))
+    };
+    let rooms = spots::sky_rooms(state);
+    let mut props: Vec<(u32, DVec3)> = rooms.iter().flat_map(|r| r.entities.iter().filter_map(giant)).collect();
+    props.sort_by_key(|(id, _)| *id);
+    (!props.is_empty()).then(|| {
+        let what =
+            format!("{} props of normal size in the 3D skybox: the game shows them 16 times larger", props.len());
+        let todo = "models of models/props_skybox/ or named _skybox, or prop_dynamic with modelscale 0.0625";
+        row("sky_giants", 60.0, what, todo)
+            .at(props.iter().map(|(_, at)| *at))
+            .objects(props.iter().map(|(id, _)| ObjRef::Entity(*id)))
+    })
 }
 
 /// Keeps the first of these codes that is there: they tell the same fault.
@@ -774,6 +819,7 @@ fn review_map(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     copies(state, region, &mut out);
     deleted_props(state, region, &mut out);
     if region.is_none() {
+        out.fix.extend(sky_giants(state));
         missing(state, outdoor, seen.far, &mut out);
         if outdoor {
             sky(state, &mut out);
@@ -979,6 +1025,49 @@ mod tests {
             json!({ "min": [4024, 400, 0], "max": [4040, 600, 128], "material": "custom/wall" }),
         );
         assert!(at(&s, 4012.0, 512.0), "24 units behind a column");
+    }
+
+    #[test]
+    fn shadows_that_leave_the_sun_are_told() {
+        let mut s = hp_app::testing::test_state();
+        let kv = |list: &[(&str, &str)]| -> Vec<(String, String)> {
+            list.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
+        };
+        let sun = kv(&[("angles", "-50 120 0"), ("pitch", "-50")]);
+        let sun = s.doc.create_point_entity("light_environment", DVec3::ZERO, &sun).unwrap();
+        let rows = |s: &AppState| super::shadow_mismatch(s, &s.doc.scene().entity(sun).unwrap().entity);
+        assert!(rows(&s).is_none(), "no shadow_control");
+        let wrong = s.doc.create_point_entity("shadow_control", DVec3::ZERO, &kv(&[("angles", "-50 120 0")])).unwrap();
+        let r = rows(&s).expect("they go up");
+        assert_eq!((&r.entities[..], &r.todo[..]), (&[wrong][..], "set_entity_keyvalues with angles \"50 120 0\""));
+        assert!(s.doc.undo());
+        s.doc.create_point_entity("shadow_control", DVec3::ZERO, &kv(&[("angles", "50 120 0")])).unwrap();
+        assert!(rows(&s).is_none());
+    }
+
+    #[test]
+    fn the_sky_room_is_no_place_and_its_props_are_small() {
+        let mut s = hp_app::testing::test_state();
+        let walk = |s: &AppState| spots::walkable(s, None, PLACES).len();
+        room(&mut s, "concrete/concretefloor001a");
+        let before = walk(&s);
+        let sky = json!({ "min": [8000, 0, 0], "max": [8512, 512, 256], "material": "tools/toolsskybox",
+            "floor_material": "nature/grassfloor002a" });
+        ok(&mut s, "create_room", sky);
+        assert!(walk(&s) > before);
+        let mut put = |class: &str, model: &str, more: &[(&str, &str)]| {
+            let list =
+                [("model", model)].into_iter().chain(more.iter().copied()).map(|(k, v)| (k.to_owned(), v.to_owned()));
+            s.doc.create_point_entity(class, DVec3::new(8256.0, 256.0, 64.0), &list.collect::<Vec<_>>()).unwrap()
+        };
+        put("sky_camera", "", &[]);
+        let giant = put("prop_static", "models/props_c17/oildrum001.mdl", &[]);
+        put("prop_static", "models/props_skybox/coast01.mdl", &[]);
+        put("prop_dynamic", "models/props_c17/oildrum001.mdl", &[("modelscale", "0.0625")]);
+        assert_eq!(walk(&s), before, "nobody walks in the sky");
+        assert_eq!(super::sky_giants(&s).expect("a giant").entities, [giant]);
+        s.doc.create_point_entity("info_player_start", DVec3::new(8300.0, 256.0, 1.0), &[]).unwrap();
+        assert!(super::sky_giants(&s).is_none(), "a room with players is no sky");
     }
 
     #[test]

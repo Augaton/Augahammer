@@ -186,11 +186,14 @@ fn words(text: &str) -> Vec<String> {
     out
 }
 
-/// Where a word of the text starts with `word`. A short one must be the whole word: a car is not a carve.
-fn word_at(text: &str, word: &str) -> Option<usize> {
-    let starts = |i: usize| !text[..i].chars().next_back().is_some_and(char::is_alphanumeric);
-    let whole = |i: usize| text[i..].split(|c: char| !c.is_alphanumeric()).next().is_some_and(|w| stem(w) == word);
-    text.match_indices(word).map(|(i, _)| i).find(|i| starts(*i) && (word.len() > 3 || whole(*i)))
+/// Where a word of the text is `word`, or starts with it, which is worth half: water is not a watermark. A short one
+/// must be the whole word: a car is not a carve.
+fn word_at(text: &str, word: &str) -> Option<(usize, f64)> {
+    let starts = |i: &usize| !text[..*i].chars().next_back().is_some_and(char::is_alphanumeric);
+    let whole = |i: &usize| text[*i..].split(|c: char| !c.is_alphanumeric()).next().is_some_and(|w| stem(w) == word);
+    let found: Vec<usize> = text.match_indices(word).map(|(i, _)| i).filter(starts).collect();
+    let exact = found.iter().copied().find(whole).map(|i| (i, 1.0));
+    exact.or_else(|| found.first().filter(|_| word.len() > 3).map(|i| (*i, 0.5)))
 }
 
 fn holds(text: &str, word: &str) -> bool {
@@ -205,17 +208,15 @@ fn match_score(word: &str, category: &str, t: &ToolSpec, args: &str, choices: &s
         6.0
     } else if holds(&t.title.to_lowercase(), word) || holds(category, word) {
         5.0
-    } else if word_at(args, word).is_some() {
-        3.0
-    } else if word_at(choices, word).is_some() {
-        2.0
+    } else if let Some((_, whole)) = word_at(args, word) {
+        3.0 * whole
     } else {
-        0.0
+        word_at(choices, word).map_or(0.0, |(_, whole)| 2.0 * whole)
     };
     // The first sentence tells what a tool is for, the rest is details.
     let described = match word_at(&t.description.to_lowercase(), word) {
-        Some(i) if i < 160 => 3.0,
-        Some(_) => 1.5,
+        Some((i, whole)) if i < 160 => 3.0 * whole,
+        Some((_, whole)) => 1.5 * whole,
         None => 0.0,
     };
     named + described
@@ -348,6 +349,9 @@ fn describe(category: &str, t: &ToolSpec, full: bool) -> String {
     let more = if long { " [cut: full true gives all]" } else { "" };
     let mut out = format!("{} [{}; {category}] {text}{more}\n", t.name, kind(t));
     describe_args(&mut out, &(t.schema)(), 0);
+    if let Some(example) = crate::examples::of(t.name) {
+        out.push_str(&format!("  Example: {example}\n"));
+    }
     out
 }
 
@@ -436,6 +440,25 @@ fn unknown(catalog: &Catalog, name: &str) -> String {
     format!("no tool \"{name}\" ({hint})")
 }
 
+/// Tools that change the map only when this argument asks for it.
+pub const ON_REQUEST: &[(&str, &str)] = &[
+    ("audit_lights", "fix"),
+    ("check_areaportals", "fix"),
+    ("find_floating_objects", "fix"),
+    ("optimize_map", "apply"),
+    ("suggest_areaportals", "apply"),
+    ("suggest_cubemaps", "apply"),
+    ("suggest_func_detail", "apply"),
+    ("suggest_hint_brushes", "apply"),
+];
+
+/// Whether this call of a group changes nothing. Anything else than a plain no is taken for a yes.
+fn only_reads(spec: &ToolSpec, call: &Value) -> bool {
+    let no = |v: &Value| v.is_null() || *v == json!(false) || *v == json!("none");
+    let asks = |key: &str| ["args", "arguments"].iter().any(|k| call[*k].get(key).is_some_and(|v| !no(v)));
+    spec.kind == ToolKind::Read || ON_REQUEST.iter().any(|(tool, key)| *tool == spec.name && !asks(key))
+}
+
 /// Runs the calls of `run_read` and `run_edit`. `call` reaches the window.
 pub fn run(
     catalog: &Catalog,
@@ -459,7 +482,7 @@ pub fn run(
         let Some((_, spec)) = find(catalog, tool) else {
             return ToolResult::error(format!("{name}: call {n}: {}", unknown(catalog, tool)));
         };
-        if read_only && spec.kind != ToolKind::Read {
+        if read_only && !only_reads(spec, c) {
             return ToolResult::error(format!("{name}: call {n}: {tool} does not only read, use run_edit"));
         }
         if let Some(k) = c.as_object().and_then(|o| o.keys().find(|k| !CALL_KEYS.contains(&k.as_str()))) {
@@ -499,7 +522,8 @@ pub fn run(
             let left = total - i - 1;
             let rest = if left > 0 { format!("\n{left} more calls were not run.") } else { String::new() };
             let usage = cut_text(&signature(spec), 600);
-            lines.push(format!("{}{}\nUsage: {usage}{rest}", label(" failed"), result.first_text()));
+            let example = crate::examples::of(spec.name).map_or_else(String::new, |e| format!("\nExample: {e}"));
+            lines.push(format!("{}{}\nUsage: {usage}{example}{rest}", label(" failed"), result.first_text()));
             let mut out = ToolResult::error(lines.join("\n"));
             out.content.extend(images);
             return out;
@@ -772,8 +796,14 @@ mod tests {
         assert_eq!(search(&c, "create a brush", 1)[0].1.name, "create_brush");
         assert_eq!(search(&c, "screenshots", 1)[0].1.name, "screenshot_view");
         assert_eq!(search(&c, "list the entities", 1)[0].1.name, "list_entities");
+        assert_eq!(
+            (word_at("a watermark", "water"), word_at("watermark, water", "water")),
+            (Some((2, 0.5)), Some((11, 1.0)))
+        );
+        assert_eq!((word_at("carve", "car"), word_at("the underwater", "water")), (None, None));
         let doc = find_tools(&c, &json!({ "names": ["create_brush", "creat_brush"] }));
         assert!(text(&doc).contains("min*: [num; 3]"), "{}", text(&doc));
+        assert!(text(&doc).contains("Example: {\"min\":["), "{}", text(&doc));
         assert!(text(&doc).contains("no tool \"creat_brush\" (close: create_brush"), "{}", text(&doc));
         assert!(text(&find_tools(&c, &json!({}))).contains("map (27)"));
         assert!(find_tools(&c, &json!({ "category": "nope" })).is_error);
@@ -818,6 +848,7 @@ mod tests {
         assert_eq!(count, 1, "nothing runs after the error");
         let t = text(&r);
         assert!(t.contains("call 3 is not before this one") && t.contains("Usage: get_entity(id*: int"), "{t}");
+        assert!(t.contains("Example: {\"id\":"), "{t}");
         assert!(t.contains("1 more calls were not run"), "{t}");
     }
 
@@ -845,6 +876,28 @@ mod tests {
         let calls = json!({ "calls": [{ "tool": "get_entity", "arguments": { "id": 7 } }] });
         let r = run(&catalog(), "run_read", &calls, |_, args| ToolResult::json(args));
         assert!(!r.is_error && text(&r).contains('7'), "{}", text(&r));
+    }
+
+    #[test]
+    fn a_tool_that_changes_on_request_may_read() {
+        let spec = ToolSpec {
+            name: "find_floating_objects",
+            title: "",
+            description: "",
+            kind: ToolKind::Edit,
+            schema: || json!({ "type": "object", "properties": { "fix": { "type": "boolean" } } }),
+        };
+        let run = |args: Value| {
+            let calls = json!({ "calls": [{ "tool": spec.name, "args": args }] });
+            run(&[("placement", spec)], "run_read", &calls, |_, _| ToolResult::text("done")).is_error
+        };
+        for reads in [json!({}), json!(null), json!({ "fix": false }), json!({ "fix": null })] {
+            assert!(!run(reads.clone()), "{reads}");
+        }
+        for changes in [json!({ "fix": true }), json!({ "fix": 1 }), json!({ "fix": "$1.ok" }), json!("{\"fix\":true}")]
+        {
+            assert!(run(changes.clone()), "{changes}");
+        }
     }
 
     #[test]
@@ -890,7 +943,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<Value>(json_part).unwrap()["total"], 5000, "still valid JSON");
         let long = shorten(ToolResult::text("é".repeat(DEFAULT_CHARS * 2)));
         assert!(text(&long).contains("[cut: 24000 of 48000 characters"));
-        let image = shorten(ToolResult::png(&[1, 2, 3], "3d view"));
+        let image = shorten(ToolResult::picture(&[1, 2, 3], "3d view"));
         assert_eq!(image.content.len(), 2, "an image keeps its caption");
     }
 }

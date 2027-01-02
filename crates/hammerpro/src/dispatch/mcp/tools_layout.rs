@@ -22,7 +22,7 @@ const OUTSIDE: &str = "outside";
 const SIDES: [&str; 4] = ["-x", "+x", "-y", "+y"];
 /// Rock is large and matt: coarse light saves a lot of memory.
 const ROCK_LIGHTMAP: i32 = 32;
-const DOOR_MODEL: &str = "models/props_doors/door01_dynamic.mdl";
+const DOOR_MODEL: &str = "models/props_c17/door01_left.mdl";
 /// The leaf of the door models of the game: the origin is on the hinge, at half the height.
 const LEAF: [f64; 2] = [48.0, 108.0];
 
@@ -45,7 +45,7 @@ domain! { "layout";
         thickness, 16 by default, between two rooms) and the openings between rooms. Walls, floors and ceilings are \
         made around the air without gap or overlap, each face with the material of the room it shows, textures \
         starting on the floor of the room, nodraw outside; walls between two rooms are shared. kind door hangs a \
-        working prop_door_rotating, doorway and window are open (glass is yours to add), full opens the whole \
+        working prop_door_rotating, doorway and window are open (glass closes the windows), full opens the whole \
         shared wall, hatch goes through a floor. Overlapping rooms open into each other (L and T shapes). Everything \
         is one undo step and one group; boards are func_detail. The answer gives the exact box of every opening. \
         outside puts the rooms in the open air, as a building with its facades and its roof on a ground under the sky; \
@@ -121,11 +121,12 @@ domain! { "layout";
             "ceiling": string("Ceiling material of the rooms that give none."),
             "reveal": string("Material inside the openings (default: the frame material, else the walls)."),
             "frame": board("Frame around every opening but full and hatch, both sides (size 6, depth 2)."),
+            "glass": string("Material of a thin pane in every window, like glass/glasswindow007a (default: they stay open)."),
             "baseboard": board("Board at the foot of the walls (size 6, depth 1)."),
             "crown": board("Board under the ceiling (size 6, depth 3), not under a sky."),
             "wall": number("Wall thickness (default 16).", 1.0, 512.0),
             "texture_scale": number("Texture scale (default 0.25).", 0.01, 16.0),
-            "door_model": string("Door leaf, 48x108 (default models/props_doors/door01_dynamic.mdl)."),
+            "door_model": string("Door leaf, 48x108 with its hinge at the origin (default models/props_c17/door01_left.mdl)."),
             "dry_run": boolean("Check the plan and return the boxes without building."),
         }, ["rooms"];
 }
@@ -154,7 +155,7 @@ fn board_arg(a: &Args<'_>, key: &str, size: f64, depth: f64) -> R<Option<Board>>
 }
 
 fn list<'a>(a: &Args<'a>, key: &str, max: usize) -> R<&'a [Value]> {
-    match a.map.get(key).filter(|v| !v.is_null()) {
+    match a.get(key) {
         None => Ok(&[]),
         Some(Value::Array(l)) if l.len() <= max => Ok(l),
         Some(_) => Err(format!("{key} must be a list of at most {max} items")),
@@ -513,6 +514,7 @@ fn plan(state: &AppState, a: &Args<'_>) -> R<Plan> {
     let (outside, terrain) = outside(a, &mut names, &mut rooms, wall, &mut notes)?.unzip();
     let frame = board_arg(a, "frame", 6.0, 2.0)?;
     let reveal = surface(a, "reveal")?;
+    let glass = surface(a, "glass")?;
     let (mut openings, mut cuts): (Vec<Opening>, Vec<Cut>) = (Vec::new(), Vec::new());
     const KINDS: [&str; 6] = ["door", "double_door", "doorway", "window", "full", "hatch"];
     for (i, v) in list(a, "openings", MAX_OPENINGS)?.iter().enumerate() {
@@ -567,7 +569,8 @@ fn plan(state: &AppState, a: &Args<'_>) -> R<Plan> {
         if arch && kind.ends_with("door") {
             return Err(at("a door leaf is square: use kind doorway with arch".to_owned()));
         }
-        openings.push(Opening { rooms: order, axis, air, arch, reveal, frame });
+        let glass = glass.clone().filter(|_| kind == "window");
+        openings.push(Opening { rooms: order, axis, air, arch, reveal, frame, glass });
         cuts.push(Cut { between: order.map(|r| names[r].clone()), kind });
     }
     for (n, r) in names.iter().zip(&rooms) {
@@ -618,15 +621,16 @@ fn leaves(o: &Opening, double: bool) -> Vec<(DVec3, f64)> {
     let j = 1 - o.axis;
     let mut hinge = (o.air.min + o.air.max) / 2.0;
     hinge.z = o.air.min.z + LEAF[1] / 2.0;
-    let yaw = if j == 0 { 0.0 } else { 90.0 };
+    // At yaw 0 the leaf of the doors of the game goes from -1 to 47 along y.
+    let yaw = if j == 0 { 270.0 } else { 0.0 };
     let at = |v: f64| {
         let mut p = hinge;
         p[j] = v;
         p
     };
-    let mut out = vec![(at(o.air.min[j]), yaw)];
+    let mut out = vec![(at(o.air.min[j] + 1.0), yaw)];
     if double {
-        out.push((at(o.air.max[j]), yaw + 180.0));
+        out.push((at(o.air.max[j] - 1.0), (yaw + 180.0) % 360.0));
     }
     out
 }
@@ -634,7 +638,7 @@ fn leaves(o: &Opening, double: bool) -> Vec<(DVec3, f64)> {
 fn build_layout(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     let mut p = plan(state, a)?;
     let brushes = p.layout.build().map_err(|e| e.to_string())?;
-    let mut names: Vec<&str> = [&brushes.structure, &brushes.frames, &brushes.trims]
+    let mut names: Vec<&str> = [&brushes.structure, &brushes.frames, &brushes.trims, &brushes.glass]
         .into_iter()
         .flatten()
         .flatten()
@@ -667,7 +671,7 @@ fn build_layout(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
         p.notes.push(format!("no door was hung: the model {model} is not in the game content (search_models)"));
         doors.clear();
     }
-    let counts = json!({ "world": brushes.structure.len(), "detail": brushes.frames.len() + brushes.trims.len() });
+    let counts = json!({ "world": brushes.structure.len(), "detail": brushes.frames.len() + brushes.trims.len() + brushes.glass.len() });
     let mut door_ids = vec![Vec::new(); p.cuts.len()];
     let mut group = None;
     let hills = p.terrain.as_ref().map(|t| new_terrain(t).map(|surface| (&t.setup, surface))).transpose()?;
@@ -695,7 +699,7 @@ fn build_layout(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
             }
             let mut objs: Vec<ObjRef> =
                 doc.create_solids(brushes.structure, Owner::World)?.into_iter().map(ObjRef::Solid).collect();
-            for solids in [brushes.frames, brushes.trims] {
+            for solids in [brushes.frames, brushes.trims, brushes.glass] {
                 if !solids.is_empty() {
                     objs.push(ObjRef::Entity(doc.create_brush_entity("func_detail", &[], solids)?));
                 }
@@ -774,9 +778,37 @@ mod tests {
                 { "between": ["office", "yard"], "kind": "window", "at": 528 },
             ],
             "frame": { "material": "custom/frame" },
+            "glass": "custom/glass",
             "baseboard": { "material": "custom/wood" },
             "crown": { "material": "custom/wood" },
         })
+    }
+
+    #[test]
+    fn the_leaves_of_a_door_fill_its_opening() {
+        use glam::DVec3;
+        use hp_geom::Aabb;
+        for (axis, double) in [(0, false), (0, true), (1, false), (1, true)] {
+            let along = 1 - axis;
+            let mut air = Aabb::new(DVec3::ZERO, DVec3::new(16.0, 16.0, super::LEAF[1]));
+            air.min[along] = 104.0;
+            air.max[along] = 104.0 + super::LEAF[0] * if double { 2.0 } else { 1.0 };
+            let (reveal, frame, glass) = (String::new(), None, None);
+            let o = super::Opening { rooms: [0, 1], axis, air, arch: false, reveal, frame, glass };
+            let leaves = super::leaves(&o, double);
+            assert_eq!(leaves.len(), 1 + usize::from(double));
+            let (mut low, mut high) = (f64::MAX, f64::MIN);
+            for (hinge, yaw) in leaves {
+                assert_eq!(hinge.z, 54.0);
+                let yaw = yaw.to_radians();
+                // Measured in the game: at yaw 0 the leaf goes from -1 to 47 along y, as high above as below its hinge.
+                for p in [-1.0, 47.0].map(|d: f64| hinge + DVec3::new(-yaw.sin(), yaw.cos(), 0.0) * d) {
+                    assert!((p[axis] - 8.0).abs() < 1e-6, "in the middle of the wall: {p}");
+                    (low, high) = (low.min(p[along]), high.max(p[along]));
+                }
+            }
+            assert!((low - air.min[along]).abs() < 1e-6 && (high - air.max[along]).abs() < 1e-6, "{low} {high}");
+        }
     }
 
     #[test]

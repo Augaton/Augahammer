@@ -298,6 +298,7 @@ impl AssetManager {
             + self.mats.textures.loading_count()
             + self.mats.analyses.values().filter(|a| a.loading).count()
             + usize::from(self.scene.instances_streamed)
+            + usize::from(self.scene.env.hdr_sky.loading())
             + self.scene.realize_later.len()
     }
 
@@ -829,6 +830,10 @@ impl hp_app::AssetsApi for AssetManager {
 
     fn pending_work(&self) -> usize {
         AssetManager::pending_work(self)
+    }
+
+    fn refresh_sky(&mut self) {
+        self.scene.env.synced = None;
     }
 
     fn take_messages(&mut self) -> Vec<(hp_app::Severity, String)> {

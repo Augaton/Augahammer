@@ -167,7 +167,9 @@ impl OptimizeReport {
 }
 
 pub(crate) fn fmt_point(p: DVec3) -> String {
-    format!("{:.0} {:.0} {:.0}", p.x, p.y, p.z)
+    // Adding zero turns "-0" into "0".
+    let p = p.round() + DVec3::ZERO;
+    format!("{} {} {}", p.x, p.y, p.z)
 }
 
 const CELL: f64 = 256.0;

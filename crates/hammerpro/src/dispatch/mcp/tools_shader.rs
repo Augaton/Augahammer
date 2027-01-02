@@ -10,7 +10,7 @@ use hp_ui_textures::shader::EditorLoader;
 use serde_json::{Value, json};
 
 use super::semantic::*;
-use super::tools::{AppFn, Args, MAX_NAME, Outcome, R, Worker, encode_png};
+use super::tools::{AppFn, Args, MAX_NAME, Outcome, R, Worker, encode_picture};
 use super::tools_assets::{custom_dirs, inside};
 
 const PRESET_IDS: &[&str] =
@@ -379,8 +379,8 @@ fn render_shader_graph(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
             probe.output,
             if problems.is_empty() { String::new() } else { format!("; problems: {}", problems.join("; ")) }
         );
-        match encode_png(img.width, img.height, img.pixels) {
-            Ok(png) => ToolResult::png(&png, caption),
+        match encode_picture(img.width, img.height, img.pixels) {
+            Ok(png) => ToolResult::picture(&png, caption),
             Err(e) => ToolResult::error(format!("render_shader_graph: {e}")),
         }
     }))

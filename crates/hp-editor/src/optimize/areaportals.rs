@@ -366,6 +366,22 @@ impl PortalSuggestion {
         let at = self.bounds.center();
         let small = self.sides.0.min(self.sides.1);
         let (code, msg) = match self.door {
+            Some(d) if !self.sealed => (
+                "areaportal_door_unsealed",
+                format!(
+                    "Door {d} at {} could have an areaportal, but the world does not close its frame on all four sides: \
+                     close it with world brushes first (not func_detail or props).",
+                    fmt_point(at)
+                ),
+            ),
+            Some(d) if self.sides == (0, 0) => (
+                "areaportal_door_closed",
+                format!(
+                    "Put an areaportal in the frame of door {d} at {}: when the door is closed the engine stops drawing \
+                     everything behind it.",
+                    fmt_point(at)
+                ),
+            ),
             Some(d) => (
                 "areaportal_door",
                 format!(

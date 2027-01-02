@@ -480,6 +480,8 @@ pub trait AssetsApi {
     fn pending_work(&self) -> usize {
         0
     }
+    /// Makes the next `sync_scene` look at the sky again, which it does a few times per second only.
+    fn refresh_sky(&mut self) {}
     fn take_messages(&mut self) -> Vec<(crate::Severity, String)> {
         Vec::new()
     }

@@ -23,6 +23,8 @@ pub struct CompileRuntime {
     pub progress: Option<CompileProgress>,
     pub background: Option<CompileProgress>,
     pub badge: Option<CompileBadge>,
+    /// Whether the last compile of this window ended well.
+    pub compiled: bool,
     pub auto_label: Option<String>,
     pub show_history: bool,
     pub show_batch: bool,

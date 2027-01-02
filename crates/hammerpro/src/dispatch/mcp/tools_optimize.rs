@@ -33,7 +33,7 @@ domain! { "optimization";
             "max_hints": integer("Hint candidates measured (default 8).", 0, 32),
             "vis": choice("Visibility used to measure: auto (default: full on maps up to 4000 brushes, fast above), full (exact) or fast (quicker, conservative).", &["auto", "full", "fast"]),
             "measure": boolean("Compile again with the fixes and report before and after (default true when apply is not none)."),
-            "limit": integer("Findings returned (default 60).", 1, 1000),
+            "limit": integer("Findings returned (default 20).", 1, 1000),
         }, [];
     analyze_visibility: Read, "Analyze visibility",
         "Compile the BSP, portals and visibility of the current map in the background (nothing is written next to the \
@@ -225,7 +225,7 @@ struct Pending {
 static PENDING: std::sync::Mutex<Vec<Pending>> = std::sync::Mutex::new(Vec::new());
 
 fn args_key(a: &Args<'_>) -> String {
-    serde_json::to_string(&a.map).unwrap_or_default()
+    serde_json::to_string(a.whole()).unwrap_or_default()
 }
 
 fn take_pending(key: &str) -> Option<Pending> {
@@ -357,7 +357,7 @@ fn optimize_map(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
     let hints = a.opt_bool("hints")?.unwrap_or(true);
     let max_hints = a.opt_u64("max_hints", 0, 32)?.unwrap_or(8) as usize;
     let measure = a.opt_bool("measure")?.unwrap_or(level.is_some());
-    let limit = a.opt_u64("limit", 1, 1000)?.unwrap_or(60) as usize;
+    let limit = a.opt_u64("limit", 1, 1000)?.unwrap_or(20) as usize;
     let o = vis_options(
         a,
         Options {
@@ -683,18 +683,17 @@ fn suggest_areaportals(state: &mut AppState, a: &Args<'_>) -> R<Outcome> {
                 .collect::<Result<_, _>>()?,
         ),
     };
-    let o = Options { detail: false, full_vis: false, auto_vis: false, ..Options::default() };
+    let o = Options { detail: false, full_vis: false, auto_vis: false, after_doors: true, ..Options::default() };
     let models = door_models(state);
     Ok(spawn(
         "suggest_areaportals",
         state,
         args_key(a),
-        false,
+        true,
         o,
         Box::new(move |state, an| {
             let model = move |e: &hp_vmf::Entity| models.get(&e.id).copied();
-            let list: Vec<PortalSuggestion> =
-                areaportals::suggest(&state.doc, an.bsp().and_then(|b| b.portals.as_ref()), &model, include_open);
+            let list = an.portal_suggestions(&state.doc, &model, include_open);
             let mut out = json!({
                 "compile_error": an.error(),
                 "leaked": an.leaked,
@@ -853,6 +852,37 @@ mod tests {
         err(&mut s, "audit_lights", json!({ "kinds": ["paint"] }));
         let f = ok(&mut s, "audit_lights", json!({ "fix": true, "kinds": ["unblock", "merge", "add_light"] }));
         assert!(f["fixed"].as_u64().unwrap() >= 3, "{f}");
+    }
+
+    #[test]
+    fn a_door_beside_a_passage_gets_no_areaportal() {
+        use glam::DVec3;
+        use hp_editor::optimize::sample::{WALL, block};
+        let (mut s, sample) = sample_state();
+        let v = DVec3::new;
+        let scene = s.doc.scene().solids().iter();
+        let walls: Vec<_> = scene
+            .filter(|(_, n)| [512.0, 528.0, 624.0].iter().any(|x| n.bounds.min == v(*x, 320.0, 0.0)))
+            .map(|(id, _)| hp_editor::ObjRef::Solid(*id))
+            .collect();
+        assert_eq!(walls.len(), 3, "the walls beside the door, and that of its corridor");
+        s.doc.delete(&walls).unwrap();
+        for (min, max) in [
+            (v(512.0, 320.0, 0.0), v(528.0, 336.0, 256.0)),
+            (v(528.0, 336.0, -16.0), v(624.0, 512.0, 0.0)),
+            (v(528.0, 336.0, 256.0), v(624.0, 512.0, 272.0)),
+            (v(528.0, 512.0, 0.0), v(624.0, 528.0, 256.0)),
+            (v(528.0, 320.0, 144.0), v(624.0, 336.0, 256.0)),
+            (v(528.0, 320.0, 0.0), v(624.0, 336.0, 128.0)),
+        ] {
+            block(&mut s.doc, min, max, WALL);
+        }
+        let r = ok(&mut s, "optimize_map", json!({ "apply": "safe", "hints": false }));
+        assert_eq!(r["leaked"], false, "{r}");
+        assert_eq!(r["applied"]["areaportals_placed"], 0, "{r}");
+        assert!(r["before_after"]["error"].is_null(), "{r}");
+        let list = ok(&mut s, "suggest_areaportals", json!({}));
+        assert!(!list["suggestions"].as_array().unwrap().iter().any(|x| x["door"] == json!(sample.door)), "{list}");
     }
 
     #[test]

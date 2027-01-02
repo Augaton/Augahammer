@@ -9,4 +9,4 @@
 - Material tells the use: metal for technical places, tiles where water runs, carpet in offices, worn concrete in basements. Dirt goes low and near doors, leaks under pipes.
 - Break repetition with `create_overlay` and `create_decal`: stains, posters, cracks, signs, floor marks. Three well placed ones beat twenty.
 - Faces nobody sees take tools/toolsnodraw (`find_hidden_faces`, `apply_nodraw`). Never nodraw on a face a player can see, never sky on an inside wall.
-- Glass: a brush 1 to 4 thick with a glass material, nodraw on the sides, tied to func_detail, or func_breakable_surf to break it.
+- Glass: a brush 1 to 4 thick with a glass material, nodraw on the sides, tied to func_detail, or func_breakable_surf to break it. `build_layout` with glass closes its windows this way.

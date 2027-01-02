@@ -222,8 +222,12 @@ pub(crate) fn run(state: &mut AppState, name: &str, args: &Value) -> Outcome {
     // An offset sinks or raises what is sprinkled on purpose.
     let offset = |k: &str| args.get(k).and_then(Value::as_f64).is_some_and(|x| x != 0.0);
     let meant = name == "sprinkle" && (offset("offset_min") || offset("offset_max"));
+    if let Err(e) = super::args_check::wrong(name, args) {
+        return ToolResult::error(format!("{name}: {e}")).into();
+    }
     let watch = if meant { None } else { super::place_feedback::begin(state, name) };
-    let outcome = run_tool(state, name, args);
+    super::args_check::start();
+    let outcome = super::args_check::finish(args, run_tool(state, name, args));
     let outcome = super::place_feedback::finish_outcome(state, watch, outcome);
     state.doc.end_selection_burst();
     outcome
@@ -301,11 +305,25 @@ pub(super) fn coord_ok(v: f64) -> bool {
     v.is_finite() && v.abs() <= MAX_COORD
 }
 
-impl Args<'_> {
-    pub(super) fn get(&self, key: &str) -> Option<&Value> {
-        self.map.get(key).filter(|v| !v.is_null())
+impl<'a> Args<'a> {
+    pub(super) fn get(&self, key: &str) -> Option<&'a Value> {
+        self.raw(key).filter(|v| !v.is_null())
     }
 
+    /// The argument, `null` included.
+    pub(super) fn raw(&self, key: &str) -> Option<&'a Value> {
+        super::args_check::read(key);
+        self.map.get(key)
+    }
+
+    /// Every argument, for a tool that hands them on.
+    pub(super) fn whole(&self) -> &'a Map<String, Value> {
+        self.map.keys().for_each(|k| super::args_check::read(k));
+        self.map
+    }
+}
+
+impl Args<'_> {
     pub(super) fn opt_u64(&self, key: &str, min: u64, max: u64) -> R<Option<u64>> {
         let Some(v) = self.get(key) else { return Ok(None) };
         let n = v.as_u64().or_else(|| v.as_f64().filter(|f| f.fract() == 0.0 && *f >= 0.0).map(|f| f as u64));
@@ -814,7 +832,8 @@ pub(super) fn compile_json(state: &AppState) -> Value {
         "last_result": match rt.badge {
             Some(hp_app::runtime::CompileBadge::Leak) => "leak",
             Some(hp_app::runtime::CompileBadge::Failed) => "failed",
-            None => "ok or none",
+            None if rt.compiled => "ok",
+            None => "none",
         },
     })
 }
@@ -1003,6 +1022,7 @@ fn create_brush(state: &mut AppState, v: &Value) -> R<ToolResult> {
         return Err("keyvalues need entity_class".to_owned());
     }
     let params = hp_geom::PrimitiveParams { kind, bounds, material: material.clone(), sides, ..Default::default() };
+    let water = class.is_none() && hp_editor::limits::checks::MaterialFacts::guess(&material).water;
     let (solids, entity) = edit(state, "create_brush", |doc| match &class {
         Some(class) => {
             let mut next = doc.peek_next_side_id();
@@ -1018,6 +1038,14 @@ fn create_brush(state: &mut AppState, v: &Value) -> R<ToolResult> {
         None => {
             let ids = doc.create_primitive(&params, Owner::World)?;
             let objs: Vec<ObjRef> = ids.iter().map(|id| ObjRef::Solid(*id)).collect();
+            if water {
+                let mut dry = doc.all_faces_of(&objs);
+                dry.retain(|f| {
+                    let geom = doc.scene().solid(f.solid).map(|n| &n.geom);
+                    !geom.is_some_and(|g| g.faces.iter().any(|x| x.side_index == f.side && x.plane.normal.z > 0.7))
+                });
+                doc.apply_material(&dry, "tools/toolsnodraw")?;
+            }
             doc.select(&objs, SelectOp::Replace);
             Ok((ids, None))
         }
@@ -1028,6 +1056,9 @@ fn create_brush(state: &mut AppState, v: &Value) -> R<ToolResult> {
         "material": material,
         "bounds": bounds_json(Some(bounds)),
     });
+    if water {
+        out["note"] = json!("water: its top has the material, its other sides are nodraw");
+    }
     if let Some(w) = material_warning(state, &material) {
         out["warning"] = json!(w);
     }
@@ -1381,16 +1412,47 @@ pub(super) fn render_image(
     Ok((pw, ph, px))
 }
 
-pub(super) fn encode_png(w: u32, h: u32, rgba: Vec<u8>) -> R<Vec<u8>> {
+/// Above this size a PNG gives way to a JPEG: some AI apps refuse an answer of about 1 MB.
+const HEAVY_PNG: usize = 256 * 1024;
+
+/// A picture for an answer: a PNG, or a JPEG when the PNG is heavy and nothing in it is transparent.
+pub(super) fn encode_picture(w: u32, h: u32, rgba: Vec<u8>) -> R<Vec<u8>> {
     let img = image::RgbaImage::from_raw(w, h, rgba).ok_or("bad image size")?;
     let mut out = std::io::Cursor::new(Vec::new());
     img.write_to(&mut out, image::ImageFormat::Png).map_err(|e| format!("PNG encoding failed: {e}"))?;
-    Ok(out.into_inner())
+    let png = out.into_inner();
+    if png.len() <= HEAVY_PNG || img.pixels().any(|p| p.0[3] != 255) {
+        return Ok(png);
+    }
+    let mut jpeg = Vec::new();
+    let rgb = image::DynamicImage::ImageRgba8(img).into_rgb8();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85)
+        .encode_image(&rgb)
+        .map_err(|e| format!("JPEG encoding failed: {e}"))?;
+    Ok(if jpeg.len() < png.len() { jpeg } else { png })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heavy_pictures_are_sent_as_jpeg() {
+        // Noise, which no PNG makes small.
+        let mut seed = 1u32;
+        let mut noise = |alpha: u8| -> Vec<u8> {
+            let mut pixel = || {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (seed >> 24) as u8
+            };
+            (0..512 * 512).flat_map(|_| [pixel(), pixel(), pixel(), alpha]).collect()
+        };
+        let heavy = encode_picture(512, 512, noise(255)).unwrap();
+        assert!(heavy.starts_with(&[0xFF, 0xD8, 0xFF]) && image::load_from_memory(&heavy).is_ok());
+        assert!(encode_picture(512, 512, noise(128)).unwrap().starts_with(b"\x89PNG"), "JPEG has no transparency");
+        assert!(encode_picture(512, 512, vec![255; 512 * 512 * 4]).unwrap().starts_with(b"\x89PNG"), "already small");
+        assert!(encode_picture(3, 3, vec![0; 4]).is_err());
+    }
 
     fn call(state: &mut AppState, name: &str, args: Value) -> ToolResult {
         match run(state, name, &args) {
