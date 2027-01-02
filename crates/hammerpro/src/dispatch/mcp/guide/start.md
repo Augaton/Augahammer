@@ -9,7 +9,7 @@ Work in stages, and look at each one before the next. A good map is one clear id
 7. Furnish by groups that tell a story, with `browse_assets` for the models, `place_object` to set them exactly and turn them with look_yaw (the way their front looks), `build_object` for what no model gives and `create_sign` for names and directions. `build_mechanism` makes doors, lifts and trains that work. Topic: mechanisms.
 8. Light last but with care: `hang_lamps` room by room, then a few accents, then contrast. `bake_lighting`, `set_render_mode` baked, `look_around`. Topic: lighting.
 9. Outside, sounds (`add_ambience` room by room), reflections. Topics: outdoor, sound.
-10. `review_map` and `find_floating_objects`, repair what fix says, improve what serves the idea, look again. What you judge right as it is goes in ignore or ignore_ids. Repeat until your eyes find nothing.
+10. `check_playability` with the places that matter in points: a player reaches them, comes back, and is stuck nowhere. `review_map` and `find_floating_objects`, repair what fix says, improve what serves the idea, look again. What you judge right as it is goes in ignore or ignore_ids. Repeat until your eyes find nothing.
 11. `optimize_map`, `check_leaks`, then `save_map`. Topic: optimization.
 
 Rules that avoid most mistakes:

@@ -128,6 +128,7 @@ pub(crate) const DOMAINS: &[&Domain] = &[
     &super::tools_layout::DOMAIN,
     &super::tools_look::DOMAIN,
     &super::tools_review::DOMAIN,
+    &super::tools_playable::DOMAIN,
     &super::tools_guide::DOMAIN,
     &super::tools_edit::DOMAIN,
     &super::tools_weld::DOMAIN,

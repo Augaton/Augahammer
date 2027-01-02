@@ -407,6 +407,8 @@ mod tests {
             ("build rooms with doors", "build_layout"),
             ("look at the map from several places", "look_around"),
             ("what is wrong with my map", "review_map"),
+            ("player stuck softlock", "check_playability"),
+            ("can the player reach this room", "check_playability"),
             ("which object is at this point of the picture", "what_is_at"),
             ("how big should a door be", "mapping_guide"),
             ("see materials before choosing", "browse_assets"),

@@ -15,10 +15,11 @@ use super::place_world::non_solid_class;
 use super::semantic::*;
 use super::spots::{self, PLAYER, Spot, is_sky};
 use super::tools::{Args, R, v3};
+use super::tools_playable::ways;
 use super::walk;
 use crate::dispatch::health::optimize as engine;
 
-const PLACES: usize = 300;
+pub(super) const PLACES: usize = 300;
 const RAYS: usize = 24;
 /// Direct light on the floor under which a place looks black, on the 0 to 255 scale of the lightmaps.
 const DARK: f64 = 4.0;
@@ -33,7 +34,7 @@ const SHOWN: usize = 8;
 
 domain! { "seeing";
     review_map: Read, "Review the map",
-        "Reads the map like an experienced mapper: problems and leaks, stuck spawns, steps too high, pits without a way back, nodraw or dev textures in sight, stretched \
+        "Reads the map like an experienced mapper: problems and leaks, stuck spawns, steps too high, pits and doors without a way back, nodraw or dev textures in sight, stretched \
         textures, dark, burnt or evenly lit places, lights without a lamp, bare walls, empty floors, low ceilings, \
         narrow gaps, one material everywhere, copies turned the same way, missing sun, fog, sounds, cubemaps; with \
         the places, the ids and what to do. After each stage: do what fix says, choose in improve what serves the \
@@ -46,9 +47,9 @@ domain! { "seeing";
         }, [];
 }
 
-struct Row {
+pub(super) struct Row {
     code: String,
-    weight: f64,
+    pub(super) weight: f64,
     what: String,
     todo: String,
     at: Vec<DVec3>,
@@ -57,23 +58,23 @@ struct Row {
 }
 
 #[derive(Default)]
-struct Rows {
-    fix: Vec<Row>,
-    improve: Vec<Row>,
+pub(super) struct Rows {
+    pub(super) fix: Vec<Row>,
+    pub(super) improve: Vec<Row>,
 }
 
-fn row(code: &str, weight: f64, what: String, todo: &str) -> Row {
+pub(super) fn row(code: &str, weight: f64, what: String, todo: &str) -> Row {
     let (code, todo) = (code.to_owned(), todo.to_owned());
     Row { code, weight, what, todo, at: Vec::new(), entities: Vec::new(), solids: Vec::new() }
 }
 
 impl Row {
-    fn at(mut self, at: impl IntoIterator<Item = DVec3>) -> Self {
+    pub(super) fn at(mut self, at: impl IntoIterator<Item = DVec3>) -> Self {
         self.at = at.into_iter().take(4).collect();
         self
     }
 
-    fn objects(mut self, refs: impl IntoIterator<Item = ObjRef>) -> Self {
+    pub(super) fn objects(mut self, refs: impl IntoIterator<Item = ObjRef>) -> Self {
         for r in refs {
             let list = if matches!(r, ObjRef::Solid(_)) { &mut self.solids } else { &mut self.entities };
             if list.len() < SHOWN && !list.contains(&r.id()) {
@@ -83,7 +84,7 @@ impl Row {
         self
     }
 
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         let at: Vec<Value> = self.at.iter().map(|p| v3(p.round())).collect();
         json!({ "code": self.code, "what": self.what, "do": self.todo, "at": at, "entity_ids": self.entities, "solid_ids": self.solids })
     }
@@ -164,7 +165,7 @@ fn places(faces: &[(FaceRef, &Face)]) -> Vec<DVec3> {
 }
 
 /// The first points of a list that are far from each other.
-fn apart(points: impl IntoIterator<Item = DVec3>, distance: f64, max: usize) -> Vec<DVec3> {
+pub(super) fn apart(points: impl IntoIterator<Item = DVec3>, distance: f64, max: usize) -> Vec<DVec3> {
     let mut out: Vec<DVec3> = Vec::new();
     for p in points {
         if out.len() < max && out.iter().all(|o| o.distance(p) >= distance) {
@@ -178,7 +179,7 @@ fn solids_of(faces: &[(FaceRef, &Face)]) -> Vec<ObjRef> {
     faces.iter().map(|(r, _)| ObjRef::Solid(r.solid)).collect()
 }
 
-fn percent(part: f64, all: f64) -> f64 {
+pub(super) fn percent(part: f64, all: f64) -> f64 {
     if all > 0.0 { (part * 100.0 / all).round() } else { 0.0 }
 }
 
@@ -796,60 +797,6 @@ fn once(rows: &mut Vec<Row>, codes: &[&str]) {
     }
 }
 
-/// Whether a player can go everywhere, and come back. Gives what was walked.
-fn ways(state: &AppState, places: &[Spot], out: &mut Rows) -> String {
-    let w = walk::walk(state, places);
-    if !w.blocked.is_empty() {
-        let what = format!("{} spawns start inside an object: the player is stuck", w.blocked.len());
-        let todo = "move the spawn or the object: 32 x 32 x 72 must be free";
-        let objects = w.blocked.iter().flat_map(|(id, _, o)| [ObjRef::Entity(*id), *o]);
-        out.fix.push(row("spawn_blocked", 95.0, what, todo).at(w.blocked.iter().map(|b| b.1)).objects(objects));
-    }
-    let mut add = |code: &str, weight: f64, list: &[walk::Place], what: &str, todo: &str| {
-        if let Some(largest) = list.first() {
-            let side = largest.area.sqrt();
-            let size = if side > 0.0 { format!(" (the largest: {side:.0} x {side:.0})") } else { String::new() };
-            let what = format!("{} {what}{size}", list.len());
-            let r = row(code, weight, what, todo).at(list.iter().map(|p| p.at));
-            out.fix.push(r.objects(list.iter().filter_map(|p| p.by)));
-        }
-    };
-    add(
-        "no_way_back",
-        88.0,
-        &w.pits,
-        "places a player falls into and never leaves",
-        "add stairs, a ladder, a lift or a trigger_teleport, or a trigger_hurt that kills at the bottom",
-    );
-    let climb = "stairs with more steps (8 to 12 high), a ramp, or a slope of tools/toolsplayerclip over the steps";
-    add("steps_too_high", 87.0, &w.stairs, "stairs have steps over 18 high: a player must jump on each one", climb);
-    add(
-        "only_by_jumping",
-        86.0,
-        &w.jump,
-        "places are reached only with a jump: something on the way is over 18 high",
-        climb,
-    );
-    if let Some((_, _, most)) = w.drops.iter().max_by(|a, b| a.2.total_cmp(&b.2)) {
-        let what = format!("{} doors open on a fall ({most:.0} units at most)", w.drops.len());
-        let r = row("door_over_drop", 84.0, what, "add the landing that is missing, 64 deep, or remove the door");
-        let doors = w.drops.iter().map(|d| ObjRef::Entity(d.0));
-        out.fix.push(r.at(w.drops.iter().map(|d| d.1)).objects(doors));
-    }
-    let covered: f64 = places.iter().filter(|s| !s.sky && !s.terrain).map(|s| s.area).sum();
-    let share = percent(w.unreached.iter().map(|p| p.area).sum(), covered);
-    if share >= 2.0 {
-        let what = format!("no way leads from the spawns to {share:.0}% of the covered floor");
-        let todo = "open a way (door, stairs, lift), or leave it if nobody must go there";
-        out.improve.push(row("unreachable_floor", 52.0, what, todo).at(apart(
-            w.unreached.iter().map(|p| p.at),
-            256.0,
-            4,
-        )));
-    }
-    w.unfinished.map_or_else(|| "every way from the spawns".to_owned(), |why| format!("not done: {why}"))
-}
-
 fn review_map(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     let region = spots::region_arg(a)?;
     let limit = a.opt_u64("limit", 1, 100)?.unwrap_or(20) as usize;
@@ -875,7 +822,7 @@ fn review_map(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     deleted_props(state, region, &mut out);
     let mut walked = "only without region".to_owned();
     if region.is_none() {
-        walked = ways(state, &places, &mut out);
+        walked = ways(&walk::walk(state, &places, &[]), &places, &mut out);
         out.fix.extend(sky_giants(state));
         missing(state, outdoor, seen.far, &mut out);
         if outdoor {

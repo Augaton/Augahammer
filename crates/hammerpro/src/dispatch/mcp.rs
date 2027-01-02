@@ -14,6 +14,7 @@ use crate::app::HammerProApp;
 mod args_check;
 pub(crate) mod automation;
 mod describe;
+mod gates;
 #[cfg(test)]
 mod harness;
 mod place_feedback;
@@ -92,6 +93,7 @@ pub(crate) use place_ui::{
 #[cfg(test)]
 pub(crate) use place_world::pin_shape;
 pub(crate) use tools_place::mesh_drop;
+mod tools_playable;
 mod tools_review;
 mod tools_road;
 mod tools_spline;

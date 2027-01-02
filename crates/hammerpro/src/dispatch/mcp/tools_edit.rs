@@ -1313,9 +1313,9 @@ fn move_brush_vertices(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     })))
 }
 
-fn points_arg(a: &Args<'_>, key: &str) -> R<Vec<DVec3>> {
-    let list = a.get(key).and_then(Value::as_array).filter(|l| (4..=4096).contains(&l.len()));
-    let list = list.ok_or_else(|| format!("{key} must be 4 to 4096 [x, y, z] points"))?;
+pub(super) fn points_arg(a: &Args<'_>, key: &str, least: usize, most: usize) -> R<Vec<DVec3>> {
+    let list = a.get(key).and_then(Value::as_array).filter(|l| (least..=most).contains(&l.len()));
+    let list = list.ok_or_else(|| format!("{key} must be {least} to {most} [x, y, z] points"))?;
     list.iter()
         .map(|v| {
             let xyz = v.as_array().filter(|x| x.len() == 3);
@@ -1336,14 +1336,14 @@ fn points_arg(a: &Args<'_>, key: &str) -> R<Vec<DVec3>> {
 
 fn set_brush_vertices(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     let id = solid_id(&state.doc, a, "solid")?;
-    let points = points_arg(a, "points")?;
+    let points = points_arg(a, "points", 4, 4096)?;
     edit(state, "set_brush_vertices", |doc| doc.set_solid_vertices(id, &points))?;
     let (after, faces) = state.doc.solid_vertices(id).unwrap_or_default();
     Ok(ToolResult::json(json!({ "solid": id, "vertices": after.len(), "faces": faces.len() })))
 }
 
 fn create_brush_from_points(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
-    let points = points_arg(a, "points")?;
+    let points = points_arg(a, "points", 4, 4096)?;
     let material = opt_material(state, a, "material")?;
     let class = a.opt_str("entity_class", MAX_NAME)?.map(str::trim).map(str::to_owned);
     if let Some(c) = &class {
