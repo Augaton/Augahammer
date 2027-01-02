@@ -2,6 +2,7 @@ use std::sync::MutexGuard;
 
 use egui::{Event, Key, KeyboardShortcut, Modifiers};
 use hp_app::i18n::Lang;
+use hp_app::settings::NavScheme;
 use hp_app::testing::{run_ctx, run_ui, test_state};
 use hp_app::{Action, AppState, Severity};
 
@@ -400,6 +401,32 @@ fn shortcuts_window_filter_and_escape() {
         shell.dialogs(ctx, state)
     });
     assert!(!state.ui.show_shortcuts);
+}
+
+#[test]
+fn shortcuts_window_fits_on_a_small_screen() {
+    let _g = lang_guard();
+    for lang in [Lang::En, Lang::Fr, Lang::Ru] {
+        hp_app::i18n::set_lang(lang);
+        for scheme in NavScheme::ALL {
+            let mut state = state();
+            state.settings.workflow.nav_scheme = scheme;
+            state.ui.show_shortcuts = true;
+            let mut shell = Shell::new();
+            let ctx = egui::Context::default();
+            for _ in 0..4 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| shell.dialogs(&ui.ctx().clone(), &mut state));
+                out.textures_delta.clear();
+            }
+            let rect = ctx.memory(|m| m.area_rect(crate::help::shortcuts_window_id())).unwrap();
+            assert!(rect.width() < 800.0 && rect.left() > 0.0, "{lang:?} {scheme:?}: {rect:?}");
+        }
+    }
+    hp_app::i18n::set_lang(Lang::En);
 }
 
 #[test]

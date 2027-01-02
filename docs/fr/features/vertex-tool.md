@@ -52,7 +52,7 @@ Choisissez le mode avec les trois boutons de la barre d'options, ou appuyez sur 
 | Flèches | Décalent les sommets sélectionnés d'un pas de grille, selon les axes de la vue sous la souris |
 | `Alt`+flèche ou `Maj`+flèche | Décalage d'une unité |
 | `Page préc.` / `Page suiv.` | Décalage selon l'axe de profondeur (vers vous dans les vues 2D, vers le haut ou le bas dans la vue 3D) |
-| `Ctrl+A` | Sélectionne tous les sommets des solides édités (le raccourci de **Tout sélectionner**) |
+| `Ctrl+Maj+A` (`Ctrl+A` avec le jeu de raccourcis Hammer Pro) | Sélectionne tous les sommets des solides édités (le raccourci de **Tout sélectionner**) |
 | `Ctrl+B` | Aligne les sommets sélectionnés sur la grille (le raccourci de **Aligner la sélection sur la grille**). Pour biseauter l'arête sous le curseur, appuyez sur `Maj+J` (voir [Outil biseau](bevel-tool.md)) |
 | `Ctrl+F` | **Scinder la face** |
 | `Alt+E` | **Mettre les sommets à l'échelle...** (appuyez de nouveau pour appliquer) |
@@ -80,7 +80,7 @@ Le menu du clic droit des vues propose aussi **Scinder la face**, **Mettre les s
 | **Distance de fusion** | Un sommet lâché plus près que cette distance d'un autre sommet fusionne avec lui (0 à 16 unités) | 1 |
 | Compteur | « N sommets sur M sélectionnés » ; l'infobulle donne le nombre de solides édités | |
 | **N scission(s)** | Scissions de face en attente d'un déplacement de sommet ; `Échap` les retire | |
-| **Tous les sommets** | Sélectionne tous les sommets des solides édités (`Ctrl+A`) | |
+| **Tous les sommets** | Sélectionne tous les sommets des solides édités (`Ctrl+Maj+A`) | |
 | **Scinder la face** | Scinde la face entre les deux sommets ou arêtes sélectionnés (`Ctrl+F`) | |
 | **Désélectionner** | Désélectionne tous les sommets (`Échap`) | |
 | **Position** | X, Y, Z du centre des sommets sélectionnés : saisissez une valeur pour les déplacer avec précision (une étape d'annulation) | |

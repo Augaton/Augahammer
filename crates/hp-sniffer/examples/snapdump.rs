@@ -1,6 +1,14 @@
+#[cfg(windows)]
 use hp_sniffer::procmem::{GameProcess, MemSource};
+#[cfg(windows)]
 use std::io::Write;
 
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("this example reads the memory of the game on Windows");
+}
+
+#[cfg(windows)]
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let pid: u32 = args[1].parse().expect("pid");

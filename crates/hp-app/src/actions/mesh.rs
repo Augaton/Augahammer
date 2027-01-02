@@ -219,6 +219,7 @@ pub(super) const TR: TrTable = &[
     ("shell.undo.import_heightmap", "Import heightmap", "Import d'une carte de hauteur"),
     ("shell.undo.import_blend_masks", "Import blend masks", "Import de masques de blend"),
     ("shell.undo.generate_terrain", "Generate terrain", "Génération de terrain"),
+    ("shell.undo.generate_cave", "Generate cave", "Génération de grotte"),
     ("shell.undo.scale_displacement", "Scale displacement", "Mise à l'échelle du displacement"),
     ("shell.undo.displacement_collision", "Displacement collision", "Collisions du displacement"),
     ("shell.undo.subdivide_displacements", "Subdivide displacements", "Subdivision des displacements"),

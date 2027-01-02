@@ -63,7 +63,7 @@ Surtout sur **Paramètres > Vues** ; les clés `show_*` sont aussi dans le menu 
 | --- | --- | --- |
 | `grid_size` | `16.0` | Taille de la grille globale, de 0,01 à 4096. Champ de la barre d'outils, `[` et `]`. |
 | `snap_to_grid` | `true` | Magnétisme de la grille. **Map > Magnétisme de grille** (`Maj+W`). |
-| `show_grid` | `true` | Affiche la grille 2D. **Map > Afficher la grille** (`Maj+G`). |
+| `show_grid` | `true` | Affiche la grille 2D. **Map > Afficher la grille** (`Maj+R`). |
 | `texture_lock` | `true` | Les textures suivent les brushes déplacés et tournés. **Outils > Textures > Verrouillage des textures** (`Maj+L`). |
 | `texture_scale_lock` | `false` | Les textures suivent la mise à l'échelle des brushes. **Outils > Textures > Verrouillage de l'échelle des textures** (`Maj+K`). |
 | `select_mode` | `"Groups"` | Ce qu'un clic sélectionne : `Groups`, `Objects`, `Solids`. **Édition > Mode de sélection**. |
@@ -266,8 +266,8 @@ Navigateurs de textures, de modèles, de sons et de particules, et **Paramètres
 
 | Clé | Défaut | Effet |
 | --- | --- | --- |
-| `keymap_preset` | `"HammerPro"` | Jeu de raccourcis : `HammerPro`, `Hammer`, `HammerPlusPlus`. Vos propres raccourcis restent prioritaires. |
-| `nav_scheme` | `"HammerPro"` | Contrôles de la caméra : `HammerPro` (clic droit glissé pour regarder, ZQSD/WASD pour voler, clic molette glissé pour faire défiler), `Hammer` (en plus : Espace + clic gauche glissé regarde, Espace + clic droit glissé fait défiler, clics gauche et droit glissés déplacent, les flèches regardent), `HammerPlusPlus` (comme Hammer++ : clic molette glissé pour regarder et voler en 3D, le clic droit ne bouge jamais la caméra et reste libre pour les outils, plus les gestes Espace et deux boutons de Hammer). |
+| `keymap_preset` | `"HammerPlusPlus"` | Jeu de raccourcis : `HammerPro`, `Hammer`, `HammerPlusPlus`. Vos propres raccourcis restent prioritaires. |
+| `nav_scheme` | `"HammerPlusPlus"` | Contrôles de la caméra : `HammerPro` (clic droit glissé pour regarder, ZQSD/WASD pour voler, clic molette glissé pour faire défiler), `Hammer` (en plus : Espace + clic gauche glissé regarde, Espace + clic droit glissé fait défiler, clics gauche et droit glissés déplacent, les flèches regardent), `HammerPlusPlus` (comme Hammer++ : clic molette glissé pour regarder et voler en 3D, le clic droit ne bouge jamais la caméra et reste libre pour les outils, plus les gestes Espace et deux boutons de Hammer). |
 | `invert_mouse_x` | `false` | Inverse l'axe horizontal de la souris. |
 | `camera_smoothing` | `true` | Caméra 3D fluide : accélération et décélération en vol, glissement lors du suivi d'un coéquipier. false : la caméra démarre et s'arrête à l'image où une touche de déplacement est enfoncée ou relâchée. Action `toggle_camera_smoothing`. |
 | `fly_response` | `0.07` | Secondes que met la caméra pour atteindre sa vitesse, de 0 à 0,5 (0 : immédiat). |

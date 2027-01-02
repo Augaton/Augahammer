@@ -2,14 +2,14 @@
 
 # Fenêtre Compiler et lancer
 
-La fenêtre **Compiler et lancer** règle la façon dont les maps sont compilées, lance la compilation et affiche en direct son journal, ses statistiques et l'historique des durées. Ses réglages sont aussi ceux qu'utilise **F9**.
+La fenêtre **Compiler et lancer** règle la façon dont les maps sont compilées, lance la compilation et affiche en direct son journal, ses statistiques et l'historique des durées. Ses réglages sont aussi ceux qu'utilise **Ctrl+F9**.
 
 **Enregistrer le BSP à côté du VMF**, dans les réglages de compilation, place le BSP final à côté du VMF source. Les fichiers intermédiaires et la copie de compilation utilisent le cache de l'application au lieu de créer `.hammerpro_build` à côté de la map. Le VMF source est conservé et **Copier dans le dossier maps** reste indépendant. Le réglage agit dès la prochaine compilation ; les anciens dossiers de compilation restent en place. Les maps non enregistrées utilisent toujours le cache.
 
 ## L'ouvrir
 
-- **Fichier > Compiler > Compiler et lancer...** (`Ctrl+F9`) ou le bouton **Compiler** de la barre d'outils.
-- **F9** (**Fichier > Compiler > Compiler maintenant**) compile avec les réglages actuels sans ouvrir la fenêtre. **Fichier > Compiler > Annuler la compilation** l'arrête.
+- **Fichier > Compiler > Compiler et lancer...** (`F9`) ou le bouton **Compiler** de la barre d'outils.
+- **Ctrl+F9** (**Fichier > Compiler > Compiler maintenant**) compile avec les réglages actuels sans ouvrir la fenêtre. **Fichier > Compiler > Annuler la compilation** l'arrête.
 - Par défaut c'est une **fenêtre séparée** : vous pouvez la sortir de Hammer Pro ou la mettre sur un autre écran et continuer à travailler pendant la compilation. **Remettre dans la fenêtre principale** la réaffiche dans Hammer Pro, **Fenêtre séparée** l'en sort. Le choix et la position sont retenus (`separate_window`, voir [Cadres de fenêtre](../features/window-frames.md)).
 - Les valeurs par défaut des mêmes réglages sont sur la page **Compilation** de la fenêtre Paramètres (**Outils > Options...**, `Ctrl+,`).
 
@@ -72,7 +72,7 @@ Deux menus listent tous les paramètres du compilateur, par groupe (Qualité, Vi
 |---|---|---|
 | **Arguments supplémentaires de la géométrie** | Ajoutés à `hammerpro --bspc`, par exemple `-fastvis`. Un paramètre ici remplace celui du préréglage. | vide |
 | **Arguments supplémentaires de l'éclairage** | Ajoutés à `hammerpro --rad`, par exemple `-bounce 4`. | vide |
-| **Compiler pendant les pauses** | Quand la map n'a pas changé depuis 3 secondes, la géométrie et la visibilité sont construites en arrière-plan (un cœur gardé pour l'éditeur) : F9 les réutilise et les fuites apparaissent tôt. En pause sur batterie et pendant une autre compilation ; toute modification l'annule. | activée à partir de 8 threads processeur |
+| **Compiler pendant les pauses** | Quand la map n'a pas changé depuis 3 secondes, la géométrie et la visibilité sont construites en arrière-plan (un cœur gardé pour l'éditeur) : Ctrl+F9 les réutilise et les fuites apparaissent tôt. En pause sur batterie et pendant une autre compilation ; toute modification l'annule. | activée à partir de 8 threads processeur |
 | **Jouer tout de suite, finir l'éclairage ensuite** | Compile un brouillon, lance le jeu, puis compile en Normal (ou Final avec `progressive_preset = "Final"` dans `settings.toml`) en arrière-plan et remplace la map dans le dossier maps quand vous la quittez en jeu (il attend jusqu'à cinq minutes en réessayant). | désactivée |
 | **Garder un historique des durées** | Enregistre la durée de chaque étape (onglet Historique, estimations, avertissement d'étape lente). | activée |
 | **Matériau de scellement du cordon** | Matériau des brushes qui ferment une boîte de cordon (le même que dans les réglages des cordons). | `TOOLS/TOOLSSKYBOX` |

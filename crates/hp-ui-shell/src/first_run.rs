@@ -297,7 +297,7 @@ pub(crate) const TR: hp_app::i18n::TrTable = &[
         "Hammer Pro can use their shortcuts and camera controls. You can change this later in the settings (Keyboard and Viewport).",
         "Hammer Pro peut reprendre leurs raccourcis et leurs contrôles de caméra. Vous pourrez changer cela plus tard dans les paramètres (Clavier et Vues).",
     ),
-    ("shell.wizard.from_none", "No, Hammer Pro defaults", "Non, réglages Hammer Pro"),
+    ("shell.wizard.from_none", "No, Hammer Pro controls", "Non, réglages Hammer Pro"),
     ("shell.wizard.from_hammer", "Hammer", "Hammer"),
     ("shell.wizard.from_hammerpp", "Hammer++", "Hammer++"),
     ("shell.wizard.game_title", "Which game do you map for?", "Pour quel jeu faites-vous des maps ?"),
@@ -336,6 +336,8 @@ mod tests {
     #[test]
     fn coming_from_hammer_sets_keys_and_controls() {
         let mut state = hp_app::testing::test_state();
+        assert_eq!(ComingFrom::current(&state), Some(ComingFrom::HammerPlusPlus), "the choice at the first start");
+        apply_coming_from(&mut state, ComingFrom::HammerPro);
         assert_eq!(ComingFrom::current(&state), Some(ComingFrom::HammerPro));
         apply_coming_from(&mut state, ComingFrom::HammerPlusPlus);
         assert_eq!(state.settings.workflow.keymap_preset, KeymapPreset::HammerPlusPlus);

@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 const RESERVE: usize = 64 << 20;
 const RESERVE_ALIGN: usize = 4096;
 const SAVE_WAIT: Duration = Duration::from_secs(10);
+#[cfg_attr(not(windows), allow(dead_code))]
 const MAX_FRAMES: usize = 64;
 const BLACKBOX_PREFIX: &str = "blackbox-";
 const BLACKBOX_EVERY: Duration = Duration::from_secs(5);
@@ -263,6 +264,7 @@ struct Native {
     dump: Option<DumpTarget>,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Clone, Copy)]
 struct DumpTarget {
     thread_id: u32,
@@ -290,6 +292,7 @@ fn thread_label() -> String {
     }
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn demangle(name: &str) -> String {
     let Some(body) = name.trim_start_matches('_').strip_prefix("ZN") else { return name.to_owned() };
     let bytes = body.as_bytes();
@@ -585,6 +588,7 @@ pub fn prune_blackboxes(dir: &Path, alive: &dyn Fn(u32) -> bool) {
     }
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn event_matches(xml: &str, pid: u32) -> Option<String> {
     let data: Vec<&str> = xml
         .split("<Data")

@@ -172,6 +172,7 @@ pub(crate) fn can_preview(file: &str) -> bool {
     cfg!(windows) && is_sound_file(file)
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) const MAX_PREVIEW_BYTES: usize = 64 << 20;
 
 static NOW_PLAYING: Mutex<Option<(String, u64)>> = Mutex::new(None);
@@ -223,6 +224,7 @@ pub(crate) fn stop() {
     }
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 fn clamp_volume(v: f32) -> f32 {
     if v.is_finite() { v.clamp(0.0, 1.0) } else { 1.0 }
 }

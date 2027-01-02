@@ -6,11 +6,11 @@ Comment se déplacer dans la map : la caméra volante de la vue 3D, le défileme
 
 ## Vue 3D : la caméra volante
 
-Ces contrôles marchent avec tous les outils. Ce sont ceux des schémas **Hammer Pro** et **Hammer** ; avec **Hammer++ (bouton du milieu)**, le bouton du milieu prend la place du clic droit, qui reste libre pour les outils (voir [Schémas de contrôle](#schémas-de-contrôle)) :
+Ces contrôles marchent avec tous les outils. Avec **Hammer++ (bouton du milieu)**, le schéma par défaut, le bouton du milieu fait regarder autour et le clic droit reste libre pour les outils ; avec **Hammer Pro** et **Hammer**, c'est le clic droit qui fait regarder autour (voir [Schémas de contrôle](#schémas-de-contrôle)) :
 
 | Entrée | Effet |
 |---|---|
-| Maintenir le clic droit et bouger la souris (Hammer++ : le bouton du milieu) | Regarder autour |
+| Maintenir le bouton du milieu et bouger la souris (Hammer Pro et Hammer : le clic droit) | Regarder autour |
 | Ce bouton maintenu : `W` `A` `S` `D` (`Z` `Q` `S` `D` en AZERTY) | Voler en avant, à gauche, en arrière, à droite |
 | `E` ou `Espace` / `Q` (`A` en AZERTY) | Monter / descendre (sur l'axe Z du monde) |
 | `Maj` | Voler plus vite (multiplicateur de vitesse rapide) |
@@ -76,9 +76,9 @@ Pendant le vol (vue souris `Z`, ou un bouton de la souris maintenu dans la vue 3
 
 | Schéma | Ajoute |
 |---|---|
-| **Hammer Pro** (par défaut) | Les contrôles ci-dessus |
+| **Hammer Pro** | Les contrôles ci-dessus, avec le clic droit pour regarder autour et le bouton du milieu pour faire défiler |
 | **Hammer** | Dans la vue 3D : `Espace` + glisser clic gauche regarde autour, `Espace` + glisser clic droit fait défiler, clic gauche + clic droit + glisser avance (pointeur vers le haut) et décale sur le côté, les flèches font regarder autour (90° par seconde) quand rien n'est sélectionné |
-| **Hammer++ (bouton du milieu)** | Comme Hammer++ : le bouton du milieu fait regarder autour et voler avec `Z` `Q` `S` `D` dans la vue 3D (un clic du milieu sans bouger arrive toujours à l'outil, par exemple pour ouvrir une instance). Le clic droit ne bouge jamais la caméra : il reste libre pour l'outil actif, ainsi l'[outil Édition de faces](texture-tool.md) applique la texture courante d'un clic droit et la peint en glissant clic droit, et un clic droit ailleurs ouvre le menu contextuel. `Espace` + glisser clic gauche, `Espace` + glisser clic droit, clic gauche + clic droit + glisser et les flèches marchent comme dans le schéma Hammer |
+| **Hammer++ (bouton du milieu)** (par défaut) | Comme Hammer++ : le bouton du milieu fait regarder autour et voler avec `Z` `Q` `S` `D` dans la vue 3D (un clic du milieu sans bouger arrive toujours à l'outil, par exemple pour ouvrir une instance). Le clic droit ne bouge jamais la caméra : il reste libre pour l'outil actif, ainsi l'[outil Édition de faces](texture-tool.md) applique la texture courante d'un clic droit et la peint en glissant clic droit, et un clic droit ailleurs ouvre le menu contextuel. `Espace` + glisser clic gauche, `Espace` + glisser clic droit, clic gauche + clic droit + glisser et les flèches marchent comme dans le schéma Hammer |
 
 Ce que fait chaque entrée de la souris dans la vue 3D :
 
@@ -170,7 +170,7 @@ Chaque vue a un en-tête : cliquez sur le nom de la vue pour choisir un autre ty
 
 | Option | Effet | Par défaut |
 |---|---|---|
-| **Contrôles de la caméra** | Hammer Pro, Hammer ou Hammer++ (bouton du milieu) | Hammer Pro |
+| **Contrôles de la caméra** | Hammer Pro, Hammer ou Hammer++ (bouton du milieu) | Hammer++ (bouton du milieu) |
 | **Inverser l'axe X de la souris** | Inverse l'axe horizontal pour regarder autour | Désactivé |
 | **Caméra 3D fluide** | Accélération et décélération de la caméra volante, glissement lors du suivi d'un coéquipier ; désactivée : démarrages et arrêts instantanés | Activé |
 | **Temps d'accélération de la caméra** | Temps que met la caméra en vol pour atteindre sa vitesse (0 à 0,5 s) | 0,07 s |
@@ -192,12 +192,12 @@ Les clés sont dans `settings.toml` sous `[view]` et `[workflow]`, voir la [Réf
 ## Astuces
 
 - Perdu dans la map ? Sélectionnez quelque chose et faites `Ctrl+Maj+E`, ou **Réinitialiser** dans l'outil caméra.
-- Si vous venez de Hammer ou de Hammer++, choisissez ce schéma pour retrouver `Espace` et les glissers à deux boutons.
+- Si vous préférez regarder autour avec le clic droit, choisissez **Hammer Pro** ou **Hammer** dans **Contrôles de la caméra**.
 - Tournez la molette en vol pour régler une vitesse adaptée à la taille de la pièce.
 
 ## FAQ
 
-**ZQSD ne fait rien.** Les touches de vol ne marchent que bouton de vue maintenu (le clic droit, le bouton du milieu avec le schéma Hammer++) ou en vue souris, avec le pointeur sur la vue 3D.
+**ZQSD ne fait rien.** Les touches de vol ne marchent que bouton de vue maintenu (le bouton du milieu, le clic droit avec les schémas Hammer Pro et Hammer) ou en vue souris, avec le pointeur sur la vue 3D.
 
 **Avec le schéma Hammer++, le clic droit faisait aussi tourner la caméra.** Corrigé en 2.0.8 : le clic droit est maintenant libre pour les outils comme dans Hammer++, le bouton du milieu fait regarder autour.
 

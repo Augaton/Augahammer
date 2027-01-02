@@ -331,9 +331,9 @@ mod tests {
         crate::register_translations();
         let mut dialog = SettingsDialog::default();
         hp_app::testing::run_ui(&mut state, |ui, state| {
-            ui.data_mut(|d| d.insert_temp(pending_preset_id(), KeymapPreset::HammerPlusPlus));
+            ui.data_mut(|d| d.insert_temp(pending_preset_id(), KeymapPreset::Hammer));
             dialog.keyboard_page(ui, state);
         });
-        assert_eq!(state.keys.preset(), KeymapPreset::HammerPro);
+        assert_eq!(state.keys.preset(), KeymapPreset::default());
     }
 }

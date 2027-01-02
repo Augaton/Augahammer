@@ -154,6 +154,13 @@ pub struct AssetStats {
     pub pending_uploads: usize,
 }
 
+/// What the player view leaves out, for what the player sees from where they stand.
+struct PlayerSight {
+    groups: Option<Arc<Vec<bool>>>,
+    game_hidden: AHashSet<u32>,
+    play_hidden: AHashSet<u32>,
+}
+
 pub struct AssetManager {
     sync_stats: sync_stats::SyncStats,
     pub(crate) shared: Arc<Shared>,
@@ -200,6 +207,8 @@ pub struct AssetManager {
     pub(crate) game_hidden_dirty: bool,
     pub(crate) play_hidden: AHashSet<u32>,
     pub(crate) play_hidden_dirty: bool,
+    /// What the player does not see, put aside by `ignore_player_sight`.
+    sight: Option<PlayerSight>,
     pub(crate) uploads: VecDeque<Upload>,
     pub(crate) fresh: AHashSet<String>,
     pub(crate) messages: Vec<(hp_app::Severity, String)>,
@@ -265,6 +274,7 @@ impl AssetManager {
             game_hidden_dirty: false,
             play_hidden: AHashSet::new(),
             play_hidden_dirty: false,
+            sight: None,
             play_world: playworld::PlayWorld::default(),
             detail_preview: detail_preview::DetailPreview::default(),
             uploads: VecDeque::new(),
@@ -653,6 +663,25 @@ impl hp_app::AssetsApi for AssetManager {
 
     fn set_model_lods(&mut self, on: bool) {
         self.set_model_lods_impl(on);
+    }
+
+    fn ignore_player_sight(&mut self, on: bool) {
+        if on == self.sight.is_some() {
+            return;
+        }
+        let world = self.play_world.wanted.as_mut();
+        if let Some(s) = self.sight.take() {
+            if let Some((_, groups)) = world {
+                *groups = s.groups;
+            }
+            (self.game_hidden, self.play_hidden) = (s.game_hidden, s.play_hidden);
+        } else {
+            let groups = world.and_then(|(_, groups)| groups.take());
+            let (game_hidden, play_hidden) = (std::mem::take(&mut self.game_hidden), self.play_hidden.clone());
+            self.play_hidden.retain(|id| !game_hidden.contains(id));
+            self.sight = Some(PlayerSight { groups, game_hidden, play_hidden });
+        }
+        (self.game_hidden_dirty, self.play_hidden_dirty, self.scene.instances_dirty) = (true, true, true);
     }
 
     fn set_game_hidden(&mut self, objs: &[hp_editor::ObjRef]) {

@@ -6,10 +6,12 @@ use crate::browser::{TextureBrowser, apply_to_selection, mark_material};
 const FOLDERS_WIDTH: f32 = 170.0;
 const FOOTER_HEIGHT: f32 = 34.0;
 
+type Folders = Vec<(String, usize)>;
+
 #[derive(Default)]
 pub struct TextureWindow {
     browser: Option<TextureBrowser>,
-    folders: (Option<(usize, usize)>, Vec<(String, usize)>),
+    folders: (Option<(usize, usize)>, Folders),
     was_open: bool,
     escape: crate::util::DialogEscape,
 }

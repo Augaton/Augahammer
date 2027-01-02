@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
+    tags: ["v*"]
   pull_request:
 
 env:
@@ -28,7 +29,10 @@ jobs:
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        # The first two rules only ask for another way to write the same loop.
+        run: >-
+          cargo clippy --workspace --all-targets -- -D warnings
+          -A clippy::chunks_exact_to_as_chunks -A clippy::needless_range_loop
       - name: Test
         run: cargo test --workspace
       - name: No em or en dashes

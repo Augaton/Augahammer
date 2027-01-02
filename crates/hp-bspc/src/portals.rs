@@ -153,14 +153,13 @@ impl Portals {
         for i in 0..3 {
             for j in 0..2 {
                 let mut n = Vec3::ZERO;
-                let d;
-                if j == 1 {
+                let d = if j == 1 {
                     n[i] = -1.0;
-                    d = -hi[i];
+                    -hi[i]
                 } else {
                     n[i] = 1.0;
-                    d = lo[i];
-                }
+                    lo[i]
+                };
                 bplanes[j * 3 + i] = (n, d);
             }
         }

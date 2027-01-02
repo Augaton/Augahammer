@@ -168,7 +168,7 @@ La fenêtre Paramètres s'ouvre avec **Outils > Options...** (`Ctrl+,`).
 
 ## FAQ
 
-**Pourquoi ma boîte n'a pas la bonne hauteur ?** Dans une vue 2D, la profondeur vient de la sélection, sinon du dernier objet créé. Videz la sélection (`Ctrl+Maj+A`) ou redimensionnez la boîte dans une autre vue 2D avec ses poignées.
+**Pourquoi ma boîte n'a pas la bonne hauteur ?** Dans une vue 2D, la profondeur vient de la sélection, sinon du dernier objet créé. Videz la sélection (`Maj+Q`) ou redimensionnez la boîte dans une autre vue 2D avec ses poignées.
 
 **Pourquoi la vue affiche « Paramètres invalides pour cette taille » ?** La boîte est trop petite pour les paramètres : par exemple un anneau de tore plus large que la boîte, ou un arc trop grand pour le nombre de côtés (chaque segment doit couvrir moins de 180 degrés), ou plus de côtés ou de marches que la boîte ne peut en contenir (64 côtés dans une demi-unité, une seule marche de colimaçon tournant de presque 180 degrés : ces formes seraient des lamelles plates, elles sont donc refusées au lieu de créer des brushes cassés). Changez les paramètres (la molette baisse le nombre pendant le tracé) ou agrandissez la boîte.
 

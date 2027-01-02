@@ -346,6 +346,8 @@ fn overlaps_floating_and_sunk_are_found_and_fixed() {
     let f = prop(&mut s, m, [-100.0, 0.0, 30.0]);
     let k = prop(&mut s, m, [100.0, 100.0, 0.0]);
     let hang = prop(&mut s, m, [0.0, 246.0, 60.0]);
+    // On the floor, one unit into the wall beside it: not in the ground.
+    prop(&mut s, m, [-160.0, 247.0, 3.0]);
     let light = json!({ "classname": "light_spot", "origin": [-60, 100, 90], "keyvalues": { "model": "models/editor/spot.mdl" } });
     ok(&mut s, "create_entity", light);
     let r = ok(&mut s, "find_floating_objects", json!({}));

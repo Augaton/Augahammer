@@ -154,6 +154,15 @@ Un préréglage ne charge que les réglages de bruit (la graine, la taille et la
 - **Nouveaux displacements** crée les tuiles avec les réglages de taille, origine, plage de hauteur, puissance et taille des tuiles, épaisseur des brushes, matériau, jupe et échelle de lightmap, identiques à ceux de la fenêtre d'import.
 - **Remplacer les N sélectionnés** garde les displacements sélectionnés et remplace leurs hauteurs par le terrain généré (les réglages de taille, d'origine et de tuiles ne servent pas). Le terrain couvre l'emprise de la sélection, à l'espacement de sommets le plus fin des displacements sélectionnés (1025 sommets par côté au plus), donc les tuiles de plusieurs displacements restent cousues. Le point le plus bas de la plage de hauteur se trouve sur le plan de la face. Les décalages sont remis à zéro, les lignes de blend sont réécrites quand le texturage est actif, et la surface est cousue ensuite, en une seule étape d'annulation.
 
+### Un anneau autour d'un bâtiment
+
+**Laisser le milieu vide pour un bâtiment** (avec **Nouveaux displacements**) fait un anneau : aucun displacement dans le rectangle, et le sol monte peu à peu depuis ses bords. Quand quelque chose est sélectionné, le rectangle se place autour de la sélection avec 64 unités de marge, le terrain est centré dessus, sa hauteur la plus basse est le point le plus bas de la sélection, et le terrain s'agrandit si le bâtiment est trop grand pour lui. Le plus rapide est donc : sélectionner le bâtiment, ouvrir la fenêtre, cocher la case, **Appliquer**.
+
+| Option | Ce qu'elle fait |
+| --- | --- |
+| **Autour de la sélection** | Replace le rectangle et le terrain autour des objets sélectionnés |
+| **Vide de X**, **Vide jusqu'à X**, **Vide de Y**, **Vide jusqu'à Y** | Les bords du rectangle vide, en unités de la map. Un bord placé au bord du terrain laisse ce côté ouvert, pour une route ou la mer |
+
 ### Érosion
 
 **Érosion thermique** (la matière glisse sur les pentes plus raides que l'**Angle d'éboulis**) et **Érosion hydraulique** (la pluie creuse où l'eau coule vite et dépose les sédiments où elle ralentit) utilisent les mêmes algorithmes et les mêmes paramètres que l'érosion de l'[outil displacement](displacement-tool.md) : passes, angle d'éboulis, force, pluie, évaporation, capacité, dépôt. Elles agissent sur la carte de hauteur générée avant la construction des tuiles, la thermique d'abord. La pluie hydraulique utilise la graine.
@@ -165,6 +174,25 @@ Un préréglage ne charge que les réglages de bruit (la graine, la taille et la
 ### Appliquer
 
 **Appliquer** construit le terrain (ou remplace les hauteurs) et affiche une notification avec la graine. **Fermer** retire l'aperçu.
+
+### Grotte
+
+**Grotte**, en haut de la fenêtre, fait une grotte à la place d'un terrain : des murs fermés, couverts à l'intérieur de roche en displacements.
+
+1. Dessinez un brush qui remplit l'intérieur de la grotte, d'au moins 64 unités de côté.
+2. Pour chaque entrée, dessinez un brush qui traverse le mur là où le joueur doit passer.
+3. Sélectionnez tous ces brushes, choisissez **Grotte**, puis **Créer la grotte**.
+
+Le plus grand brush sélectionné devient la grotte, entourée de murs de 16 unités d'épaisseur. Les autres ouvrent les passages et disparaissent. Le tout tient en une seule étape d'annulation, et la roche est groupée.
+
+| Option | Ce qu'elle fait | Défaut |
+| --- | --- | --- |
+| **Graine** | La même graine avec les mêmes réglages donne toujours la même roche | 1 |
+| **Matériau** | Matériau de la roche | `nature/rockwall010b` |
+| **Relief de la roche** | De combien la roche sort des murs, en unités. 0 : selon la taille de la grotte | 0 |
+| **Rugosité** | 0 : lisse, 1 : très accidenté | 0.5 |
+| **Stalactites** | Fait pendre des pointes de roche au plafond | Activé |
+| **Échelle de lightmap** | Échelle de lightmap de la roche | 32 |
 
 ## Exporter une carte de hauteur
 

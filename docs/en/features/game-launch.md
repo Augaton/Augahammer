@@ -8,13 +8,13 @@ Hammer Pro tests your map in game quickly: it loads the compiled map in the Garr
 
 | Command | Default key | What it does |
 | --- | --- | --- |
-| **File > Compile > Compile and run...** | `Ctrl+F9` | Opens the compile window, where **Launch the game** runs the map after the compile. |
-| **File > Compile > Compile now** | `F9` | Compiles with the current settings (and launches the game when **Launch the game** is on). |
+| **File > Compile > Compile and run...** | `F9` | Opens the compile window, where **Launch the game** runs the map after the compile. |
+| **File > Compile > Compile now** | `Ctrl+F9` | Compiles with the current settings (and launches the game when **Launch the game** is on). |
 | **File > Compile > Run the map in game** | | Loads the compiled map of the open document in the running game, or starts the game on it. |
 | **File > Compile > Reload the map in game** | | The same, for a game already running. |
 | **File > Import > Import props from the game** | | Brings the props placed in game into the map (needs the bridge). |
 
-With the Hammer or Hammer++ shortcut set, `F9` opens the compile window and `Ctrl+F9` compiles at once (see [Keyboard shortcuts](keyboard-shortcuts.md)).
+With the Hammer Pro shortcut set the two keys are swapped (see [Keyboard shortcuts](keyboard-shortcuts.md)).
 
 The map must be saved and compiled: the compiled map takes the name of the VMF (*Save and compile the map first*). For Garry's Mod, `<map>.bsp` must be in the maps folder of the game (*compile the map first*).
 

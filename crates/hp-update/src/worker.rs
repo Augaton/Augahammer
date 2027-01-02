@@ -99,6 +99,10 @@ pub fn spawn_download(release: &Release) -> Result<Download, UpdateError> {
     if asset.size > MAX_DOWNLOAD {
         return Err(UpdateError::BadRelease(format!("the archive is too large ({} bytes)", asset.size)));
     }
+    // GitHub publishes the checksum of every file. Without it nothing tells whether the archive is the right one.
+    if asset.sha256.is_none() {
+        return Err(UpdateError::BadRelease("no SHA-256 checksum is published with the archive".into()));
+    }
     let dir =
         std::env::temp_dir().join(format!("HammerPro-update-{}-{}", std::process::id(), safe_file_name(&release.tag)));
     let zip = dir.join(safe_file_name(&asset.name));
@@ -392,6 +396,9 @@ mod tests {
             }],
         };
         assert!(matches!(spawn_download(&release), Err(UpdateError::BadRelease(m)) if m.contains("not trusted")));
+        let mut unchecked = release.clone();
+        unchecked.assets[0].url = "https://github.com/oracleidt/hammerpro/releases/download/v1.0.3/a.zip".into();
+        assert!(matches!(spawn_download(&unchecked), Err(UpdateError::BadRelease(m)) if m.contains("SHA-256")));
         let no_asset = Release { assets: Vec::new(), ..release };
         assert!(matches!(spawn_download(&no_asset), Err(UpdateError::BadRelease(_))));
         assert_eq!(safe_file_name("..\\..\\evil.zip"), "evil.zip");

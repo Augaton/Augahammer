@@ -202,6 +202,7 @@ mod imp {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
     #[test]
     fn game_executables_are_matched_inside_their_install_only() {
         let root = Path::new(r"D:\SteamLibrary\steamapps\common\GarrysMod");

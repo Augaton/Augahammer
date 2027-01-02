@@ -683,11 +683,15 @@ mod tests {
         assert_eq!(s.chosen_rad_file(), Some("chosen.rad"));
         s.rad_file = "  ".into();
         assert_eq!(s.chosen_rad_file(), None);
-        let map = std::path::Path::new("E:/maps/test.vmf");
-        assert_eq!(resolve_rad_path("a.rad", Some(map)), Some(PathBuf::from("E:/maps").join("a.rad")));
-        assert_eq!(resolve_rad_path("$path/b.rad", Some(map)), Some(PathBuf::from("E:/maps/b.rad")));
-        assert_eq!(resolve_rad_path("C:/x/c.rad", Some(map)), Some(PathBuf::from("C:/x/c.rad")));
-        assert_eq!(resolve_rad_path(" ", Some(map)), None);
+        let root = if cfg!(windows) { "E:" } else { "" };
+        let maps = format!("{root}/maps");
+        let map = PathBuf::from(format!("{maps}/test.vmf"));
+        let map = Some(map.as_path());
+        assert_eq!(resolve_rad_path("a.rad", map), Some(PathBuf::from(&maps).join("a.rad")));
+        assert_eq!(resolve_rad_path("$path/b.rad", map), Some(PathBuf::from(format!("{maps}/b.rad"))));
+        let elsewhere = format!("{root}/x/c.rad");
+        assert_eq!(resolve_rad_path(&elsewhere, map), Some(PathBuf::from(&elsewhere)));
+        assert_eq!(resolve_rad_path(" ", map), None);
     }
 
     #[test]

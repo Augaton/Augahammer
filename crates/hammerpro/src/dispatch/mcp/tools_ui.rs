@@ -563,8 +563,8 @@ mod tests {
         assert!(parse_combo("A+B").unwrap_err().contains("two keys"));
         assert!(matches!(op("ui_key", json!({ "key": "W", "hold_frames": 30 })).unwrap(), UiOp::Key { hold: 30, .. }));
         assert!(op("ui_key", json!({ "key": "W", "hold_frames": 100000 })).is_err());
-        let compile =
-            hp_app::actions::format_shortcut(&hp_app::actions::Action::CompileNow.default_shortcut().unwrap());
+        let keys = hp_app::actions::KeyBindings::default();
+        let compile = hp_app::actions::format_shortcut(&keys.shortcut(hp_app::actions::Action::CompileNow).unwrap());
         assert!(op("ui_key", json!({ "key": compile })).unwrap_err().contains("confirm"), "no way around run_action");
         assert!(op("ui_key", json!({ "key": compile, "confirm": true })).is_ok());
 

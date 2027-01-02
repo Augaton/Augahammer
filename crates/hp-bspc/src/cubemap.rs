@@ -1540,9 +1540,7 @@ mod tests {
         };
         assert_eq!(
             get(&near_a),
-            format!(
-                "\"patch\"\n{{\n\t\"include\"\t\t\"materials/concrete/floor.vmt\"\n\t\"insert\"\n\t{{\n\t\t\"$envmap\"\t\t\"maps/mb_test/c0_0_64\"\n\t\t\"$envMapParallax\"\t\t\"1\"\n\t\t\"$envMapParallaxOBB1\"\t\t\"[0.010000 0.000000 0.000000 -0.500000]\"\n\t\t\"$envMapParallaxOBB2\"\t\t\"[0.000000 0.020000 0.000000 -0.500000]\"\n\t\t\"$envMapParallaxOBB3\"\t\t\"[0.000000 0.000000 0.030000 0.000000]\"\n\t\t\"$envMapOrigin\"\t\t\"[0 0 64]\"\n\t}}\n}}\n"
-            )
+            "\"patch\"\n{\n\t\"include\"\t\t\"materials/concrete/floor.vmt\"\n\t\"insert\"\n\t{\n\t\t\"$envmap\"\t\t\"maps/mb_test/c0_0_64\"\n\t\t\"$envMapParallax\"\t\t\"1\"\n\t\t\"$envMapParallaxOBB1\"\t\t\"[0.010000 0.000000 0.000000 -0.500000]\"\n\t\t\"$envMapParallaxOBB2\"\t\t\"[0.000000 0.020000 0.000000 -0.500000]\"\n\t\t\"$envMapParallaxOBB3\"\t\t\"[0.000000 0.000000 0.030000 0.000000]\"\n\t\t\"$envMapOrigin\"\t\t\"[0 0 64]\"\n\t}\n}\n"
         );
         let b_text = get(&near_b);
         assert!(

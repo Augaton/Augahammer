@@ -22,7 +22,7 @@ type WantedWorld = (Arc<BspWorld>, Option<Arc<Vec<bool>>>);
 
 #[derive(Default)]
 pub(crate) struct PlayWorld {
-    wanted: Option<WantedWorld>,
+    pub(crate) wanted: Option<WantedWorld>,
     uploaded: Option<(Arc<BspWorld>, Vec<u8>)>,
     applied: Option<Option<Arc<Vec<bool>>>>,
     detail_models: Vec<DetailModel>,

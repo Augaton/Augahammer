@@ -95,6 +95,8 @@ impl Harness {
             last_output: None,
             unfocused: false,
         };
+        // The controls that have the most gestures of their own. tests_workflow covers the two other sets.
+        h.state.settings.workflow.nav_scheme = hp_app::settings::NavScheme::HammerPro;
         h.frame(vec![]);
         h.frame(vec![]);
         h

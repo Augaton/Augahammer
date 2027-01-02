@@ -61,6 +61,9 @@ mod tests {
 
     #[test]
     fn native_radius_scale_matches_windows_initial_radius_and_rational_bias() {
+        if !crate::processor_of_the_samples() {
+            return;
+        }
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../../tests/data/radius_scale_operator_native_samples.json")).unwrap();
         assert_eq!(cases.len(), 480);

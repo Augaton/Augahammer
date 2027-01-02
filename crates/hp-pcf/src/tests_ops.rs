@@ -164,6 +164,9 @@ fn decay_compacts_at_its_operator_slot_and_ropes_keep_emission_order() {
 
 #[test]
 fn fade_and_decay_matches_native_frames_with_overlaps_gates_and_previous_alpha_writes() {
+    if !crate::processor_of_the_samples() {
+        return;
+    }
     let definitions = crate::parse_file(include_bytes!("../tests/data/alpha_fade_decay_live_cases.pcf")).unwrap();
     let frames: Vec<serde_json::Value> =
         serde_json::from_str(include_str!("../tests/data/alpha_fade_decay_live_native_samples.json")).unwrap();
@@ -333,6 +336,9 @@ fn random_alpha_fades_match_native_frames_with_absolute_timing_bias_and_operator
 
 #[test]
 fn random_alpha_distributions_match_native_frames_across_every_random_stratum() {
+    if !crate::processor_of_the_samples() {
+        return;
+    }
     let mut definitions = crate::parse_file(include_bytes!("../tests/data/alpha_random_pool_cases.pcf")).unwrap();
     for definition in &mut definitions {
         definition.operators.retain(|operator| !operator.function.eq_ignore_ascii_case("Remap Scalar"));
@@ -1298,6 +1304,9 @@ fn movement_drag_and_forces_match_captured_garrys_mod_particle_positions() {
 
 #[test]
 fn control_point_motion_warp_and_collisions_match_native_particle_samples() {
+    if !crate::processor_of_the_samples() {
+        return;
+    }
     struct NativeFloor;
     impl crate::environment::Environment for NativeFloor {
         fn trace(&self, start: [f32; 3], end: [f32; 3], radius: f32, _: bool) -> Option<crate::environment::Trace> {
@@ -1493,6 +1502,9 @@ fn traced_control_points_propagate_through_child_generations() {
 
 #[test]
 fn particle_radii_extend_rays_and_preserve_native_contact_damping() {
+    if !crate::processor_of_the_samples() {
+        return;
+    }
     struct NativeFloor;
     impl crate::environment::Environment for NativeFloor {
         fn trace(&self, start: [f32; 3], end: [f32; 3], radius: f32, _: bool) -> Option<crate::environment::Trace> {

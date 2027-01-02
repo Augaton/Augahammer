@@ -1526,9 +1526,9 @@ fn hints_name_keys_with_localized_labels() {
     let mut tool = VertexTool::new();
     tool.activate(&mut state);
     let ctrl_a = KeyboardShortcut::new(Modifiers::COMMAND, Key::A);
-    assert_eq!(state.keys.shortcut(Action::SelectAll), Some(ctrl_a));
+    let own = state.keys.shortcut(Action::SelectAll).expect("a shortcut");
     let hint = tool.status_hint(&state).expect("hint");
-    assert!(hint.contains(&shortcut_label(&ctrl_a)), "{hint}");
+    assert!(hint.contains(&shortcut_label(&own)), "{hint}");
     let rebound = KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, Key::E);
     state.keys.set(Action::SelectAll, Some(rebound));
     let hint = tool.status_hint(&state).expect("hint");

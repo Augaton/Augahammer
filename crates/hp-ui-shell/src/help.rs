@@ -55,7 +55,7 @@ pub struct ShortcutsWindow {
     focus_search: bool,
 }
 
-fn shortcuts_window_id() -> egui::Id {
+pub(crate) fn shortcuts_window_id() -> egui::Id {
     egui::Id::unique("hp_shell_shortcuts")
 }
 
@@ -204,6 +204,8 @@ impl ShortcutsWindow {
                 .striped(true)
                 .spacing([24.0, 3.0])
                 .min_col_width(240.0)
+                // The long sentences wrap, or the window would be wider than the screen.
+                .max_col_width(280.0)
                 .show(ui, |ui| {
                     for (k, d) in controls {
                         ui.label(d);
@@ -225,6 +227,7 @@ impl ShortcutsWindow {
                 .striped(true)
                 .spacing([24.0, 3.0])
                 .min_col_width(240.0)
+                .max_col_width(280.0)
                 .show(ui, |ui| {
                     for (k, d) in gestures {
                         ui.label(d);

@@ -286,10 +286,13 @@ pub(super) fn draw(state: &mut AppState, picture: Picture) -> R<ToolResult> {
         |n: &SolidNode| n.solid.sides.iter().all(|s| spots::is_sky(&s.material) || spots::unseen(&s.material));
     left_out.extend(solids.filter(|(_, n)| is_unseen(n) || sky && only_sky(n)).map(|(id, _)| *id));
     let flags = state.gfx.as_mut().map(|g| g.renderer.hide_for_picture(&left_out));
+    // The player view draws what the player sees from where they stand: these pictures look from elsewhere.
+    state.assets.ignore_player_sight(state.runtime.lab.player.active);
     let cells = shots.iter().map(|s| shot_image(state, s, cell)).collect::<R<Vec<_>>>();
     if let (Some(gfx), Some(flags)) = (&mut state.gfx, flags) {
         gfx.renderer.restore_flags(flags);
     }
+    state.assets.ignore_player_sight(false);
     let sheet = contact_sheet(&cells?, columns);
     let views: Vec<Value> = shots
         .into_iter()

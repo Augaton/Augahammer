@@ -35,6 +35,9 @@ pub(super) enum Class {
     NoSurface,
 }
 
+/// How far aside an object goes to see whether it is in a wall rather than in the ground.
+const GRAZE: f64 = 2.0;
+
 pub(super) fn classify(moving: &TriMesh, world: &World, i: usize, tol: f64, max_drop: f64) -> (Settle, Class) {
     let near = NEAR_DROP.min(max_drop);
     let mut s = place_ops::settle(moving, world, DVec3::NEG_Z, near, &[i], tol.max(0.01));
@@ -54,7 +57,19 @@ pub(super) fn classify(moving: &TriMesh, world: &World, i: usize, tol: f64, max_
                 Class::Floating(g)
             }
         }
-        Some(g) if g < -tol => Class::Sunk(-g),
+        Some(g) if g < -tol => {
+            // The handle of a door in the wall beside it is not a door in the ground.
+            let aside = SIDE_DIRS.iter().filter(|(_, d)| d.z == 0.0).find_map(|(_, d)| {
+                let s =
+                    place_ops::settle(&moving.translated(*d * GRAZE), world, DVec3::NEG_Z, near, &[i], tol.max(0.01));
+                s.delta.filter(|g| *g >= -tol)
+            });
+            match aside {
+                Some(g) if g > tol => Class::Attached,
+                Some(_) => Class::Resting,
+                None => Class::Sunk(-g),
+            }
+        }
         Some(_) => Class::Resting,
         None => {
             if touching() {

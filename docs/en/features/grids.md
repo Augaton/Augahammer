@@ -10,7 +10,7 @@ The grid is what the tools snap to and what the 2D views draw. Hammer Pro keeps 
 | --- | --- | --- |
 | **Smaller grid** | **Map > Smaller grid** | `[` |
 | **Larger grid** | **Map > Larger grid** | `]` |
-| **Show grid** | **Map > Show grid** | `Shift+G` (also `Shift+R`, Hammer's key) |
+| **Show grid** | **Map > Show grid** | `Shift+R` (also `Shift+G` with the Hammer Pro shortcut set) |
 | **Snap to grid** | **Map > Snap to grid** | `Shift+W` |
 | **3D grid on faces** | **Map > 3D grid on faces** | `P` |
 | **Global grid**, **One grid per view**, **Custom grid**, **Grid of the selection** | **Map > Grids** | none |
@@ -102,7 +102,7 @@ The 2D view draws the minor and major lines along the rotated axes, clipped to t
 
 | Option | Where | What it does | Default |
 | --- | --- | --- | --- |
-| **Show grid** (`edit.show_grid`) | Map menu, `Shift+G` | Draws the 2D grid. | On |
+| **Show grid** (`edit.show_grid`) | Map menu, `Shift+R` | Draws the 2D grid. | On |
 | **Snap to grid** (`edit.snap_to_grid`) | Map menu, `Shift+W` | Tools snap to the grid. | On |
 | **Highlight grid lines every** (`view.grid_highlight_every`) | Settings > Viewports | Major line interval of the 2D grid (2 to 64). | 8 |
 | **Show 1024 unit lines** (`view.show_1024_grid`) | Settings > Viewports | Lines every 1024 units. | On |

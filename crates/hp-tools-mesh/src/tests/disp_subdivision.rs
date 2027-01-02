@@ -131,9 +131,7 @@ fn sphere_sews_mixed_power_faces_and_preserves_blend_rows() {
             for side in &mut solid.sides {
                 let d = side.disp.as_mut().unwrap();
                 let mut blend = hp_vmf::multiblend::MultiBlend::new(d.alphas.len());
-                for weights in &mut blend.weights {
-                    *weights = [0.1, 0.2, 0.3, 0.4];
-                }
+                blend.weights.fill([0.1, 0.2, 0.3, 0.4]);
                 assert!(blend.write_to(d));
             }
         })

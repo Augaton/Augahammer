@@ -97,7 +97,7 @@ The outputs of the entities fire inputs on their targets after their delay, like
 
 ## Tips
 
-- Compile once (`F9`) before playing: the counters, the area portals and the lightmaps need the compiled map.
+- Compile once (`Ctrl+F9`) before playing: the counters, the area portals and the lightmaps need the compiled map.
 - After a compile with lighting, **Map > Lighting > Write cubemaps into the compiled map** can store the cubemaps drawn in the player view (see [Lighting preview](lighting-preview.md)).
 - MCP tool: `player_view` (start or leave, wireframe, start or stop trains with `train` and `start`, the state of every train in `trains`, and more; see the [MCP tool reference](../../MCP.md)).
 

@@ -625,7 +625,7 @@ mod tests {
 
         let mut other = env.clone();
         other.exe = root.join("old").join("hammerpro.exe");
-        assert!(matches!(status(&other, Client::ClaudeDesktop), Status::OtherExe(c) if c.contains("Hammer Pro")));
+        assert!(matches!(status(&other, Client::ClaudeDesktop), Status::OtherExe(c) if c.contains(&env.exe_text())));
         assert_eq!(install(&other, Client::ClaudeDesktop), Status::Configured);
         assert!(matches!(status(&env, Client::ClaudeDesktop), Status::OtherExe(_)));
 

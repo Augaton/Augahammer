@@ -8,8 +8,8 @@ Columns:
 
 - **Command**: the label in the English interface (with its submenu when it has one).
 - **Id**: the stable identifier, used by `[keybindings]` in `settings.toml`, by scripts and by the MCP tool `run_action`.
-- **Default**: the shortcut of the default **Hammer Pro** shortcut set.
-- **Hammer** / **Hammer++**: the shortcut when that set is chosen in **Settings > Keyboard > Shortcut set**, only where it differs from the Hammer Pro one ("(none)": no shortcut in that set).
+- **Hammer Pro**: the shortcut of the **Hammer Pro** shortcut set.
+- **Hammer** / **Hammer++** (the default set): the shortcut when that set is chosen in **Settings > Keyboard > Shortcut set**, only where it differs from the Hammer Pro one ("(none)": no shortcut in that set).
 
 With the Hammer Pro set, two Hammer keys also work as extra shortcuts because they collide with nothing: `Shift+Q` (**Clear selection**) and `Shift+R` (**Show grid**). Shortcuts you change yourself always win over the chosen set. See [Keyboard shortcuts](../features/keyboard-shortcuts.md) for rebinding, conflicts and the `F1` reference window.
 
@@ -20,7 +20,7 @@ Keys that are not actions (flying the 3D camera with `W A S D`, mouse gestures, 
 
 ## File menu
 
-| Command | Id | Default | Hammer | Hammer++ |
+| Command | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | New map | `new_map` | `Ctrl+N` |  |  |
 | Open map... | `open_map` | `Ctrl+O` |  |  |
@@ -57,7 +57,7 @@ Keys that are not actions (flying the 3D camera with `W A S D`, mouse gestures, 
 
 ## Edit menu
 
-| Command | Id | Default | Hammer | Hammer++ |
+| Command | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Undo | `undo` | `Ctrl+Z` |  |  |
 | Redo | `redo` | `Ctrl+Y` |  |  |
@@ -100,7 +100,7 @@ Keys that are not actions (flying the 3D camera with `W A S D`, mouse gestures, 
 
 ## Map menu
 
-| Command | Id | Default | Hammer | Hammer++ |
+| Command | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Smaller grid | `grid_smaller` | `[` |  |  |
 | Larger grid | `grid_larger` | `]` |  |  |
@@ -149,7 +149,7 @@ Keys that are not actions (flying the 3D camera with `W A S D`, mouse gestures, 
 
 ## View menu
 
-| Command | Id | Default | Hammer | Hammer++ |
+| Command | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Top view | `view_top` | `F2` |  |  |
 | Side view | `view_side` | `F3` |  |  |
@@ -266,7 +266,7 @@ Keys that are not actions (flying the 3D camera with `W A S D`, mouse gestures, 
 
 ## Tools menu
 
-| Command | Id | Default | Hammer | Hammer++ |
+| Command | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Browse textures... | `browse_textures` | `Shift+F9` |  |  |
 | Find and replace textures... | `replace_textures` | `Ctrl+Shift+R` | (none) | (none) |
@@ -428,7 +428,7 @@ Keys that are not actions (flying the 3D camera with `W A S D`, mouse gestures, 
 
 ## Window menu
 
-| Command | Id | Default | Hammer | Hammer++ |
+| Command | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Layout > Save layout... | `save_layout` |  |  |  |
 | Layout > Reset layout | `reset_layout` |  |  |  |
@@ -438,7 +438,7 @@ Keys that are not actions (flying the 3D camera with `W A S D`, mouse gestures, 
 
 ## Help menu
 
-| Command | Id | Default | Hammer | Hammer++ |
+| Command | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Keyboard shortcuts | `keyboard_shortcuts` | `F1` |  |  |
 | Documentation | `open_docs` |  |  |  |
@@ -458,7 +458,7 @@ See [Particles](../features/particles.md).
 
 ## Command palette only
 
-| Command | Id | Default | Hammer | Hammer++ |
+| Command | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Gizmo in local space | `toggle_gizmo_local` | `Ctrl+J` |  |  |
 | Cycle gizmo mode (move, rotate, scale) | `cycle_gizmo_mode` |  |  |  |

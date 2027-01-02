@@ -27,7 +27,7 @@ The two camera syncs exclude each other: turning one on turns the other off.
 
 ## Getting started
 
-1. Open your map, save it, and compile it (**File > Compile > Compile now**, `F9`).
+1. Open your map, save it, and compile it (**File > Compile > Compile now**, `Ctrl+F9`).
 2. **Tools > Integrations > Start the live link with Garry's Mod**. The status panel opens and says *Waiting for the game*.
 3. Run the map in Garry's Mod (**File > Compile > Run the map in game**, or let the compile launch the game).
 4. When the game answers, the panel says *Connected* and a toast says *Live link connected to <map> in Garry's Mod*. The top left corner of the game shows *Hammer Pro live link*.

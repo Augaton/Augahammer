@@ -154,6 +154,15 @@ A preset loads the noise settings only (the seed, the size and the height range 
 - **New displacements** creates the tiles with the size, origin, height range, tile power and tile size, brush depth, material, skirt and lightmap scale settings, which are the same as in the import window.
 - **Replace the N selected** keeps the selected displacements and replaces their heights with the generated terrain (the size, origin and tile settings are not used). The terrain covers the footprint of the selection, at the finest vertex spacing of the selected displacements (at most 1025 vertices per side), so tiles of several displacements stay sewn. The lowest point of the height range lies on the face plane. Offsets are reset, the blend rows are rewritten when texturing is on, and the surface is sewn afterwards, in one undo step.
 
+### A ring around a building
+
+**Leave the middle empty for a building** (with **New displacements**) makes a ring: no displacement in the rectangle, and the ground rises little by little from its edges. When something is selected, the rectangle is placed around the selection with 64 units of margin, the terrain is centered on it, its lowest height is the lowest point of the selection, and the terrain grows when the building is too large for it. So the quick way is: select the building, open the window, tick the box, **Apply**.
+
+| Option | What it does |
+| --- | --- |
+| **Around the selection** | Places the rectangle and the terrain around the selected objects again |
+| **Empty from X**, **Empty to X**, **Empty from Y**, **Empty to Y** | The edges of the empty rectangle, in map units. An edge at the edge of the terrain leaves this side open, for a road or the sea |
+
 ### Erosion
 
 **Thermal erosion** (material slides down the slopes steeper than the **Talus angle**) and **Hydraulic erosion** (rain digs where the water runs fast and drops sediment where it slows) use the same algorithms and the same parameters as the [displacement tool](displacement-tool.md) erosion: passes, talus angle, strength, rain, evaporation, capacity, deposition. They run on the generated height field before the tiles are built, thermal first. The hydraulic rain uses the seed.
@@ -165,6 +174,25 @@ A preset loads the noise settings only (the seed, the size and the height range 
 ### Apply
 
 **Apply** builds the terrain (or replaces the heights) and shows a notification with the seed. **Close** removes the preview.
+
+### Cave
+
+**Cave**, at the top of the window, makes a cave instead of a terrain: closed walls, covered inside with rock in displacements.
+
+1. Draw a brush that fills the inside of the cave, at least 64 units on every side.
+2. For each entrance, draw a brush that goes through the wall where the player must pass.
+3. Select all these brushes, choose **Cave**, then **Create the cave**.
+
+The largest selected brush becomes the cave, with walls 16 units thick around it. The others open the passages and disappear. Everything is one undo step, and the rock is grouped.
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| **Seed** | The same seed and settings always give the same rock | 1 |
+| **Material** | Material of the rock | `nature/rockwall010b` |
+| **Rock depth** | How far the rock comes out of the walls, in units. 0: by the size of the cave | 0 |
+| **Roughness** | 0 is smooth, 1 is very jagged | 0.5 |
+| **Stalactites** | Hangs spikes of rock from the ceiling | On |
+| **Lightmap scale** | Lightmap scale of the rock | 32 |
 
 ## Export heightmap
 

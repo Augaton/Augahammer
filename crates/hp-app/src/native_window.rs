@@ -5,7 +5,9 @@ use crate::settings::WindowPlacement;
 
 pub const MIN_WIDTH: i32 = 320;
 pub const MIN_HEIGHT: i32 = 240;
+#[cfg_attr(not(windows), allow(dead_code))]
 const TITLE_STRIP: i32 = 32;
+#[cfg_attr(not(windows), allow(dead_code))]
 const TITLE_VISIBLE: i32 = 120;
 
 static MAIN_WINDOW: AtomicIsize = AtomicIsize::new(0);
@@ -73,6 +75,7 @@ pub(crate) struct PxRect {
     pub h: i32,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 impl PxRect {
     pub(crate) fn new(x: i32, y: i32, w: i32, h: i32) -> Self {
         Self { x, y, w, h }
@@ -124,6 +127,7 @@ pub fn is_usable_placement(p: &WindowPlacement) -> bool {
     p.width >= USABLE_WIDTH && p.height >= USABLE_HEIGHT
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn restore_rect(saved: &WindowPlacement, monitors: &[Monitor]) -> PxRect {
     let mut r = PxRect::new(saved.x, saved.y, saved.width.max(MIN_WIDTH), saved.height.max(MIN_HEIGHT));
     let monitors: Vec<&Monitor> = monitors.iter().filter(|m| m.work.w > 0 && m.work.h > 0).collect();
@@ -156,6 +160,7 @@ pub(crate) fn restore_rect(saved: &WindowPlacement, monitors: &[Monitor]) -> PxR
     clamp_into(r, target.work)
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 fn clamp_into(mut r: PxRect, area: PxRect) -> PxRect {
     r.w = r.w.min(area.w).max(1);
     r.h = r.h.min(area.h).max(1);
@@ -164,6 +169,7 @@ fn clamp_into(mut r: PxRect, area: PxRect) -> PxRect {
     r
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 #[derive(Debug, Default)]
 pub struct NativeWindow {
     handle: isize,

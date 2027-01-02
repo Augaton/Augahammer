@@ -46,9 +46,9 @@ Les changements s'appliquent tout de suite et sont enregistrés automatiquement.
 
 | Jeu | Pour qui | Raccourcis par défaut |
 | --- | --- | --- |
-| **Hammer Pro** | Par défaut. | Les raccourcis Hammer Pro, plus deux touches de Hammer qui ne gênent rien : `Maj+Q` efface aussi la sélection, `Maj+R` affiche ou masque aussi la grille. |
+| **Hammer Pro** | Les habitués des versions précédentes de Hammer Pro, et les débutants qui n'ont jamais utilisé Hammer. | Les raccourcis Hammer Pro, plus deux touches de Hammer qui ne gênent rien : `Maj+Q` efface aussi la sélection, `Maj+R` affiche ou masque aussi la grille. |
 | **Hammer** | Les habitués du Hammer de Valve (versions Garry's Mod et Source SDK). | Les raccourcis Hammer Pro avec les différences ci-dessous. |
-| **Hammer++** | Les habitués de Hammer++. | Les touches de Hammer plus celles de Hammer++ ci-dessous. |
+| **Hammer++** | Par défaut. Les habitués de Hammer++. | Les touches de Hammer plus celles de Hammer++ ci-dessous. |
 
 Différences du jeu **Hammer** par rapport à Hammer Pro :
 
@@ -145,7 +145,7 @@ La référence des raccourcis (`F1`) les liste avec les contrôles des vues.
 
 **Deux actions partagent un raccourci. Laquelle se lance ?** Réglez le conflit : la ligne est rouge et son infobulle nomme l'autre action. Supprimez ou changez l'un des deux.
 
-**Comment retrouver le F9 de Hammer ?** Choisissez le jeu **Hammer** ou **Hammer++** : `F9` ouvre la fenêtre de compilation et `Ctrl+F9` compile.
+**Pourquoi F9 ouvre-t-il une fenêtre au lieu de compiler ?** Le jeu **Hammer++** est celui par défaut et garde les touches de Hammer : `F9` ouvre la fenêtre de compilation et `Ctrl+F9` compile directement. Choisissez le jeu **Hammer Pro** pour les inverser. Une installation qui avait déjà un fichier de paramètres garde le jeu qu'elle utilisait.
 
 **Puis-je partager mes raccourcis ?** Copiez la ligne `keymap_preset` de `[workflow]` et la table `[keybindings]` de votre settings.toml sur l'autre ordinateur.
 

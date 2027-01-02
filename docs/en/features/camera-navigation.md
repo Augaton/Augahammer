@@ -6,11 +6,11 @@ How to move around the map: the 3D fly camera, panning and zooming the 2D views,
 
 ## 3D view: the fly camera
 
-These controls work with every tool. They are those of the **Hammer Pro** and **Hammer** schemes; with **Hammer++ (middle mouse)** the middle button takes the place of the right one, which stays free for the tools (see [Control schemes](#control-schemes)):
+These controls work with every tool. With **Hammer++ (middle mouse)**, the default scheme, the middle button looks around and the right button stays free for the tools; with **Hammer Pro** and **Hammer** the right button looks around (see [Control schemes](#control-schemes)):
 
 | Input | Effect |
 |---|---|
-| Hold the right button and move the mouse (Hammer++: the middle button) | Look around |
+| Hold the middle button and move the mouse (Hammer Pro and Hammer: the right button) | Look around |
 | While that button is held: `W` `A` `S` `D` | Fly forward, left, back, right |
 | `E` or `Space` / `Q` | Fly up / down (along world Z) |
 | `Shift` | Fly faster (the fast speed multiplier) |
@@ -76,9 +76,9 @@ While you fly (mouselook `Z`, or a mouse button held in the 3D view), the keyboa
 
 | Scheme | Adds |
 |---|---|
-| **Hammer Pro** (default) | The controls above |
+| **Hammer Pro** | The controls above, with the right button to look around and the middle one to pan |
 | **Hammer** | In the 3D view: `Space` + left drag looks around, `Space` + right drag pans, left + right drag moves forward (pointer up) and strafes (sideways), the arrow keys look around (90° per second) when nothing is selected |
-| **Hammer++ (middle mouse)** | Like Hammer++: the middle button looks around and flies with `W` `A` `S` `D` in the 3D view (a middle click without moving still reaches the tool, for example to open an instance). The right button never moves the camera: it stays free for the active tool, so the [Face edit tool](texture-tool.md) applies the current texture with a right click and paints it with a right drag, and a right click elsewhere opens the context menu. `Space` + left drag, `Space` + right drag, left + right drag and the arrow keys work as in the Hammer scheme |
+| **Hammer++ (middle mouse)** (default) | Like Hammer++: the middle button looks around and flies with `W` `A` `S` `D` in the 3D view (a middle click without moving still reaches the tool, for example to open an instance). The right button never moves the camera: it stays free for the active tool, so the [Face edit tool](texture-tool.md) applies the current texture with a right click and paints it with a right drag, and a right click elsewhere opens the context menu. `Space` + left drag, `Space` + right drag, left + right drag and the arrow keys work as in the Hammer scheme |
 
 What each mouse input does in the 3D view:
 
@@ -170,7 +170,7 @@ Each view has a header: click the view name to pick another view type (and, in 3
 
 | Option | What it does | Default |
 |---|---|---|
-| **Camera controls** | Hammer Pro, Hammer or Hammer++ (middle mouse) | Hammer Pro |
+| **Camera controls** | Hammer Pro, Hammer or Hammer++ (middle mouse) | Hammer++ (middle mouse) |
 | **Invert mouse X** | Inverts the horizontal axis when looking around | Off |
 | **Smooth 3D camera** | Acceleration and deceleration of the fly camera, glide when following a teammate; off: instant starts and stops | On |
 | **Camera acceleration time** | Time the fly camera takes to reach its speed (0 to 0.5 s) | 0.07 s |
@@ -192,12 +192,12 @@ The keys are in `settings.toml` under `[view]` and `[workflow]`, see the [Settin
 ## Tips
 
 - Lost in the map? Select something and press `Ctrl+Shift+E`, or use **Reset** in the Camera tool.
-- Coming from Hammer or Hammer++, pick that scheme so `Space` and two button drags work as you expect.
+- If you prefer to look around with the right button, pick **Hammer Pro** or **Hammer** in **Camera controls**.
 - Spin the wheel while flying to set a speed that suits the size of the room.
 
 ## FAQ
 
-**WASD does nothing.** The fly keys only work while the look button is held (the right button, the middle one with the Hammer++ scheme) or in mouselook (`Z`), with the pointer over the 3D view.
+**WASD does nothing.** The fly keys only work while the look button is held (the middle button, the right one with the Hammer Pro and Hammer schemes) or in mouselook (`Z`), with the pointer over the 3D view.
 
 **With the Hammer++ scheme the right button also turned the camera.** Fixed in 2.0.8: the right button is now free for the tools like in Hammer++, the middle button looks around.
 

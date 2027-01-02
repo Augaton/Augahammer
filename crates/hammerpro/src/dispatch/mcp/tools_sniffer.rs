@@ -397,7 +397,7 @@ mod tests {
         }
         assert!(!s.settings.sniffer.authorized);
         let e = err(&mut s, "sniffer_start", json!({ "address": "1.2.3.4:27015", "confirm": true }));
-        assert!(e.contains("authorized"), "{e}");
+        assert!(e.contains(if cfg!(windows) { "authorized" } else { "Windows only" }), "{e}");
         assert_eq!(s.settings.sniffer.address, "1.2.3.4:27015", "the address is saved anyway");
         assert_eq!(ok(&mut s, "sniffer_status", json!({}))["phase"], json!("idle"));
         err(&mut s, "sniffer_cancel", json!({}));

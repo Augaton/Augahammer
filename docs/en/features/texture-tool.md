@@ -113,7 +113,7 @@ See [Displacement tool](displacement-tool.md) for sculpting.
 | **Apply current texture** | **Tools**, tool palette, command palette | `Shift+T` (works with any tool: selected faces, or every face of the selected objects). Its icon is a small thumbnail of the current texture, updated as soon as the current texture changes; the **Apply current** button of the face panel shows it too |
 | **Texture lock** | **Tools**, toolbar | `Shift+L` |
 | **Texture scale lock** | **Tools**, toolbar | `Shift+K` |
-| **Find and replace textures...** | **Tools** | `Ctrl+Shift+R` (no key with the Hammer and Hammer++ presets) |
+| **Find and replace textures...** | **Tools** | none (`Ctrl+Shift+R` with the Hammer Pro shortcut set) |
 
 The texture locks are described in [Brush operations](brush-operations.md).
 

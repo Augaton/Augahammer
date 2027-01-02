@@ -247,6 +247,7 @@ mod tests {
         let c = map_key(Some(Path::new("D:/other/ttt.vmf")));
         assert!(a.starts_with("ttt_") && b.starts_with("ttt_traps_"));
         assert_ne!(a, c);
+        #[cfg(windows)]
         assert_eq!(a, map_key(Some(Path::new("c:\\MAPS\\ttt.vmf"))));
         assert_eq!(map_key(None), "untitled");
     }

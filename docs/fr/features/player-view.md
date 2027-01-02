@@ -97,7 +97,7 @@ Les sorties des entités déclenchent des entrées sur leurs cibles après leur 
 
 ## Astuces
 
-- Compilez une fois (`F9`) avant de jouer : les compteurs, les area portals et les lightmaps ont besoin de la map compilée.
+- Compilez une fois (`Ctrl+F9`) avant de jouer : les compteurs, les area portals et les lightmaps ont besoin de la map compilée.
 - Après une compilation avec éclairage, **Map > Éclairage > Écrire les cubemaps dans la map compilée** peut enregistrer les cubemaps dessinées dans la vue joueur (voir [Aperçu de l'éclairage](lighting-preview.md)).
 - Outil MCP : `player_view` (démarrer ou quitter, mode filaire, démarrer ou arrêter les trains avec `train` et `start`, l'état de chaque train dans `trains`, et plus ; voir la [référence des outils MCP](../../MCP.md), en anglais).
 

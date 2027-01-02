@@ -27,7 +27,8 @@ pub(crate) const PROFILE_GAME: &str = "game";
 
 pub(crate) const PROFILE_MATERIALS: &str = "materials";
 
-type CaseChildren = AHashMap<String, PathBuf>;
+/// Several names of a folder may differ only in case, where the system tells them apart.
+type CaseChildren = AHashMap<String, Vec<PathBuf>>;
 
 #[derive(Debug)]
 pub(crate) struct DirIndex {
@@ -103,27 +104,27 @@ impl DirIndex {
         if direct.is_file() {
             return Some(direct);
         }
-        let mut path = self.root.clone();
+        let mut paths = vec![self.root.clone()];
         for part in parts {
-            path = self.case_child(&path, part)?;
+            paths = paths.iter().flat_map(|path| self.case_children(path, part)).collect();
         }
-        path.is_file().then_some(path)
+        paths.into_iter().find(|path| path.is_file())
     }
 
-    fn case_child(&self, directory: &Path, name: &str) -> Option<PathBuf> {
+    fn case_children(&self, directory: &Path, name: &str) -> Vec<PathBuf> {
         let mut directories = self.case_dirs.lock();
         let children = directories.entry(directory.to_path_buf()).or_insert_with(|| {
             let mut children = CaseChildren::new();
             if let Ok(read) = std::fs::read_dir(directory) {
                 for entry in read.flatten() {
                     if let Ok(name) = entry.file_name().into_string() {
-                        children.entry(name.to_ascii_lowercase()).or_insert_with(|| entry.path());
+                        children.entry(name.to_ascii_lowercase()).or_default().push(entry.path());
                     }
                 }
             }
             children
         });
-        children.get(&name.to_ascii_lowercase()).cloned()
+        children.get(&name.to_ascii_lowercase()).cloned().unwrap_or_default()
     }
 
     pub(crate) fn for_each_path<'a>(&'a self, prefix: &str, ext: Option<&str>, f: &mut dyn FnMut(&'a str)) {

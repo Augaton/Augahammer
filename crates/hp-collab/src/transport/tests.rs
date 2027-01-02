@@ -328,6 +328,8 @@ pub(crate) fn wait_for(session: &Session, description: &str, mut found: impl FnM
 
 #[tokio::test]
 async fn a_progressing_frame_can_exceed_one_payload_idle_timeout() {
+    // Long enough for a busy computer not to miss it between two bytes.
+    const IDLE: Duration = Duration::from_secs(1);
     let server = Endpoint::builder(presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
         .clear_address_lookup()
@@ -345,7 +347,7 @@ async fn a_progressing_frame_can_exceed_one_payload_idle_timeout() {
         send.write_all(&(bytes.len() as u32).to_be_bytes()).await.unwrap();
         for byte in bytes {
             send.write_all(&[byte]).await.unwrap();
-            tokio::time::sleep(Duration::from_millis(40)).await;
+            tokio::time::sleep(Duration::from_millis(120)).await;
         }
         send.finish().unwrap();
         let _ = tokio::time::timeout(Duration::from_secs(2), send.stopped()).await;
@@ -354,9 +356,9 @@ async fn a_progressing_frame_can_exceed_one_payload_idle_timeout() {
         let connection = server.accept().await.unwrap().await.unwrap();
         let (_, mut recv) = connection.accept_bi().await.unwrap();
         let start = Instant::now();
-        let bytes = read_frame(&mut recv, 1024, Duration::from_secs(2), Duration::from_millis(200)).await.unwrap();
+        let bytes = read_frame(&mut recv, 1024, Duration::from_secs(10), IDLE).await.unwrap();
         assert!(matches!(decode(&bytes).unwrap(), Wire::Ping(97)));
-        assert!(start.elapsed() > Duration::from_millis(200));
+        assert!(start.elapsed() > IDLE);
         assert_eq!(recv.read(&mut [0; 1]).await.unwrap(), None);
     };
     tokio::join!(sender, receiver);

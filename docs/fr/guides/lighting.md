@@ -43,7 +43,7 @@ L'échelle de lightmap d'une face est son nombre d'unités par luxel : plus bas 
 
 ## Étape 5 : compiler en LDR et HDR
 
-Dans **Fichier > Compiler > Compiler et lancer...** (`Ctrl+F9`), la ligne **Plage dynamique** règle ce que calcule l'éclairage :
+Dans **Fichier > Compiler > Compiler et lancer...** (`F9`), la ligne **Plage dynamique** règle ce que calcule l'éclairage :
 
 | Choix | Effet |
 |---|---|

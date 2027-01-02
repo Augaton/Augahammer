@@ -27,7 +27,7 @@ impl Store {
         let bytes = hits.capacity().saturating_mul(size_of::<Hit>());
         if self
             .memory
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
                 used.checked_add(bytes).filter(|next| *next <= self.budget)
             })
             .is_ok()

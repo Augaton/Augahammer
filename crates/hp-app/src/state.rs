@@ -373,6 +373,8 @@ pub trait AssetsApi {
     fn set_physics_bones(&mut self, _poses: &[(hp_vmf::Id, BoneMatrices)]) {}
     fn set_game_hidden(&mut self, _objs: &[hp_editor::ObjRef]) {}
     fn set_model_lods(&mut self, _on: bool) {}
+    /// Draws also what the player view leaves out because the player does not see it, until called with false.
+    fn ignore_player_sight(&mut self, _on: bool) {}
     fn set_play_hidden(&mut self, _objs: &[hp_editor::ObjRef]) {}
     fn set_tool_preview(&mut self, _mesh: Option<Arc<hp_render::ObjectMesh>>, _hidden: &[hp_editor::Id]) {}
     fn set_play_world(
@@ -749,7 +751,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(settings: Settings, assets: Box<dyn AssetsApi>) -> Self {
-        let keys = KeyBindings::from_settings(&settings.keybindings);
+        let keys = KeyBindings::from_preset(settings.workflow.keymap_preset, &settings.keybindings);
         let current_material = settings.edit.default_material.clone();
         let current_entity_class = settings.edit.default_point_entity.clone();
         let mut doc = hp_editor::Document::new_empty();

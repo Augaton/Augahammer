@@ -2,12 +2,12 @@
 
 # Votre première map
 
-Un guide pas à pas : une pièce fermée avec une lumière et un point d'apparition, une texture sur les murs, puis l'enregistrement, la compilation et le test dans Garry's Mod. Comptez environ cinq minutes. Les touches indiquées sont celles de Hammer Pro par défaut ; si vous avez choisi Hammer ou Hammer++ dans l'assistant de configuration, voyez la remarque de l'étape 8.
+Un guide pas à pas : une pièce fermée avec une lumière et un point d'apparition, une texture sur les murs, puis l'enregistrement, la compilation et le test dans Garry's Mod. Comptez environ cinq minutes. Les touches indiquées sont celles par défaut, celles de Hammer++ ; si vous avez choisi les réglages Hammer Pro dans l'assistant de configuration, voyez la remarque de l'étape 8.
 
 ## Avant de commencer
 
 - Garry's Mod est configuré (voir [Configuration du jeu](game-setup.md)). Attendez que la carte de chargement au-dessus des vues disparaisse : les textures et les définitions d'entités sont alors disponibles.
-- Sachez vous déplacer dans les vues : dans la vue 3D, maintenez le clic droit et utilisez `Z` `Q` `S` `D` sur un clavier AZERTY (`W` `A` `S` `D` en QWERTY ; `Maj` pour aller plus vite, `A`/`E` pour descendre et monter). Dans les vues 2D, la molette zoome et le clic molette (ou `Espace` + glisser) fait défiler. Voir [Caméra et navigation](../features/camera-navigation.md).
+- Sachez vous déplacer dans les vues : dans la vue 3D, maintenez le bouton du milieu de la souris (le clic droit avec les contrôles Hammer et Hammer Pro) et utilisez `Z` `Q` `S` `D` sur un clavier AZERTY (`W` `A` `S` `D` en QWERTY ; `Maj` pour aller plus vite, `A`/`E` pour descendre et monter). Dans les vues 2D, la molette zoome et le clic molette (ou `Espace` + glisser) fait défiler. Voir [Caméra et navigation](../features/camera-navigation.md).
 
 ## 1. Créer une nouvelle map
 
@@ -58,11 +58,11 @@ Sélectionnez la lumière avec l'**Outil de sélection** (`Maj+S`) et ouvrez l'o
 
 ## 8. Compiler et lancer
 
-Appuyez sur `F9` (**Fichier > Compiler > Compiler maintenant**). La map se compile avec les derniers réglages de compilation (le préréglage **Normal** par défaut) : géométrie, visibilité, éclairage, puis le `.bsp` est copié dans `garrysmod/maps` et Garry's Mod démarre sur votre map. La barre d'état affiche l'étape et la progression ; un clic dessus ouvre la fenêtre de compilation.
+Appuyez sur `Ctrl+F9` (**Fichier > Compiler > Compiler maintenant**). La map se compile avec les derniers réglages de compilation (le préréglage **Normal** par défaut) : géométrie, visibilité, éclairage, puis le `.bsp` est copié dans `garrysmod/maps` et Garry's Mod démarre sur votre map. La barre d'état affiche l'étape et la progression ; un clic dessus ouvre la fenêtre de compilation.
 
-Pour voir les options d'abord, utilisez **Fichier > Compiler > Compiler et lancer...** (`Ctrl+F9`) ou le bouton **Compiler** de la barre d'outils : la fenêtre **Compiler et lancer** s'ouvre avec les préréglages (**Brouillon**, **Normal**, **Final**), les étapes et **Lancer le jeu**. Cliquez alors sur **Compiler**.
+Pour voir les options d'abord, utilisez **Fichier > Compiler > Compiler et lancer...** (`F9`) ou le bouton **Compiler** de la barre d'outils : la fenêtre **Compiler et lancer** s'ouvre avec les préréglages (**Brouillon**, **Normal**, **Final**), les étapes et **Lancer le jeu**. Cliquez alors sur **Compiler**.
 
-Avec le jeu de raccourcis Hammer ou Hammer++, les touches sont inversées comme dans Hammer : `F9` ouvre la fenêtre de compilation et `Ctrl+F9` compile directement.
+Avec le jeu de raccourcis Hammer Pro, ces deux touches sont inversées : `F9` compile directement et `Ctrl+F9` ouvre la fenêtre de compilation.
 
 Si Garry's Mod est déjà lancé, la map se charge dans le jeu en cours (« Jeu prêt » dans la barre d'état) au lieu d'en démarrer un nouveau.
 

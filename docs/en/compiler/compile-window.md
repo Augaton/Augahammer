@@ -2,14 +2,14 @@
 
 # Compile and run window
 
-The **Compile and run** window sets how maps are compiled, runs the compile and shows its live log, statistics and timing history. Its settings are also the ones **F9** uses.
+The **Compile and run** window sets how maps are compiled, runs the compile and shows its live log, statistics and timing history. Its settings are also the ones **Ctrl+F9** uses.
 
 **Save BSP beside VMF** in the compile settings writes the final BSP next to the source VMF. Intermediate files and the compile snapshot use the application cache instead of creating `.hammerpro_build` beside the map. The source VMF is preserved, and **Copy to the maps folder** remains independent. This setting takes effect on the next compile; existing build folders are left in place. Unsaved maps continue to use the cache.
 
 ## Opening it
 
-- **File > Compile > Compile and run...** (`Ctrl+F9`) or the **Compile** button of the toolbar.
-- **F9** (**File > Compile > Compile now**) compiles with the current settings without opening the window. **File > Compile > Cancel compile** stops it.
+- **File > Compile > Compile and run...** (`F9`) or the **Compile** button of the toolbar.
+- **Ctrl+F9** (**File > Compile > Compile now**) compiles with the current settings without opening the window. **File > Compile > Cancel compile** stops it.
 - The window is a **separate window** by default: you can move it out of Hammer Pro or to another screen and keep working while it compiles. **Put back in the main window** shows it inside Hammer Pro again; **Separate window** takes it out. The choice and the place are remembered (`separate_window`, see [Window frames](../features/window-frames.md)).
 - The default values of the same settings are on the **Compile** page of the Settings window (**Tools > Options...**, `Ctrl+,`).
 
@@ -72,7 +72,7 @@ Two menus list every flag of the compiler, grouped (Quality, Speed, Geometry, Vi
 |---|---|---|
 | **Extra geometry arguments** | Added to `hammerpro --bspc`, for example `-fastvis`. A flag here replaces the preset's. | empty |
 | **Extra lighting arguments** | Added to `hammerpro --rad`, for example `-bounce 4`. | empty |
-| **Compile while idle** | When the map has not changed for 3 seconds, the geometry and visibility are built in the background (one core kept for the editor): F9 then reuses them and leaks show up early. Paused on battery and while another compile runs; any edit cancels it. | on with 8 or more processor threads |
+| **Compile while idle** | When the map has not changed for 3 seconds, the geometry and visibility are built in the background (one core kept for the editor): Ctrl+F9 then reuses them and leaks show up early. Paused on battery and while another compile runs; any edit cancels it. | on with 8 or more processor threads |
 | **Play now, finish the lighting later** | Compiles a Draft, starts the game, then compiles Normal (or Final with `progressive_preset = "Final"` in `settings.toml`) in the background and replaces the map in the maps folder when you leave it in game (it waits up to five minutes, retrying). | off |
 | **Keep a timing history** | Records the time of every step (History tab, estimates, slow step warnings). | on |
 | **Cordon seal material** | Material of the brushes that seal a cordon box (shared with the cordon settings). | `TOOLS/TOOLSSKYBOX` |

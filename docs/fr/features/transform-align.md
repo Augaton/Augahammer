@@ -24,7 +24,7 @@ Chaque commande ci-dessous agit sur la sélection actuelle et compte pour une se
 | **Placement physique (chute et pose)** | Outils | aucun |
 | **Retourner X**, **Retourner Y**, **Retourner Z** | Outils > Disposer | aucun |
 | **Retourner horizontalement** | Outils > Disposer | `Ctrl+L` |
-| **Retourner verticalement** | Outils > Disposer | aucun (`Ctrl+I` avec les préréglages de touches Hammer et Hammer++) |
+| **Retourner verticalement** | Outils > Disposer | `Ctrl+I` (aucun avec le jeu de raccourcis Hammer Pro) |
 | **Aligner à gauche**, **Aligner à droite**, **Aligner en haut**, **Aligner en bas** | Outils > Disposer | aucun |
 | **Centrer horizontalement**, **Centrer verticalement** | Outils > Disposer | aucun |
 | **Collage spécial...** | Édition | `Ctrl+Maj+V` |

@@ -26,6 +26,24 @@ pub struct TerrainLayout {
     pub hole: Option<[DVec2; 2]>,
 }
 
+impl TerrainLayout {
+    /// The rectangle of every tile, from its lowest to its highest corner, without those of the hole.
+    pub fn rects(&self) -> Vec<[DVec2; 2]> {
+        let (min, size, hole) = (self.min, self.size, self.hole);
+        let xs = edges_around(min.x, size.x, self.tiles.0, hole.map(|h| h.map(|p| p.x)));
+        let ys = edges_around(min.y, size.y, self.tiles.1, hole.map(|h| h.map(|p| p.y)));
+        let filled = |[lo, hi]: &[DVec2; 2]| {
+            let middle = (*lo + *hi) / 2.0;
+            !hole.is_some_and(|[from, to]| middle.cmpgt(from).all() && middle.cmplt(to).all())
+        };
+        let row = |yw: &[f64]| {
+            let (y0, y1) = (yw[0], yw[1]);
+            xs.windows(2).map(move |xw| [DVec2::new(xw[0], y0), DVec2::new(xw[1], y1)])
+        };
+        ys.windows(2).flat_map(row).filter(filled).collect()
+    }
+}
+
 pub struct TerrainSurface<'a> {
     pub height: &'a dyn Fn(f64, f64) -> f64,
     pub weights: Option<&'a dyn Fn(f64, f64) -> [f64; 4]>,
@@ -142,26 +160,14 @@ impl Document {
         if layout.hole.is_some_and(|[lo, hi]| lo.cmplt(layout.min).any() || hi.cmpgt(max).any() || lo.cmpge(hi).any()) {
             return Err(EditError::Invalid("the hole is not inside the terrain".to_owned()));
         }
-        let xs = edges_around(layout.min.x, layout.size.x, tx, layout.hole.map(|h| h.map(|p| p.x)));
-        let ys = edges_around(layout.min.y, layout.size.y, ty, layout.hole.map(|h| h.map(|p| p.y)));
-        let empty = |xw: &[f64], yw: &[f64]| {
-            let middle = DVec2::new((xw[0] + xw[1]) / 2.0, (yw[0] + yw[1]) / 2.0);
-            layout.hole.is_some_and(|[lo, hi]| middle.cmpgt(lo).all() && middle.cmplt(hi).all())
-        };
         let mut next = self.next_side_id;
         let mut pieces: Vec<Vec<Side>> = Vec::with_capacity(count);
         let mut tops: Vec<usize> = Vec::with_capacity(count);
-        for yw in ys.windows(2) {
-            for xw in xs.windows(2).filter(|xw| !empty(xw, yw)) {
-                let bounds = Aabb::new(
-                    DVec3::new(xw[0], yw[0], layout.plane_z - layout.thickness),
-                    DVec3::new(xw[1], yw[1], layout.plane_z),
-                );
-                let (sides, top) =
-                    tile_brush(bounds, DVec3::Z, &[], &layout.material, layout.lightmap_scale, &mut next)?;
-                tops.push(top);
-                pieces.push(sides);
-            }
+        for [lo, hi] in layout.rects() {
+            let bounds = Aabb::new(lo.extend(layout.plane_z - layout.thickness), hi.extend(layout.plane_z));
+            let (sides, top) = tile_brush(bounds, DVec3::Z, &[], &layout.material, layout.lightmap_scale, &mut next)?;
+            tops.push(top);
+            pieces.push(sides);
         }
         if pieces.is_empty() {
             return Err(EditError::Invalid("the hole leaves no room for the terrain".to_owned()));

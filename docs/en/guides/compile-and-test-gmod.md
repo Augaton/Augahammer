@@ -10,9 +10,9 @@ This guide takes a map from the editor to Garry's Mod: compile it with Hammer Pr
 - The map has at least one `info_player_start` and is sealed (no hole to the void).
 - The map file name has no spaces and no dots (`gm_my_map.vmf`, not `gm my.map.vmf`): the game cannot load such names and the compile refuses them.
 
-## Step 1: compile with F9
+## Step 1: compile with Ctrl+F9
 
-1. Press `F9` (**File > Compile > Compile now**). The map is compiled at once with the last settings, without opening any window. The status bar shows the progress.
+1. Press `Ctrl+F9` (**File > Compile > Compile now**). The map is compiled at once with the last settings, without opening any window. The status bar shows the progress.
 2. The compile works on a copy of the map written to `.hammerpro_build\` next to it: your `.vmf` is never saved or changed by a compile.
 3. With the default settings, the BSP is copied to `garrysmod\maps` and Garry's Mod starts on the map with `-console -dev`.
 
@@ -20,7 +20,7 @@ If the map was never saved, Hammer Pro asks where to save it first.
 
 ## Step 2: the Compile and run window
 
-Press `Ctrl+F9` (**File > Compile > Compile and run...**) to choose the settings. The window opens on its own (**Separate window**).
+Press `F9` (**File > Compile > Compile and run...**) to choose the settings. The window opens on its own (**Separate window**).
 
 1. **Target game**: the game the map is for. Keep Garry's Mod (see [Port a map to another game](port-to-another-game.md) for the others).
 2. **Preset**:

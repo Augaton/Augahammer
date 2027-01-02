@@ -505,7 +505,8 @@ mod tests {
             assert!(resolve_image("C:/maps/plan.png:hidden", roots).is_err());
             assert_eq!(resolve_image("refs/plan.png", roots).unwrap(), maps.join("refs").join("plan.png"));
         }
-        let elsewhere = "C:/Users/someone/Desktop/plan.png";
+        let elsewhere =
+            if cfg!(windows) { "C:/Users/someone/Desktop/plan.png" } else { "/home/someone/Desktop/plan.png" };
         assert_eq!(resolve_image(elsewhere, &local).unwrap(), PathBuf::from(elsewhere), "own maps keep any local path");
         assert!(resolve_image(elsewhere, &shared).is_err(), "a shared map only opens its own folders");
         let inside = maps.join("refs").join("plan.png");

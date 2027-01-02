@@ -7,6 +7,8 @@ use crate::{Aabb, GeomError};
 
 /// Depth of the brushes that carry the rock, inside the air.
 const SHEET: f64 = 1.0;
+/// The smallest side of a cave.
+pub const MIN_SIDE: f64 = 64.0;
 const MAX_TILES: usize = 2048;
 
 /// A hill on the floor, flat on top: what a pylon or a building stands on.
@@ -126,8 +128,8 @@ impl Cave {
         let bad = |e: String| Err(GeomError::InvalidInput(e));
         let size = self.air.size();
         let small = size.min_element();
-        if !size.is_finite() || small < 64.0 {
-            return bad("a cave needs at least 64 units on every axis".to_owned());
+        if !size.is_finite() || small < MIN_SIDE {
+            return bad(format!("a cave needs at least {MIN_SIDE} units on every axis"));
         }
         if !(self.depth >= 4.0 && self.depth <= small * 0.4) {
             return bad(format!("the rock of this cave can come out by 4 to {} units", (small * 0.4).floor()));

@@ -99,7 +99,7 @@ domain! { "mechanisms";
             "wait": number("Seconds a door stays open (default 1 near, else 4; -1: until it is used again), or that an automatic one waits at each end (default 4).", -1.0, 3600.0),
             "sounds": boolean("Sounds of Half-Life 2 (default true)."),
             "material": string("Main material (default: the current material)."),
-            "accent": string("Stripe of a door, railings (default: the main one)."),
+            "accent": string("Stripe of a door, railings (default: the main one). A door of a see-through material stays plain."),
             "dark": string("Frames and housings (default: the main one)."),
             "button_material": string("Material of the buttons (default: a plate with a red light). Most of lights/ would light the room."),
             "texture_scale": number("Texture scale (default 0.25).", 0.01, 16.0),
@@ -122,6 +122,8 @@ struct Item {
 struct Plan {
     name: String,
     look: Look,
+    /// The main material is a grille or a glass: its leaves have no stripe and no plate.
+    see_through: bool,
     button: String,
     sounds: bool,
     items: Vec<Item>,
@@ -345,16 +347,20 @@ struct Leaves<'a> {
 fn leaves(state: &AppState, p: &mut Plan, d: &Leaves<'_>) -> f64 {
     let [w, h, depth] = d.size;
     let half = w / 2.0;
+    let leaf = |span: (f64, f64), stripe: Option<f64>| {
+        let mut parts = leaf(&p.look, depth, span, h, stripe);
+        if p.see_through {
+            parts.truncate(1);
+        }
+        parts
+    };
     // Left is +y for who looks along the front.
     let all: Vec<(Vec<Part>, DVec3, f64)> = match d.opens {
-        "left" => vec![(leaf(&p.look, depth, (-half, half), h, Some(-half)), DVec3::Y, w)],
-        "right" => vec![(leaf(&p.look, depth, (-half, half), h, Some(half)), DVec3::NEG_Y, w)],
-        "up" => vec![(leaf(&p.look, depth, (-half, half), h, None), DVec3::Z, h)],
-        "down" => vec![(leaf(&p.look, depth, (-half, half), h, None), DVec3::NEG_Z, h)],
-        _ => vec![
-            (leaf(&p.look, depth, (0.0, half), h, Some(0.0)), DVec3::Y, half),
-            (leaf(&p.look, depth, (-half, 0.0), h, Some(0.0)), DVec3::NEG_Y, half),
-        ],
+        "left" => vec![(leaf((-half, half), Some(-half)), DVec3::Y, w)],
+        "right" => vec![(leaf((-half, half), Some(half)), DVec3::NEG_Y, w)],
+        "up" => vec![(leaf((-half, half), None), DVec3::Z, h)],
+        "down" => vec![(leaf((-half, half), None), DVec3::NEG_Z, h)],
+        _ => vec![(leaf((0.0, half), Some(0.0)), DVec3::Y, half), (leaf((-half, 0.0), Some(0.0)), DVec3::NEG_Y, half)],
     };
     let (go, stop) = (p.sound(state, "doors/doormove2.wav"), p.sound(state, "doors/door_metal_medium_close1.wav"));
     let pair = all.len() > 1;
@@ -947,9 +953,11 @@ fn build_mechanism(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
         None => look.accent.clone(),
     };
     let scale = a.opt_f64("texture_scale", 0.01, 16.0)?.unwrap_or(0.25);
+    let see_through = state.assets.material_info_now(&look.main).is_some_and(|i| i.shows_alpha);
     let mut p = Plan {
         name: free_name(state, a, &kind)?,
         look,
+        see_through,
         button,
         sounds: a.opt_bool("sounds")?.unwrap_or(true),
         items: Vec::new(),

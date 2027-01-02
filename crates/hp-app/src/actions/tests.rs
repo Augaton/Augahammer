@@ -211,7 +211,7 @@ fn held_keys_only_repeat_repeatable_actions() {
     let keys = KeyBindings::default();
     let repeat =
         |key, mods| egui::Event::Key { key, physical_key: Some(key), pressed: true, repeat: true, modifiers: mods };
-    let (a, left) = triggered(&keys, vec![repeat(Key::G, Modifiers::SHIFT)]);
+    let (a, left) = triggered(&keys, vec![repeat(Key::R, Modifiers::SHIFT)]);
     assert!(a.is_empty(), "toggles do not flicker: {a:?}");
     assert!(left.is_empty(), "the repeat of a bound key is swallowed");
     let (a, _) = triggered(&keys, vec![repeat(Key::Z, CTRL_KEY)]);
@@ -222,7 +222,7 @@ fn held_keys_only_repeat_repeatable_actions() {
 fn poll_ignores_everything_while_typing() {
     let keys = KeyBindings::default();
     let input = egui::RawInput {
-        events: vec![press(Key::A, Some(Key::A), CTRL_KEY), press(Key::Delete, Some(Key::Delete), Modifiers::NONE)],
+        events: vec![press(Key::D, Some(Key::D), CTRL_KEY), press(Key::Delete, Some(Key::Delete), Modifiers::NONE)],
         ..Default::default()
     };
     let mut typing = Vec::new();
@@ -232,7 +232,7 @@ fn poll_ignores_everything_while_typing() {
     let ctx = egui::Context::default();
     ctx.run_ui(input, |ui| free = keys.poll(ui.ctx(), false)).textures_delta.clear();
     assert!(typing.is_empty(), "{typing:?}");
-    assert_eq!(free, vec![Action::SelectAll, Action::Delete]);
+    assert_eq!(free, vec![Action::Duplicate, Action::Delete]);
 }
 
 #[test]
@@ -439,7 +439,7 @@ fn tables_are_clean() {
 
 #[test]
 fn take_action_consumes_only_that_action() {
-    let keys = KeyBindings::default();
+    let keys = KeyBindings::from_preset(KeymapPreset::HammerPro, &Default::default());
     let ctrl = egui::Modifiers { ctrl: true, command: true, ..egui::Modifiers::NONE };
     let press = |key, modifiers, repeat| egui::Event::Key { key, physical_key: None, pressed: true, repeat, modifiers };
     let mut events = vec![press(egui::Key::A, ctrl, false), press(egui::Key::B, ctrl, false)];

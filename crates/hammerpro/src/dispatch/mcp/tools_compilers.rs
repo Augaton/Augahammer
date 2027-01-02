@@ -75,7 +75,7 @@ domain! { "compile and play";
         { "compiler": string("Id or name of the compiler.") }, ["compiler"];
     select_compiler: Editor, "Choose the compiler",
         "Choose the compiler of the current game (or of another game id from list_games): builtin for Hammer \
-        Pro's compiler, a detected id or a compiler of the user. Saved in the settings, kept for each game; F9, \
+        Pro's compiler, a detected id or a compiler of the user. Saved in the settings, kept for each game; Compile now, \
         compile_map and the compile window use it.",
         {
             "compiler": string("Compiler id or name (list_compilers); builtin for Hammer Pro's compiler."),

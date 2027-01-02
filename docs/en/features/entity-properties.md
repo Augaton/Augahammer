@@ -208,7 +208,7 @@ Results list class, name and origin. Double click a row (or `Enter` in the field
 
 ## Find and replace in entities
 
-**Edit > Find and replace in entities...** (`Ctrl+Alt+R`, `Ctrl+Shift+R` with the Hammer and Hammer++ key presets) opens **Find and replace in entities**. It searches key values, class names and outputs (output, target, input, parameter).
+**Edit > Find and replace in entities...** (`Ctrl+Shift+R`, `Ctrl+Alt+R` with the Hammer Pro shortcut set) opens **Find and replace in entities**. It searches key values, class names and outputs (output, target, input, parameter).
 
 | Option | Default |
 |---|---|

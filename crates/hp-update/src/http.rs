@@ -97,16 +97,6 @@ pub fn open(url: &str, accept: &str, trusted: &dyn Fn(&Url) -> bool) -> Result<S
     Err(UpdateError::Network(format!("more than {MAX_REDIRECTS} redirections")))
 }
 
-fn check_final(stream: &mut Stream, trusted: &dyn Fn(&Url) -> bool) -> Result<(), UpdateError> {
-    match stream.finish()? {
-        Some(last) => match Url::parse(&last) {
-            Some(url) if trusted(&url) => Ok(()),
-            _ => Err(UpdateError::Network(format!("the address is not trusted: {last}"))),
-        },
-        None => Ok(()),
-    }
-}
-
 pub fn get_text(url: &str, max_bytes: u64, trusted: &dyn Fn(&Url) -> bool) -> Result<String, UpdateError> {
     let mut stream = open(url, "application/vnd.github+json, application/json", trusted)?;
     if stream.length().is_some_and(|n| n > max_bytes) {
@@ -117,7 +107,7 @@ pub fn get_text(url: &str, max_bytes: u64, trusted: &dyn Fn(&Url) -> bool) -> Re
     if data.len() as u64 > max_bytes {
         return Err(UpdateError::Network("the answer is too large".into()));
     }
-    check_final(&mut stream, trusted)?;
+    stream.finish()?;
     String::from_utf8(data).map_err(|_| UpdateError::Network("the answer is not text".into()))
 }
 
@@ -150,8 +140,8 @@ pub fn download_to(
         std::fs::create_dir_all(dir)?;
     }
     let part = dest.with_extension("part");
-    let result = copy_stream(&mut stream, &part, total, limits, progress)
-        .and_then(|fetched| check_final(&mut stream, limits.trusted).map(|()| fetched));
+    let result =
+        copy_stream(&mut stream, &part, total, limits, progress).and_then(|fetched| stream.finish().map(|()| fetched));
     match result {
         Ok(fetched) => {
             if let Some(total) = total
@@ -352,8 +342,8 @@ mod win {
             self.length
         }
 
-        pub fn finish(&mut self) -> Result<Option<String>, UpdateError> {
-            Ok(None)
+        pub fn finish(&mut self) -> Result<(), UpdateError> {
+            Ok(())
         }
     }
 
@@ -400,40 +390,84 @@ mod win {
 
 #[cfg(not(windows))]
 mod curl {
-    use std::io::Read;
-    use std::process::{Child, Command, Stdio};
+    use std::io::{BufRead, BufReader, Read};
+    use std::process::{Child, ChildStdout, Command, Stdio};
 
     use super::{Reply, Url, user_agent};
     use crate::error::UpdateError;
 
+    /// The headers of an answer are never longer than that.
+    const MAX_HEAD: u64 = 64 * 1024;
+
     pub struct Stream {
         child: Child,
-        stdout: std::process::ChildStdout,
-        stderr: Option<std::process::ChildStderr>,
+        stdout: BufReader<ChildStdout>,
+        length: Option<u64>,
+    }
+
+    impl Drop for Stream {
+        fn drop(&mut self) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
     }
 
     impl Stream {
+        /// The redirections are left to the caller, who checks every address.
         pub fn connect(url: &Url, accept: &str) -> Result<Reply, UpdateError> {
             let full = format!("{}://{}:{}{}", if url.secure { "https" } else { "http" }, url.host, url.port, url.path);
-            let mut cmd = Command::new("curl");
-            cmd.args(["-sS", "-L", "-f", "--max-redirs", "5", "--max-time", "600", "-A", &user_agent()]).args([
-                "-H",
-                &format!("Accept: {accept}"),
-                "-w",
-                "%{stderr}\n%{url_effective}\n",
-            ]);
-            if url.secure {
-                cmd.args(["--proto", "=https", "--proto-redir", "=https"]);
-            }
-            let mut child = cmd
-                .arg(full)
+            let mut child = Command::new("curl")
+                .args(["-sS", "-i", "-g", "--suppress-connect-headers", "--connect-timeout", "30", "--max-time", "600"])
+                .args(["--proto", if url.secure { "=https" } else { "=http" }, "-A", &user_agent()])
+                .args(["-H", &format!("Accept: {accept}"), &full])
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()
                 .map_err(|e| UpdateError::Network(format!("curl: {e}")))?;
             let stdout = child.stdout.take().ok_or_else(|| UpdateError::Network("curl: no output".into()))?;
-            let stderr = child.stderr.take();
-            Ok(Reply::Body(Stream { child, stdout, stderr }))
+            let mut stream = Stream { child, stdout: BufReader::new(stdout), length: None };
+            let (mut status, mut location) = (0, None);
+            // An interim answer (1xx) comes before the real one.
+            while status < 200 {
+                (status, location) = stream.head()?;
+            }
+            if matches!(status, 301 | 302 | 303 | 307 | 308) {
+                return location
+                    .map(Reply::Redirect)
+                    .ok_or_else(|| UpdateError::Network("a redirection without a location".into()));
+            }
+            if status != 200 {
+                return Err(UpdateError::Http(status));
+            }
+            Ok(Reply::Body(stream))
+        }
+
+        /// Reads the status and the headers of one answer.
+        fn head(&mut self) -> Result<(u32, Option<String>), UpdateError> {
+            let (mut status, mut location) = (None, None);
+            let mut lines = (&mut self.stdout).take(MAX_HEAD);
+            loop {
+                let mut line = Vec::new();
+                lines.read_until(b'\n', &mut line).map_err(super::net)?;
+                let text = String::from_utf8_lossy(&line);
+                let text = text.trim();
+                if status.is_none() {
+                    status = text.split_whitespace().nth(1).and_then(|code| code.parse::<u32>().ok());
+                    if status.is_none() || !text.starts_with("HTTP/") {
+                        break;
+                    }
+                } else if text.is_empty() {
+                    return Ok((status.unwrap_or(0), location));
+                } else if let Some((name, value)) = text.split_once(':') {
+                    match name.to_ascii_lowercase().as_str() {
+                        "content-length" => self.length = value.trim().parse().ok(),
+                        "location" => location = Some(value.trim().to_owned()),
+                        _ => {}
+                    }
+                }
+            }
+            self.finish()?;
+            Err(UpdateError::Network("the answer has no headers".into()))
         }
 
         pub fn status(&self) -> u32 {
@@ -441,19 +475,17 @@ mod curl {
         }
 
         pub fn length(&self) -> Option<u64> {
-            None
+            self.length
         }
 
-        pub fn finish(&mut self) -> Result<Option<String>, UpdateError> {
-            let mut text = String::new();
-            if let Some(mut err) = self.stderr.take() {
-                let _ = (&mut err).take(64 * 1024).read_to_string(&mut text);
+        /// To call once everything was read: tells whether the answer came whole.
+        pub fn finish(&mut self) -> Result<(), UpdateError> {
+            let mut why = String::new();
+            if let Some(err) = self.child.stderr.take() {
+                let _ = err.take(MAX_HEAD).read_to_string(&mut why);
             }
             let status = self.child.wait().map_err(|e| UpdateError::Network(e.to_string()))?;
-            if !status.success() {
-                return Err(UpdateError::Network(format!("curl failed ({status})")));
-            }
-            Ok(text.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim().to_owned()))
+            if status.success() { Ok(()) } else { Err(UpdateError::Network(why.trim().to_owned())) }
         }
     }
 

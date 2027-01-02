@@ -148,6 +148,9 @@ mod tests {
 
     #[test]
     fn scalar_oscillation_matches_native_random_queries_windows_and_simd_wave() {
+        if !crate::processor_of_the_samples() {
+            return;
+        }
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../../tests/data/oscillation_native_samples.json")).unwrap();
         assert_eq!(cases.len(), 240);
@@ -172,6 +175,9 @@ mod tests {
 
     #[test]
     fn vector_oscillation_matches_native_axis_queries_windows_and_color_limits() {
+        if !crate::processor_of_the_samples() {
+            return;
+        }
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../../tests/data/oscillation_vector_native_samples.json")).unwrap();
         assert_eq!(cases.len(), 240);

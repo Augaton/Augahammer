@@ -192,7 +192,7 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
         schema: || {
             object(
                 json!({
-                    "shape": { "type": "string", "enum": ["block", "wedge", "cylinder", "spike", "sphere", "arch", "torus", "stairs", "spiral_stairs", "ramp", "pillar", "doorway"], "description": "Shape (default block)." },
+                    "shape": { "type": "string", "enum": ["block", "wedge", "cylinder", "spike", "sphere", "arch", "torus", "stairs", "spiral_stairs", "ramp", "pillar", "doorway"], "description": "Shape (default block). Stairs and ramps rise toward +y." },
                     "min": vec3(""),
                     "max": vec3(""),
                     "material": string("Material of every face (default: the editor's current material)."),
@@ -407,7 +407,7 @@ pub const EDITOR_TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "undo",
         title: "Undo",
-        description: "Undo the last step, the user's included. A change of selection is a step too, unless the setting \
+        description: "Undo the last step, the user's included (undo_steps: several). A change of selection is a step too, unless the setting \
             edit.undo_restores_selection is off.",
         kind: ToolKind::Destructive,
         schema: empty,

@@ -168,7 +168,7 @@ The Settings window opens with **Tools > Options...** (`Ctrl+,`).
 
 ## FAQ
 
-**Why does my box have the wrong height?** In a 2D view the depth comes from the selection, else from the last created object. Clear the selection (`Ctrl+Shift+A`) or resize the box in another 2D view with its handles.
+**Why does my box have the wrong height?** In a 2D view the depth comes from the selection, else from the last created object. Clear the selection (`Shift+Q`) or resize the box in another 2D view with its handles.
 
 **Why does the view say "Invalid parameters for this size"?** The box is too small for the parameters: for example a torus ring wider than the box, or an arc too large for the number of sides (each segment must cover less than 180 degrees), or more sides or steps than the box can hold (64 sides in half a unit, one spiral step turning almost 180 degrees: such shapes would be flat slivers, so they are refused instead of creating broken brushes). Change the parameters (the mouse wheel lowers the count while you draw) or enlarge the box.
 

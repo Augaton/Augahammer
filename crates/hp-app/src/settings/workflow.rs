@@ -45,9 +45,9 @@ pub fn grid_step(current: f64, factor: f64, larger: bool) -> f64 {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum NavScheme {
-    #[default]
     HammerPro,
     Hammer,
+    #[default]
     HammerPlusPlus,
 }
 
@@ -177,8 +177,8 @@ pub struct WorkflowSettings {
 impl Default for WorkflowSettings {
     fn default() -> Self {
         Self {
-            keymap_preset: KeymapPreset::HammerPro,
-            nav_scheme: NavScheme::HammerPro,
+            keymap_preset: KeymapPreset::default(),
+            nav_scheme: NavScheme::default(),
             invert_mouse_x: false,
             fly_response: FLY_RESPONSE_DEFAULT,
             camera_smoothing: true,
@@ -210,6 +210,11 @@ impl Default for WorkflowSettings {
 }
 
 impl WorkflowSettings {
+    /// The defaults before those of Hammer++.
+    pub(super) fn with_former_shortcuts() -> Self {
+        Self { keymap_preset: KeymapPreset::HammerPro, nav_scheme: NavScheme::HammerPro, ..Self::default() }
+    }
+
     pub fn tool_palette_two_columns(&self) -> bool {
         self.tool_palette_columns >= 2
     }

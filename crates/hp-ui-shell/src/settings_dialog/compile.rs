@@ -299,8 +299,8 @@ pub(super) fn pages() -> Vec<Box<dyn SettingsPage>> {
 pub(crate) const TR: TrTable = &[
     (
         "shell.compile.defaults",
-        "Defaults (F9 and the compile window)",
-        "Valeurs par défaut (F9 et fenêtre de compilation)",
+        "Defaults (Compile now and the compile window)",
+        "Valeurs par défaut (Compiler maintenant et fenêtre de compilation)",
     ),
     ("shell.compile.preset", "Preset", "Préréglage"),
     ("shell.compile.preset_draft", "Draft", "Brouillon"),
@@ -345,8 +345,8 @@ pub(crate) const TR: TrTable = &[
     ("shell.compile.background", "Compile while idle", "Compiler pendant les pauses"),
     (
         "shell.compile.background_tip",
-        "The geometry is built in the background 3 seconds after the last change: F9 reuses it and leaks show up early. Off by default; it runs at the lowest priority on at most half of the processor threads. Paused on battery.",
-        "La géométrie est construite en arrière-plan 3 secondes après la dernière modification : F9 la réutilise et les fuites apparaissent tôt. Désactivé par défaut ; tourne en priorité la plus basse sur au plus la moitié des threads processeur. En pause sur batterie.",
+        "The geometry is built in the background 3 seconds after the last change: the next compile reuses it and leaks show up early. Off by default; it runs at the lowest priority on at most half of the processor threads. Paused on battery.",
+        "La géométrie est construite en arrière-plan 3 secondes après la dernière modification : la compilation suivante la réutilise et les fuites apparaissent tôt. Désactivé par défaut ; tourne en priorité la plus basse sur au plus la moitié des threads processeur. En pause sur batterie.",
     ),
     (
         "shell.compile.background_few_cores",

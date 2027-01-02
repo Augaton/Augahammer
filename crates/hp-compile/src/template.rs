@@ -44,6 +44,8 @@ impl Tokens {
     }
 }
 
+/// Fills the tokens of one word of a compile command. The commands are written like in Hammer, with `\` between folders:
+/// after a token, it becomes the separator of this system.
 pub fn expand(text: &str, tokens: &Tokens) -> String {
     let mut out = String::with_capacity(text.len() + 64);
     let mut rest = text;
@@ -60,6 +62,11 @@ pub fn expand(text: &str, tokens: &Tokens) -> String {
             Some(t) => {
                 out.push_str(tokens.value(t));
                 rest = &tail[t.len()..];
+                if !cfg!(windows) {
+                    let end = rest.find('$').unwrap_or(rest.len());
+                    out.push_str(&rest[..end].replace('\\', "/"));
+                    rest = &rest[end..];
+                }
             }
             None => {
                 out.push('$');
@@ -93,11 +100,13 @@ mod tests {
             light_exe: "hammerpro.exe".into(),
             game_exe: "gmod.exe".into(),
         };
-        assert_eq!(expand(r"-game $gamedir $path\$file", &t), r"-game D:\gmod\garrysmod C:\maps\gm_x");
+        let sep = std::path::MAIN_SEPARATOR;
+        assert_eq!(expand(r"-game $gamedir $path\$file", &t), format!(r"-game D:\gmod\garrysmod C:\maps{sep}gm_x"));
         assert_eq!(
-            expand(r"$path\$file.bsp $bspdir\$file.bsp", &t),
-            r"C:\maps\gm_x.bsp D:\gmod\garrysmod\maps\gm_x.bsp"
+            expand(r"$path\$file.bsp $bspdir\my maps\$file.bsp", &t),
+            format!(r"C:\maps{sep}gm_x.bsp D:\gmod\garrysmod\maps{sep}my maps{sep}gm_x.bsp")
         );
+        assert_eq!(expand(r"a\b", &t), r"a\b", "what is no path of a token stays");
         assert_eq!(expand("$BSP_EXE $Light_Exe", &t), "hammerpro.exe hammerpro.exe");
         assert_eq!(expand("cost $$5 $unknown $", &t), "cost $5 $unknown $");
         assert_eq!(expand("$file.$ext", &t), "gm_x.vmf");
@@ -115,17 +124,18 @@ mod tests {
             gamedir: r"C:\Program Files (x86)\Steam\steamapps\common\GarrysMod\garrysmod".into(),
             ..Tokens::default()
         };
+        let sep = std::path::MAIN_SEPARATOR;
         assert_eq!(
             expand_args(r"-game $gamedir $path\$file", &t),
             [
                 "-game".to_owned(),
                 r"C:\Program Files (x86)\Steam\steamapps\common\GarrysMod\garrysmod".to_owned(),
-                r"C:\My Maps\.hammerpro_build\gm_x".to_owned(),
+                format!(r"C:\My Maps\.hammerpro_build{sep}gm_x"),
             ]
         );
         assert_eq!(
             expand_args(r#"-x "$path\$file.bsp" -y"#, &t),
-            ["-x", r"C:\My Maps\.hammerpro_build\gm_x.bsp", "-y"]
+            ["-x", &format!(r"C:\My Maps\.hammerpro_build{sep}gm_x.bsp"), "-y"]
         );
         assert_eq!(expand_args(r#""a b" c"#, &t), ["a b", "c"]);
         assert!(expand_args("   ", &t).is_empty());

@@ -208,7 +208,7 @@ Les résultats donnent la classe, le nom et l'origine. Double-cliquez une ligne 
 
 ## Rechercher et remplacer dans les entités
 
-**Édition > Rechercher et remplacer dans les entités...** (`Ctrl+Alt+R`, `Ctrl+Maj+R` avec les préréglages de touches Hammer et Hammer++) ouvre **Rechercher et remplacer dans les entités**. La recherche porte sur les valeurs des clés, les noms de classe et les sorties (sortie, cible, entrée, paramètre).
+**Édition > Rechercher et remplacer dans les entités...** (`Ctrl+Maj+R`, `Ctrl+Alt+R` avec le jeu de raccourcis Hammer Pro) ouvre **Rechercher et remplacer dans les entités**. La recherche porte sur les valeurs des clés, les noms de classe et les sorties (sortie, cible, entrée, paramètre).
 
 | Option | Par défaut |
 |---|---|

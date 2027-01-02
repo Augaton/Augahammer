@@ -209,7 +209,8 @@ pub(crate) fn is_read(name: &str) -> bool {
 
 /// Whether a tool changes the map, which the user can undo.
 pub(crate) fn edits_map(name: &str) -> bool {
-    kind_of(name) == Some(hp_mcp::tools::ToolKind::Edit)
+    use hp_mcp::tools::ToolKind;
+    matches!(kind_of(name), Some(ToolKind::Edit | ToolKind::Destructive))
 }
 
 pub(crate) fn all_definitions() -> Vec<Value> {
@@ -977,6 +978,11 @@ fn delete_objects(state: &mut AppState, v: &Value) -> R<ToolResult> {
     Ok(ToolResult::json(json!({ "deleted": n })))
 }
 
+/// Steps of 12 at most: a player climbs 18 without a jump.
+pub(super) fn steps_for(height: f64) -> u32 {
+    (height / 12.0).ceil().clamp(1.0, f64::from(hp_geom::MAX_STAIR_STEPS)) as u32
+}
+
 fn create_brush(state: &mut AppState, v: &Value) -> R<ToolResult> {
     let a = args(v, &["shape", "min", "max", "material", "sides", "entity_class", "keyvalues"])?;
     let shape = a.opt_enum(
@@ -1032,7 +1038,14 @@ fn create_brush(state: &mut AppState, v: &Value) -> R<ToolResult> {
     if class.is_none() && !kv.is_empty() {
         return Err("keyvalues need entity_class".to_owned());
     }
-    let params = hp_geom::PrimitiveParams { kind, bounds, material: material.clone(), sides, ..Default::default() };
+    let params = hp_geom::PrimitiveParams {
+        kind,
+        bounds,
+        material: material.clone(),
+        sides,
+        stair_steps: steps_for(size.z),
+        ..Default::default()
+    };
     let water = class.is_none() && hp_editor::limits::checks::MaterialFacts::guess(&material).water;
     let (solids, entity) = edit(state, "create_brush", |doc| match &class {
         Some(class) => {

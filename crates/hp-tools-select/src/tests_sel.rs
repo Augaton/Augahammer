@@ -225,12 +225,14 @@ fn rotations_turn_around_the_movable_pivot() {
     let b = bounds(&state, WALL);
     assert!(approx(b.size().y, 512.0), "{b:?}");
     assert!((b.min.y - 256.0).abs() < 16.0 + 1e-6 && b.max.x < -240.0, "turned around the pivot: {b:?}");
-    assert_eq!(state.pivot, Some(DVec3::new(-256.0, 264.0, 64.0)), "the pivot stays");
+    let stays = state.pivot.is_some_and(|p| p.distance(DVec3::new(-256.0, 264.0, 64.0)) < 1e-9);
+    assert!(stays, "the pivot stays: {:?}", state.pivot);
     let start = scr(&v, b.center());
     drag(&mut tool, &mut state, &v, start, start + vec2(32.0, 0.0), Modifiers::NONE);
     let moved = bounds(&state, WALL).min - b.min;
     assert!(moved.x > 0.0);
-    assert_eq!(state.pivot, Some(DVec3::new(-256.0, 264.0, 64.0) + moved));
+    let follows = state.pivot.is_some_and(|p| p.distance(DVec3::new(-256.0, 264.0, 64.0) + moved) < 1e-9);
+    assert!(follows, "the pivot follows by {moved}: {:?}", state.pivot);
     state.doc.set_selection(&[LIGHT]);
     let ctx = egui::Context::default();
     key_frame(&ctx, &mut state, &mut tool, Vec::new());

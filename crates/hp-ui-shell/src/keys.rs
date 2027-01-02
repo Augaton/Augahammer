@@ -251,7 +251,8 @@ mod tests {
         let _g = crate::tests::lang_guard();
         crate::register_translations();
         hp_app::i18n::set_lang(hp_app::i18n::Lang::En);
-        let keys = KeyBindings::default();
+        let keys =
+            KeyBindings::from_preset(hp_app::actions::KeymapPreset::HammerPro, &std::collections::BTreeMap::new());
         assert_eq!(alias_text(&keys, Action::SelectNone), "Shift+Q");
         assert!(shortcut_search_text(&keys, Action::SelectNone).contains("Shift+Q"));
         assert_eq!(alias_text(&keys, Action::Undo), "");

@@ -50,7 +50,7 @@ Every feature has its own page in the [documentation](docs/en/README.md).
 
 1. Download `hammerpro.exe` from the Releases page of this repository, or [build it from source](docs/en/development/building.md).
 2. Put it in any folder and run it. There is no installer.
-3. On the first start, the setup assistant asks for your language, the editor you come from (Hammer, Hammer++ or the Hammer Pro defaults) and your game content.
+3. On the first start, the setup assistant asks for your language, the editor you come from (Hammer++, Hammer or the Hammer Pro controls) and your game content.
 
 Details: [Installation](docs/en/getting-started/installation.md) and [Game setup](docs/en/getting-started/game-setup.md).
 
@@ -58,19 +58,19 @@ Details: [Installation](docs/en/getting-started/installation.md) and [Game setup
 
 1. Open a `.vmf` (**File > Open map...**, `Ctrl+O`, or drag it onto the window) or start a new map (`Ctrl+N`).
 2. Draw a room with the block tool (`Shift+B`), place entities with the entity tool (`Shift+E`), texture faces with `Shift+A`.
-3. Press `F9` to compile and run the map in Garry's Mod.
+3. Press `Ctrl+F9` to compile and run the map in Garry's Mod.
 
 Follow [Your first map](docs/en/getting-started/first-map.md) for a complete walk through.
 
 | Action | Keys |
 |---|---|
-| Fly the 3D camera | hold the right mouse button + `W A S D` (`Z Q S D` on AZERTY), `Shift` faster |
+| Fly the 3D camera | hold the middle mouse button + `W A S D` (`Z Q S D` on AZERTY), `Shift` faster |
 | Toggle mouselook | `Z` |
 | Pan / zoom 2D views | middle mouse or `Space` + drag / mouse wheel |
 | Grid smaller / larger | `[` / `]` |
 | Selection, block, entity, texture, clip, vertex tools | `Shift+S`, `Shift+B`, `Shift+E`, `Shift+A`, `Shift+X`, `Shift+V` |
 | Command palette | `Ctrl+P` |
-| Compile now | `F9` |
+| Compile now / compile window | `Ctrl+F9` / `F9` |
 | Player view | `F6` |
 | Every shortcut | `F1` |
 

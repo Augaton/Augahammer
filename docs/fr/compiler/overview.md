@@ -18,10 +18,10 @@ Une compilation enchaîne ces étapes (une étape réglée sur **Non** est saut�
 
 Dans l'étape de géométrie, le compilateur suit les étapes du VBSP de Valve : plans, contenus des matériaux (d'après les clés `%compile` du VMT), brushes avec leurs biseaux de collision, projections de texture et de lightmap, un premier arbre des brushes structurels pour trouver l'intérieur de la map et les fuites, l'arbre final avec les détails, les faces (fusionnées, découpées pour leurs lightmaps, sans jonctions en T), les zones et areaportals, les `func_viscluster`, les occulteurs, les échantillons `env_cubemap`, les props de détail (`detail.vbsp`), l'eau, puis les lumps du fichier. La visibilité suit le VVIS de Valve (visibilité de base des portails, flux des portails, fusion des clusters, PAS).
 
-## Ce que fait F9
+## Ce que fait Ctrl+F9
 
-- **F9** (**Fichier > Compiler > Compiler maintenant**) compile tout de suite avec les derniers réglages, sans ouvrir de fenêtre. La barre d'état affiche la progression.
-- **Ctrl+F9** (**Fichier > Compiler > Compiler et lancer...**) ouvre la [fenêtre Compiler et lancer](compile-window.md), où se règlent le préréglage et toutes les options.
+- **Ctrl+F9** (**Fichier > Compiler > Compiler maintenant**) compile tout de suite avec les derniers réglages, sans ouvrir de fenêtre. La barre d'état affiche la progression.
+- **F9** (**Fichier > Compiler > Compiler et lancer...**) ouvre la [fenêtre Compiler et lancer](compile-window.md), où se règlent le préréglage et toutes les options.
 - **Fichier > Compiler > Annuler la compilation** arrête une compilation en cours (tous les processus lancés sont tués).
 
 Une compilation n'enregistre jamais la map ouverte. Hammer Pro prend une copie du document et l'écrit dans `<dossier de la map>/.hammerpro_build/` : votre VMF n'est pas modifié (l'option **Enregistrer d'abord la map** enregistre seulement votre travail en même temps). Une map jamais enregistrée demande d'abord où l'enregistrer.

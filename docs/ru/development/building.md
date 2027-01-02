@@ -59,7 +59,7 @@ cargo test --workspace
 
 ```bash
 cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings -A clippy::chunks_exact_to_as_chunks -A clippy::needless_range_loop
 cargo test --workspace
 ```
 

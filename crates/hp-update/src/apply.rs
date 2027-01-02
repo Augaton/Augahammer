@@ -309,7 +309,8 @@ fn verify_program(path: &Path) -> Result<(), UpdateError> {
     let mut head = [0u8; 4];
     let mut file = std::fs::File::open(path)?;
     let n = file.read(&mut head)?;
-    let ok = if cfg!(windows) { n >= 2 && &head[..2] == b"MZ" } else { n >= 4 && &head == b"\x7fELF" };
+    // The tests write programs for Windows on every system.
+    let ok = if cfg!(any(windows, test)) { n >= 2 && &head[..2] == b"MZ" } else { n >= 4 && &head == b"\x7fELF" };
     if ok { Ok(()) } else { Err(UpdateError::BadZip("the program in the archive is not an executable".into())) }
 }
 
@@ -560,9 +561,9 @@ mod tests {
     #[test]
     fn parses_the_helper_command_line() {
         let args: Vec<String> =
-            ["C:\\t\\u.zip", "C:\\Apps\\hammerpro.exe", "4242"].iter().map(|s| (*s).to_owned()).collect();
+            ["C:/t/u.zip", "C:/Apps/hammerpro.exe", "4242"].iter().map(|s| (*s).to_owned()).collect();
         let j = ApplyJob::from_args(&args).unwrap();
-        assert_eq!((j.pid, j.zip.to_str().unwrap()), (4242, "C:\\t\\u.zip"));
+        assert_eq!((j.pid, j.zip.to_str().unwrap()), (4242, "C:/t/u.zip"));
         assert_eq!(j.backup_path().file_name().unwrap(), "hammerpro.exe.old");
         assert_eq!(j.staged_path().file_name().unwrap(), "hammerpro.exe.new");
         assert!(ApplyJob::from_args(&args[..2]).is_none());

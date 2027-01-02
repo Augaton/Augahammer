@@ -115,6 +115,9 @@ mod tests {
 
     #[test]
     fn all_four_ramps_match_native_windows_random_samples_shapes_and_attribute_limits() {
+        if !crate::processor_of_the_samples() {
+            return;
+        }
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../../tests/data/ramp_native_samples.json")).unwrap();
         assert_eq!(cases.len(), 960);

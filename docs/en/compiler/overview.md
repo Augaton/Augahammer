@@ -18,10 +18,10 @@ A compile runs these steps in order (a step whose mode is **No** is left out):
 
 Inside the geometry step the compiler follows the steps of Valve's VBSP: planes, material contents (from the `%compile` keys of the VMT), brushes with collision bevels, texture and lightmap mappings, a first tree of the structural brushes to find the inside of the map and the leaks, the final tree with the detail, faces (merged, cut for their lightmaps, without T-junctions), areas and areaportals, `func_viscluster`, occluders, `env_cubemap` samples, detail props (`detail.vbsp`), water, then the lumps of the file. The visibility follows Valve's VVIS (base portal vis, portal flow, cluster merge, PAS).
 
-## How F9 runs it
+## How Ctrl+F9 runs it
 
-- **F9** (**File > Compile > Compile now**) compiles at once with the last settings, without opening any window. The status bar shows the progress.
-- **Ctrl+F9** (**File > Compile > Compile and run...**) opens the [Compile and run window](compile-window.md), where you choose the preset and every option.
+- **Ctrl+F9** (**File > Compile > Compile now**) compiles at once with the last settings, without opening any window. The status bar shows the progress.
+- **F9** (**File > Compile > Compile and run...**) opens the [Compile and run window](compile-window.md), where you choose the preset and every option.
 - **File > Compile > Cancel compile** stops a running compile (the whole process tree is killed).
 
 The open map is never saved by a compile. Hammer Pro takes a snapshot of the document and writes it to `<map folder>/.hammerpro_build/`: your VMF is not touched (the option **Save the map first** only saves your work at the same time). A map that was never saved asks where to save it first.

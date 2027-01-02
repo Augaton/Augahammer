@@ -1,3 +1,4 @@
+pub mod cave;
 pub mod export;
 pub mod generate;
 pub mod image_io;
@@ -116,6 +117,18 @@ impl Hole {
 }
 
 impl TileSetup {
+    /// Puts the terrain around a box, which stays empty with a margin. The terrain grows when it is too small for it.
+    pub fn surround(&mut self, b: &hp_geom::Aabb) {
+        const MARGIN: f64 = 64.0;
+        let grid = |v: DVec2, up: bool| if up { (v / 16.0).ceil() * 16.0 } else { (v / 16.0).floor() * 16.0 };
+        let hole = Hole { min: grid(b.min.truncate() - MARGIN, false), max: grid(b.max.truncate() + MARGIN, true) };
+        let center = (hole.min + hole.max) / 2.0;
+        self.origin = center.extend(b.min.z);
+        self.centered = true;
+        self.size = self.size.max(hole.max - hole.min + 2.0 * self.tile_size);
+        self.hole = Some(hole);
+    }
+
     pub fn tiles(&self) -> (u32, u32) {
         let count = |size: f64| {
             let n = (size / self.tile_size.max(1.0)).round();

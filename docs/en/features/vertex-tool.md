@@ -52,7 +52,7 @@ Pick the mode with the three buttons of the options bar, or press `Shift+V` (sel
 | Arrow keys | Nudge the selected vertices by one grid step, in the axes of the view under the mouse |
 | `Alt`+arrow or `Shift`+arrow | Nudge by one unit |
 | `Page Up` / `Page Down` | Nudge along the depth axis (toward the viewer in 2D views, up and down in the 3D view) |
-| `Ctrl+A` | Selects every vertex of the edited solids (the binding of **Select all**) |
+| `Ctrl+Shift+A` (`Ctrl+A` with the Hammer Pro shortcut set) | Selects every vertex of the edited solids (the binding of **Select all**) |
 | `Ctrl+B` | Snaps the selected vertices to the grid (the binding of **Snap selection to grid**). To bevel the edge under the cursor, press `Shift+J` (see [Bevel tool](bevel-tool.md)) |
 | `Ctrl+F` | **Split face** |
 | `Alt+E` | **Scale vertices...** (press again to apply) |
@@ -80,7 +80,7 @@ The right-click menu of the views also offers **Split face**, **Scale vertices..
 | **Merge distance** | A vertex dropped closer than this to another vertex merges with it (0 to 16 units) | 1 |
 | Counter | "N of M vertices selected"; the tooltip gives the number of edited solids | |
 | **N split(s)** | Face splits waiting for a vertex move; `Esc` removes them | |
-| **All vertices** | Selects every vertex of the edited solids (`Ctrl+A`) | |
+| **All vertices** | Selects every vertex of the edited solids (`Ctrl+Shift+A`) | |
 | **Split face** | Splits the face between the two selected vertices or edges (`Ctrl+F`) | |
 | **Deselect** | Deselects all vertices (`Esc`) | |
 | **Position** | X, Y, Z of the center of the selected vertices: type a value to move them precisely (one undo step) | |

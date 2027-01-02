@@ -501,11 +501,11 @@ fn edit_soundscape(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
     let mut blocks = l.map.blocks.clone();
     let at = blocks.iter().position(|b| b.name.trim().eq_ignore_ascii_case(&name));
     let mut created = false;
-    let final_name;
-    if delete {
+
+    let final_name = if delete {
         let i = at.ok_or_else(|| format!("the map file has no soundscape named \"{name}\""))?;
         blocks.remove(i);
-        final_name = name.clone();
+        name.clone()
     } else {
         let i = match at {
             Some(i) => i,
@@ -565,8 +565,8 @@ fn edit_soundscape(state: &mut AppState, a: &Args<'_>) -> R<ToolResult> {
             }
             blocks[i].name.clone_from(new);
         }
-        final_name = blocks[i].name.trim().to_owned();
-    }
+        blocks[i].name.trim().to_owned()
+    };
     let text = script::write_file(&blocks);
     let renamed_users: Vec<u32> = if rename.is_some() { users(state, &name) } else { Vec::new() };
     let mut out = json!({

@@ -722,7 +722,8 @@ mod tests {
         let bs = char::from(92);
         let mut s = SnifferSettings::default();
         assert!(s.validate().is_ok(), "empty means the default folder");
-        for good in ["C:/Users/me/sniffed", "D:/out"] {
+        let good = if cfg!(windows) { ["C:/Users/me/sniffed", "D:/out"] } else { ["/home/me/sniffed", "/out"] };
+        for good in good {
             s.output_dir = good.into();
             assert!(s.validate().is_ok(), "{good}");
         }

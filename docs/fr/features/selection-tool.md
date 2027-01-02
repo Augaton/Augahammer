@@ -86,9 +86,9 @@ Les boutons **Choisir** de la barre d'options (aussi **Édition > Élément de s
 
 | Commande | Raccourci | Effet |
 |---|---|---|
-| **Tout sélectionner** | `Ctrl+A` | Sélectionne tous les objets visibles |
-| **Effacer la sélection** | `Ctrl+Maj+A` (et aussi `Maj+Q`) | Désélectionne tout |
-| **Inverser la sélection** | `Ctrl+I` | Sélectionne ce qui ne l'était pas |
+| **Tout sélectionner** | `Ctrl+Maj+A` (`Ctrl+A` avec le jeu de raccourcis Hammer Pro) | Sélectionne tous les objets visibles |
+| **Effacer la sélection** | `Maj+Q` | Désélectionne tout |
+| **Inverser la sélection** | `Ctrl+Maj+I` (`Ctrl+I` avec le jeu de raccourcis Hammer Pro) | Sélectionne ce qui ne l'était pas |
 | **Sélection de faces précédente** | `Alt+Z` | Revient à la sélection de faces précédente (passe à l'outil de texture, où les faces s'affichent) |
 | **Sélection de faces suivante** | `Alt+Y` | Repart en avant |
 

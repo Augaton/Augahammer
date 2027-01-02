@@ -3,15 +3,16 @@ use std::ops::RangeInclusive;
 use egui::{Color32, Pos2, Rect, Sense, Stroke, vec2};
 use hp_app::state::AppState;
 use hp_app::{Severity, t, tf};
-use hp_geom::{FalloffShape, HeightField, NoiseBasis, NoiseShape, TerrainPreset};
+use hp_geom::{Aabb, FalloffShape, HeightField, NoiseBasis, NoiseShape, TerrainPreset};
 
+use super::cave::{CaveOptions, generate_cave, volume_of};
 use super::export::ExportValues;
 use super::export::{ExportOptions, export};
 use super::generate::{GenOptions, generate, preview};
 use super::image_io::{RawFormat, is_raw};
 use super::import::{HeightValues, ImportOptions, import, load_source, thumb_field};
 use super::masks::WeightMode;
-use super::{PixelGrid, TexMode, TileSetup};
+use super::{Hole, PixelGrid, TexMode, TileSetup};
 use crate::disp::commands::targets;
 
 const THUMB: usize = 48;
@@ -33,6 +34,9 @@ pub struct TerrainUi {
     pub export_open: bool,
     pub import: ImportOptions,
     pub generate: GenOptions,
+    /// The window makes a cave out of the selected brushes instead of a terrain.
+    pub cave_mode: bool,
+    pub cave: CaveOptions,
     pub export: ExportOptions,
     pub live_preview: Option<bool>,
     pub masks: super::masks_ui::MasksUi,
@@ -173,7 +177,9 @@ fn setup_ui(ui: &mut egui::Ui, id: &str, s: &mut TileSetup, with_size: bool) {
     if with_size {
         let (tx, ty) = s.tiles();
         let sp = s.spacing();
-        ui.label(egui::RichText::new(tf!("terrain.layout", tx, ty, tx * ty, format!("{:.1}", sp.x.min(sp.y)))).weak());
+        let made =
+            if s.hole.is_some() && s.validate().is_ok() { s.layout().rects().len() } else { tx as usize * ty as usize };
+        ui.label(egui::RichText::new(tf!("terrain.layout", tx, ty, made, format!("{:.1}", sp.x.min(sp.y)))).weak());
         if let Err(e) = s.validate() {
             ui.colored_label(hp_app::theme::error(), e);
         }
@@ -499,7 +505,77 @@ fn import_window(ctx: &egui::Context, tui: &mut TerrainUi, state: &mut AppState)
     }
 }
 
-fn generate_ui(ui: &mut egui::Ui, g: &mut GenOptions, selected: usize) -> bool {
+fn seed_row(ui: &mut egui::Ui, value: &mut u64) {
+    ui.horizontal(|ui| {
+        let mut seed = (*value).min(u64::from(u32::MAX)) as u32;
+        ui.label(t!("terrain.seed"));
+        if ui.add(hp_app::number::number(&mut seed)).on_hover_text(t!("terrain.seed_tip")).changed() {
+            *value = u64::from(seed);
+        }
+        if ui.button(t!("terrain.randomize")).on_hover_text(t!("terrain.randomize_tip")).clicked() {
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(1, |d| d.subsec_nanos() ^ (d.as_secs() as u32).wrapping_mul(2_654_435_761));
+            *value = u64::from(nanos);
+        }
+    });
+}
+
+/// The empty middle of a terrain, where a building stands.
+fn yard_ui(ui: &mut egui::Ui, s: &mut TileSetup, selection: Option<Aabb>) {
+    let mut on = s.hole.is_some();
+    if ui.checkbox(&mut on, t!("terrain.yard")).on_hover_text(t!("terrain.yard_tip")).changed() {
+        match selection {
+            Some(b) if on => s.surround(&b),
+            _ => {
+                let (min, third) = (s.min(), s.size / 3.0);
+                s.hole = on.then_some(Hole { min: min + third, max: min + 2.0 * third });
+            }
+        }
+    }
+    let around = ui
+        .add_enabled(on && selection.is_some(), egui::Button::new(t!("terrain.yard_selection")))
+        .on_hover_text(t!("terrain.yard_selection_tip"))
+        .on_disabled_hover_text(t!("terrain.yard_selection_tip"));
+    if around.clicked()
+        && let Some(b) = selection
+    {
+        s.surround(&b);
+    }
+    let Some(h) = &mut s.hole else { return };
+    egui::Grid::new("hp_terrain_yard").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        for (label, v) in [
+            (t!("terrain.yard_min_x"), &mut h.min.x),
+            (t!("terrain.yard_max_x"), &mut h.max.x),
+            (t!("terrain.yard_min_y"), &mut h.min.y),
+            (t!("terrain.yard_max_y"), &mut h.max.y),
+        ] {
+            drag(ui, label, t!("terrain.yard_edge_tip"), v, -16384.0..=16384.0, 16.0);
+        }
+    });
+}
+
+fn cave_ui(ui: &mut egui::Ui, c: &mut CaveOptions, passages: Option<usize>) {
+    ui.label(t!("terrain.cave_intro"));
+    match passages {
+        Some(n) => ui.label(egui::RichText::new(tf!("terrain.cave_selected", n)).weak()),
+        None => ui.colored_label(hp_app::theme::warning(), t!("terrain.cave_select")),
+    };
+    ui.separator();
+    seed_row(ui, &mut c.seed);
+    egui::Grid::new("hp_terrain_cave").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        text_row(ui, t!("terrain.material"), t!("terrain.cave_material_tip"), &mut c.material);
+        drag(ui, t!("terrain.cave_depth"), t!("terrain.cave_depth_tip"), &mut c.depth, 0.0..=2048.0, 4.0);
+        drag(ui, t!("terrain.cave_rough"), t!("terrain.cave_rough_tip"), &mut c.roughness, 0.0..=1.0, 0.01);
+        check(ui, t!("terrain.cave_spikes"), t!("terrain.cave_spikes_tip"), &mut c.stalactites);
+        let mut lm = c.lightmap_scale.max(1) as u32;
+        if whole(ui, t!("terrain.lightmap"), t!("terrain.lightmap_tip"), &mut lm, 1..=1024) {
+            c.lightmap_scale = lm as i32;
+        }
+    });
+}
+
+fn generate_ui(ui: &mut egui::Ui, g: &mut GenOptions, selected: usize, selection: Option<Aabb>) -> bool {
     let before = g.clone();
     ui.horizontal_wrapped(|ui| {
         for p in TerrainPreset::ALL {
@@ -517,19 +593,7 @@ fn generate_ui(ui: &mut egui::Ui, g: &mut GenOptions, selected: usize) -> bool {
             }
         }
     });
-    ui.horizontal(|ui| {
-        let mut seed = g.params.seed.min(u64::from(u32::MAX)) as u32;
-        ui.label(t!("terrain.seed"));
-        if ui.add(hp_app::number::number(&mut seed)).on_hover_text(t!("terrain.seed_tip")).changed() {
-            g.params.seed = u64::from(seed);
-        }
-        if ui.button(t!("terrain.randomize")).on_hover_text(t!("terrain.randomize_tip")).clicked() {
-            let nanos = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(1, |d| d.subsec_nanos() ^ (d.as_secs() as u32).wrapping_mul(2_654_435_761));
-            g.params.seed = u64::from(nanos);
-        }
-    });
+    seed_row(ui, &mut g.params.seed);
     ui.separator();
     ui.label(egui::RichText::new(t!("terrain.noise_section")).strong());
     choice(ui, &mut g.params.basis, &[(NoiseBasis::Perlin, "Perlin"), (NoiseBasis::Simplex, "Simplex")]);
@@ -598,6 +662,9 @@ fn generate_ui(ui: &mut egui::Ui, g: &mut GenOptions, selected: usize) -> bool {
         }
     });
     g.replace = replace;
+    if !g.replace {
+        yard_ui(ui, &mut g.setup, selection);
+    }
     setup_ui(ui, "generate", &mut g.setup, !g.replace);
     ui.separator();
     ui.label(egui::RichText::new(t!("terrain.erosion")).strong());
@@ -639,6 +706,8 @@ fn generate_window(ctx: &egui::Context, tui: &mut TerrainUi, state: &mut AppStat
     let mut apply = false;
     let mut close = false;
     let selected = targets(&state.doc).len();
+    let selection = state.doc.selection_bounds(&|e| state.entity_bounds(e));
+    let passages = if tui.cave_mode { volume_of(&state.doc).map(|v| v.passages.len()) } else { None };
     hp_app::chrome::Window::new(t!("terrain.generate_title"))
         .id(egui::Id::unique("hp_terrain_generate_window"))
         .default_pos(ctx.content_rect().center() - vec2(230.0, 300.0))
@@ -647,8 +716,26 @@ fn generate_window(ctx: &egui::Context, tui: &mut TerrainUi, state: &mut AppStat
         .collapsible(false)
         .resizable(true)
         .show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                for (cave, label) in [(false, t!("terrain.kind_terrain")), (true, t!("terrain.kind_cave"))] {
+                    ui.selectable_value(&mut tui.cave_mode, cave, label);
+                }
+            });
+            ui.separator();
+            if tui.cave_mode {
+                cave_ui(ui, &mut tui.cave, passages);
+                ui.separator();
+                ui.horizontal(|ui| {
+                    apply = ui
+                        .add_enabled(passages.is_some(), egui::Button::new(t!("terrain.cave_run")))
+                        .on_hover_text(t!("terrain.cave_run_tip"))
+                        .clicked();
+                    close = ui.button(t!("common.close")).clicked();
+                });
+                return;
+            }
             egui::ScrollArea::vertical().max_height(560.0).show(ui, |ui| {
-                generate_ui(ui, &mut tui.generate, selected);
+                generate_ui(ui, &mut tui.generate, selected, selection);
             });
             ui.separator();
             let mut live = tui.live_preview.unwrap_or(true);
@@ -674,7 +761,12 @@ fn generate_window(ctx: &egui::Context, tui: &mut TerrainUi, state: &mut AppStat
                 }
             });
         });
-    if apply {
+    if apply && tui.cave_mode {
+        match generate_cave(state, &tui.cave) {
+            Ok(r) => state.notify(Severity::Success, tf!("terrain.cave_done", r.displacements, r.seed)),
+            Err(e) => state.notify(Severity::Warning, tf!("terrain.failed", e)),
+        }
+    } else if apply {
         match generate(state, &tui.generate) {
             Ok(r) if tui.generate.replace => state.notify(Severity::Success, tf!("terrain.replaced", r.faces)),
             Ok(r) => state.notify(Severity::Success, tf!("terrain.generated", r.tiles, r.seed)),
@@ -685,7 +777,7 @@ fn generate_window(ctx: &egui::Context, tui: &mut TerrainUi, state: &mut AppStat
         tui.close_generate(state);
         return;
     }
-    if tui.live_preview.unwrap_or(true) {
+    if tui.live_preview.unwrap_or(true) && !tui.cave_mode {
         let key = (tui.generate.clone(), state.doc.revision());
         if tui.last_preview.as_ref() != Some(&key) {
             tui.version += 1;

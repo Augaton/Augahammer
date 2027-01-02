@@ -27,7 +27,7 @@ Les deux synchronisations de caméra s'excluent : en activer une désactive l'au
 
 ## Pour commencer
 
-1. Ouvrez votre map, enregistrez-la et compilez-la (**Fichier > Compiler > Compiler maintenant**, `F9`).
+1. Ouvrez votre map, enregistrez-la et compilez-la (**Fichier > Compiler > Compiler maintenant**, `Ctrl+F9`).
 2. **Outils > Intégrations > Démarrer le lien direct avec Garry's Mod**. Le panneau d'état s'ouvre et indique *En attente du jeu*.
 3. Lancez la map dans Garry's Mod (**Fichier > Compiler > Lancer la map dans le jeu**, ou laissez la compilation lancer le jeu).
 4. Quand le jeu répond, le panneau indique *Connecté* et une notification dit *Lien direct connecté à <map> dans Garry's Mod*. Le coin en haut à gauche du jeu affiche *Lien direct Hammer Pro*.

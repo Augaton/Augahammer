@@ -46,9 +46,9 @@ Changes apply at once and are saved automatically.
 
 | Set | For whom | Defaults |
 | --- | --- | --- |
-| **Hammer Pro** | Default. | The Hammer Pro shortcuts, plus two extra Hammer keys that collide with nothing: `Shift+Q` also clears the selection, `Shift+R` also shows or hides the grid. |
+| **Hammer Pro** | Users of the earlier versions of Hammer Pro, and newcomers who never used Hammer. | The Hammer Pro shortcuts, plus two extra Hammer keys that collide with nothing: `Shift+Q` also clears the selection, `Shift+R` also shows or hides the grid. |
 | **Hammer** | Valve Hammer users (Garry's Mod and Source SDK builds). | The Hammer Pro shortcuts with the differences below. |
-| **Hammer++** | Hammer++ users. | The Hammer keys plus the Hammer++ ones below. |
+| **Hammer++** | Default. Hammer++ users. | The Hammer keys plus the Hammer++ ones below. |
 
 Differences of the **Hammer** set from Hammer Pro:
 
@@ -145,7 +145,7 @@ The shortcut reference (`F1`) lists them under the viewport controls.
 
 **Two actions share a shortcut. Which one runs?** Fix the conflict: the row is red and its tooltip names the other action. Remove or change one of them.
 
-**How do I get Hammer's F9 back?** Choose the **Hammer** or **Hammer++** set: `F9` opens the compile window and `Ctrl+F9` compiles.
+**Why does F9 open a window instead of compiling?** The **Hammer++** set is the default and keeps the keys of Hammer: `F9` opens the compile window and `Ctrl+F9` compiles at once. Choose the **Hammer Pro** set to swap them. An installation that already had a settings file keeps the set it used.
 
 **Can I share my shortcuts?** Copy the `[workflow] keymap_preset` line and the `[keybindings]` table of your settings.toml to the other computer.
 

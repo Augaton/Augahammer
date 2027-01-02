@@ -2,12 +2,12 @@
 
 # Your first map
 
-A step by step guide: a closed room with a light and a player start, a texture on the walls, then save, compile and play it in Garry's Mod. It takes about five minutes. The keys below are the Hammer Pro defaults; if you chose Hammer or Hammer++ in the setup assistant, see the note in step 8.
+A step by step guide: a closed room with a light and a player start, a texture on the walls, then save, compile and play it in Garry's Mod. It takes about five minutes. The keys below are the defaults, those of Hammer++; if you chose the Hammer Pro controls in the setup assistant, see the note in step 8.
 
 ## Before you start
 
 - Garry's Mod is set up (see [Game setup](game-setup.md)). Wait until the loading card over the views disappears: the textures and entity definitions are then available.
-- Know how to move in the views: in the 3D view, hold the right mouse button and use `W` `A` `S` `D` (`Shift` faster, `Q`/`E` down and up; on an AZERTY keyboard the same key positions). In the 2D views, the mouse wheel zooms and the middle button (or `Space` + left drag) pans. See [Camera and navigation](../features/camera-navigation.md).
+- Know how to move in the views: in the 3D view, hold the middle mouse button (the right one with the Hammer and Hammer Pro controls) and use `W` `A` `S` `D` (`Shift` faster, `Q`/`E` down and up; on an AZERTY keyboard the same key positions). In the 2D views, the mouse wheel zooms and the middle button (or `Space` + left drag) pans. See [Camera and navigation](../features/camera-navigation.md).
 
 ## 1. Start a new map
 
@@ -58,11 +58,11 @@ Select the light with the **Selection tool** (`Shift+S`) and open the **Entity**
 
 ## 8. Compile and run
 
-Press `F9` (**File > Compile > Compile now**). The map compiles with the last compile settings (the **Normal** preset by default): geometry, visibility, lighting, then the `.bsp` is copied to `garrysmod/maps` and Garry's Mod starts on your map. The status bar shows the step and progress; click it to open the compile window.
+Press `Ctrl+F9` (**File > Compile > Compile now**). The map compiles with the last compile settings (the **Normal** preset by default): geometry, visibility, lighting, then the `.bsp` is copied to `garrysmod/maps` and Garry's Mod starts on your map. The status bar shows the step and progress; click it to open the compile window.
 
-To see the options first, use **File > Compile > Compile and run...** (`Ctrl+F9`) or the **Compile** button of the toolbar: the **Compile and run** window opens with the presets (**Draft**, **Normal**, **Final**), the steps and **Launch the game**. Click **Compile** there.
+To see the options first, use **File > Compile > Compile and run...** (`F9`) or the **Compile** button of the toolbar: the **Compile and run** window opens with the presets (**Draft**, **Normal**, **Final**), the steps and **Launch the game**. Click **Compile** there.
 
-With the Hammer or Hammer++ shortcut preset, the keys are swapped as in Hammer: `F9` opens the compile window and `Ctrl+F9` compiles at once.
+With the Hammer Pro shortcut set, these two keys are swapped: `F9` compiles at once and `Ctrl+F9` opens the compile window.
 
 If Garry's Mod is already running, the map loads in the running game ("Game ready" in the status bar) instead of starting a new one.
 

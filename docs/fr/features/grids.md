@@ -10,7 +10,7 @@ La grille est ce sur quoi les outils s'alignent et ce que dessinent les vues 2D.
 | --- | --- | --- |
 | **Grille plus fine** | **Map > Grille plus fine** | `[` |
 | **Grille plus large** | **Map > Grille plus large** | `]` |
-| **Afficher la grille** | **Map > Afficher la grille** | `Maj+G` (et `Maj+R`, la touche de Hammer) |
+| **Afficher la grille** | **Map > Afficher la grille** | `Maj+R` (et `Maj+G` avec le jeu de raccourcis Hammer Pro) |
 | **Magnétisme de grille** | **Map > Magnétisme de grille** | `Maj+W` |
 | **Grille 3D sur les faces** | **Map > Grille 3D sur les faces** | `P` |
 | **Grille globale**, **Une grille par vue**, **Grille personnalisée**, **Grille de la sélection** | **Map > Grilles** | aucun |
@@ -102,7 +102,7 @@ La vue 2D dessine les lignes mineures et principales selon les axes tournés, co
 
 | Option | Où | Effet | Défaut |
 | --- | --- | --- | --- |
-| **Afficher la grille** (`edit.show_grid`) | Menu Map, `Maj+G` | Dessine la grille 2D. | Activé |
+| **Afficher la grille** (`edit.show_grid`) | Menu Map, `Maj+R` | Dessine la grille 2D. | Activé |
 | **Magnétisme de grille** (`edit.snap_to_grid`) | Menu Map, `Maj+W` | Les outils s'alignent sur la grille. | Activé |
 | **Accentuer les lignes de grille toutes les** (`view.grid_highlight_every`) | Paramètres > Vues | Intervalle des lignes principales de la grille 2D (2 à 64). | 8 |
 | **Afficher les lignes de 1024 unités** (`view.show_1024_grid`) | Paramètres > Vues | Lignes toutes les 1024 unités. | Activé |

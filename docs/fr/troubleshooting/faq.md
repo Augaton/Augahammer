@@ -42,7 +42,7 @@ Des réponses courtes aux questions les plus fréquentes, avec des liens vers le
 
 ## Compiler et jouer
 
-**Comment tester ma map ?** Enregistrez-la, puis appuyez sur `F9` : elle se compile et Garry's Mod démarre dessus. Voir [Votre première map](../getting-started/first-map.md) et [Compiler et tester dans Garry's Mod](../guides/compile-and-test-gmod.md).
+**Comment tester ma map ?** Enregistrez-la, puis appuyez sur `Ctrl+F9` : elle se compile et Garry's Mod démarre dessus. Voir [Votre première map](../getting-started/first-map.md) et [Compiler et tester dans Garry's Mod](../guides/compile-and-test-gmod.md).
 
 **Ma map fuit.** Suivez le chemin de fuite tracé dans les vues et bouchez le trou avec un brush du monde. Voir [Erreurs courantes](common-errors.md).
 

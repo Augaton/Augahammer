@@ -42,7 +42,7 @@ Short answers to the questions asked most often, with links to the pages that ex
 
 ## Compiling and playing
 
-**How do I test my map?** Save it, then press `F9`: it compiles and Garry's Mod starts on the map. See [Your first map](../getting-started/first-map.md) and [Compile and test in Garry's Mod](../guides/compile-and-test-gmod.md).
+**How do I test my map?** Save it, then press `Ctrl+F9`: it compiles and Garry's Mod starts on the map. See [Your first map](../getting-started/first-map.md) and [Compile and test in Garry's Mod](../guides/compile-and-test-gmod.md).
 
 **My map leaks.** Follow the leak path drawn in the views and seal the hole with a world brush. See [Common errors](common-errors.md).
 

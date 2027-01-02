@@ -115,6 +115,12 @@ pub fn sweep_box_triangle(start: DVec3, end: DVec3, half: DVec3, triangle: [DVec
     if triangle.iter().any(|p| !p.is_finite()) {
         return None;
     }
+    // Most triangles of a displacement are far from the box: that is told without the other axes.
+    let reach = half + DVec3::splat(1e-6);
+    let swept = Aabb { min: start.min(end) - reach, max: start.max(end) + reach };
+    if !swept.intersects(&Aabb::from_points(triangle)) {
+        return None;
+    }
     let edges = [triangle[1] - triangle[0], triangle[2] - triangle[1], triangle[0] - triangle[2]];
     let normal = edges[0].cross(edges[1]).try_normalize()?;
     let axial = [DVec3::X, DVec3::Y, DVec3::Z];

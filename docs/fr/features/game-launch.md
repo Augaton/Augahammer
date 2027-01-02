@@ -8,13 +8,13 @@ Hammer Pro teste votre map en jeu rapidement : il charge la map compilée dans l
 
 | Commande | Raccourci | Effet |
 | --- | --- | --- |
-| **Fichier > Compiler > Compiler et lancer...** | `Ctrl+F9` | Ouvre la fenêtre de compilation, où **Lancer le jeu** lance la map après la compilation. |
-| **Fichier > Compiler > Compiler maintenant** | `F9` | Compile avec les réglages actuels (et lance le jeu si **Lancer le jeu** est coché). |
+| **Fichier > Compiler > Compiler et lancer...** | `F9` | Ouvre la fenêtre de compilation, où **Lancer le jeu** lance la map après la compilation. |
+| **Fichier > Compiler > Compiler maintenant** | `Ctrl+F9` | Compile avec les réglages actuels (et lance le jeu si **Lancer le jeu** est coché). |
 | **Fichier > Compiler > Lancer la map dans le jeu** | | Charge la map compilée du document ouvert dans le jeu lancé, ou démarre le jeu dessus. |
 | **Fichier > Compiler > Recharger la map dans le jeu** | | Pareil, pour un jeu déjà lancé. |
 | **Fichier > Importer > Importer les props depuis le jeu** | | Ramène dans la map les props placés en jeu (nécessite le pont). |
 
-Avec le jeu de raccourcis Hammer ou Hammer++, `F9` ouvre la fenêtre de compilation et `Ctrl+F9` compile tout de suite (voir [Raccourcis clavier](keyboard-shortcuts.md)).
+Avec le jeu de raccourcis Hammer Pro, les deux touches sont inversées (voir [Raccourcis clavier](keyboard-shortcuts.md)).
 
 La map doit être enregistrée et compilée : la map compilée porte le nom du VMF (*Enregistrez et compilez d'abord la map*). Pour Garry's Mod, `<map>.bsp` doit se trouver dans le dossier maps du jeu (*compilez d'abord la map*).
 

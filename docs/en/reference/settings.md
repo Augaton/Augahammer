@@ -63,7 +63,7 @@ Mostly on **Settings > Viewports**; the `show_*` toggles are also in the **View*
 | --- | --- | --- |
 | `grid_size` | `16.0` | Global grid size, 0.01 to 4096. Toolbar grid field, `[` and `]`. |
 | `snap_to_grid` | `true` | Snap to the grid. **Map > Snap to grid** (`Shift+W`). |
-| `show_grid` | `true` | Draw the 2D grid. **Map > Show grid** (`Shift+G`). |
+| `show_grid` | `true` | Draw the 2D grid. **Map > Show grid** (`Shift+R`). |
 | `texture_lock` | `true` | Textures follow moved and rotated brushes. **Tools > Textures > Texture lock** (`Shift+L`). |
 | `texture_scale_lock` | `false` | Textures scale with scaled brushes. **Tools > Textures > Texture scale lock** (`Shift+K`). |
 | `select_mode` | `"Groups"` | What a click selects: `Groups`, `Objects`, `Solids`. **Edit > Selection mode**. |
@@ -266,8 +266,8 @@ Texture, model, sound and particle browsers, and **Settings > Entities and brows
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `keymap_preset` | `"HammerPro"` | Shortcut set: `HammerPro`, `Hammer`, `HammerPlusPlus`. Your own shortcuts stay on top. |
-| `nav_scheme` | `"HammerPro"` | Camera controls: `HammerPro` (right drag looks, WASD flies, middle drag pans), `Hammer` (plus Space + left drag looks, Space + right drag pans, left + right drag moves, arrow keys look), `HammerPlusPlus` (like Hammer++: middle drag looks and flies in 3D, the right button never moves the camera and stays free for the tools, the Hammer `Space` and two button gestures). |
+| `keymap_preset` | `"HammerPlusPlus"` | Shortcut set: `HammerPro`, `Hammer`, `HammerPlusPlus`. Your own shortcuts stay on top. |
+| `nav_scheme` | `"HammerPlusPlus"` | Camera controls: `HammerPro` (right drag looks, WASD flies, middle drag pans), `Hammer` (plus Space + left drag looks, Space + right drag pans, left + right drag moves, arrow keys look), `HammerPlusPlus` (like Hammer++: middle drag looks and flies in 3D, the right button never moves the camera and stays free for the tools, the Hammer `Space` and two button gestures). |
 | `invert_mouse_x` | `false` | Invert the horizontal mouse axis when looking around. |
 | `camera_smoothing` | `true` | Smooth 3D camera: fly acceleration and deceleration, glide when following a teammate. false: the camera starts and stops the frame a movement key is pressed or released. Action `toggle_camera_smoothing`. |
 | `fly_response` | `0.07` | Seconds the fly camera takes to reach its speed, 0 to 0.5 (0: at once). |

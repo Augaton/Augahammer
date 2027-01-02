@@ -80,6 +80,7 @@ impl H {
             modifiers: Modifiers::NONE,
             cursor: None,
         };
+        h.state.settings.workflow.nav_scheme = hp_app::settings::NavScheme::HammerPro;
         h.frame(vec![]);
         h.frame(vec![]);
         h

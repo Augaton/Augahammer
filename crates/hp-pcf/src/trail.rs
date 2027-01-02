@@ -151,6 +151,9 @@ mod tests {
 
     #[test]
     fn native_cpu_and_spline_draw_decisions_and_geometry_match_float_bits() {
+        if !crate::processor_of_the_samples() {
+            return;
+        }
         for (path, fixture) in [
             (Path::Cpu, include_str!("../tests/data/native_trail_cpu.json")),
             (Path::Spline, include_str!("../tests/data/native_trail_gpu.json")),

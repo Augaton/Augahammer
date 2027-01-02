@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use egui::{Event, Id, Popup, RichText, ScrollArea, Ui, vec2};
+use egui::{Event, Id, Key, KeyboardShortcut, Modifiers, Popup, RichText, ScrollArea, Ui, vec2};
 use hp_app::actions::{Action, KeyBindings, clipboard_event_shortcut, key_label, shortcut_from_event};
 use hp_app::number::{multi_number, parse_number};
 use hp_app::{t, tf, theme};
@@ -48,12 +48,19 @@ impl TableCommand {
     }
 }
 
+/// Selects every row of a table, whatever it does in the map.
+const SELECT_ROWS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::A);
+
 fn take_table_commands(ui: &Ui, keys: &KeyBindings, wanted: impl Fn(TableCommand) -> bool) -> Vec<TableCommand> {
     ui.input_mut(|i| {
         let mut out = Vec::new();
         i.events.retain(|event| {
             let shortcut = shortcut_from_event(event).or_else(|| clipboard_event_shortcut(event));
-            let Some(command) = shortcut.and_then(|s| keys.action_for(&s)).and_then(TableCommand::of) else {
+            let command = shortcut.and_then(|s| {
+                let own = keys.action_for(&s).and_then(TableCommand::of);
+                own.or_else(|| (s == SELECT_ROWS).then_some(TableCommand::SelectAll))
+            });
+            let Some(command) = command else {
                 return true;
             };
             if !wanted(command) {

@@ -446,7 +446,7 @@ fn categories(catalog: &Catalog) -> String {
 }
 
 fn unknown(catalog: &Catalog, name: &str) -> String {
-    if ["find_tools", "run_read", "run_edit"].contains(&name) {
+    if ["run_read", "run_edit"].contains(&name) {
         return format!("{name} is called directly, not in a group");
     }
     let close: Vec<&str> = search(catalog, name, 5).into_iter().map(|(_, t)| t.name).collect();
@@ -493,9 +493,12 @@ fn runs_of(call: &Value) -> Result<Vec<Value>, &'static str> {
     items.iter().map(run).collect()
 }
 
+const FIND_TOOLS: &str = "find_tools";
+
 /// A call of a group, checked.
 struct Planned<'a> {
-    spec: &'a ToolSpec,
+    /// None: find_tools, which is no tool of the window.
+    spec: Option<&'a ToolSpec>,
     runs: Vec<Value>,
     /// Its answer is a list, whatever its length.
     each: bool,
@@ -522,9 +525,10 @@ pub fn run(
         let Some(tool) = c.get("tool").and_then(Value::as_str) else {
             return ToolResult::error(format!("{name}: call {n} has no tool"));
         };
-        let Some((_, spec)) = find(catalog, tool) else {
+        let spec = find(catalog, tool).map(|(_, spec)| spec);
+        if spec.is_none() && tool != FIND_TOOLS {
             return ToolResult::error(format!("{name}: call {n}: {}", unknown(catalog, tool)));
-        };
+        }
         if let Some(k) = c.as_object().and_then(|o| o.keys().find(|k| !CALL_KEYS.contains(&k.as_str()))) {
             return ToolResult::error(format!(
                 "{name}: call {n}: unknown key {k:?} (a call is {{tool, args, each, fields}})"
@@ -534,7 +538,7 @@ pub fn run(
             Ok(runs) => runs,
             Err(e) => return ToolResult::error(format!("{name}: call {n}: {e}")),
         };
-        if read_only && !runs.iter().all(|args| only_reads(spec, args)) {
+        if read_only && spec.is_some_and(|s| !runs.iter().all(|args| only_reads(s, args))) {
             return ToolResult::error(format!("{name}: call {n}: {tool} does not only read, use run_edit"));
         }
         let fields: Vec<String> = match c.get("fields") {
@@ -559,12 +563,14 @@ pub fn run(
     let mut lines: Vec<String> = Vec::new();
     let mut images: Vec<Content> = Vec::new();
     for (i, Planned { spec, runs, each, fields }) in plan.into_iter().enumerate() {
-        let label = |state: &str| if alone { String::new() } else { format!("{} {}{state}: ", i + 1, spec.name) };
+        let tool = spec.map_or(FIND_TOOLS, |s| s.name);
+        let label = |state: &str| if alone { String::new() } else { format!("{} {tool}{state}: ", i + 1) };
         let (mut done, of) = (Vec::new(), runs.len());
         for mut args in runs {
             let result = match fill(&mut args, &answers) {
-                Ok(()) => call(spec.name, args),
-                Err(e) => ToolResult::error(format!("{}: {e}", spec.name)),
+                Ok(()) if spec.is_none() => find_tools(catalog, &args),
+                Ok(()) => call(tool, args),
+                Err(e) => ToolResult::error(format!("{tool}: {e}")),
             };
             if result.is_error {
                 let item = if each { format!("item {} of {of} of each: ", done.len() + 1) } else { String::new() };
@@ -573,8 +579,8 @@ pub fn run(
                 }
                 let left = total - i - 1;
                 let rest = if left > 0 { format!("\n{left} more calls were not run.") } else { String::new() };
-                let usage = cut_text(&signature(spec), 600);
-                let example = crate::examples::of(spec.name).map_or_else(String::new, |e| format!("\nExample: {e}"));
+                let usage = spec.map_or_else(|| tool.to_owned(), |s| cut_text(&signature(s), 600));
+                let example = crate::examples::of(tool).map_or_else(String::new, |e| format!("\nExample: {e}"));
                 let why = result.first_text();
                 lines.push(format!("{}{item}{why}\nUsage: {usage}{example}{rest}", label(" failed")));
                 let mut out = ToolResult::error(lines.join("\n"));
@@ -979,6 +985,18 @@ mod tests {
         }
         let one = json!({ "calls": [{ "tool": "get_entity", "each": [{ "id": 4 }] }] });
         assert_eq!(text(&run(&c, "run_read", &one, |_, args| ToolResult::json(args))), r#"[{"id":4}]"#);
+    }
+
+    #[test]
+    fn the_search_works_in_a_group() {
+        let calls = json!({ "calls": [
+            { "tool": "find_tools", "args": { "names": ["undo"] } }, { "tool": "get_map_info" },
+        ]});
+        let r = run(&catalog(), "run_read", &calls, |name, _| {
+            assert_eq!(name, "get_map_info", "the window does not know find_tools");
+            ToolResult::json(json!({ "ok": true }))
+        });
+        assert!(!r.is_error && text(&r).starts_with("1 find_tools: ") && text(&r).contains("undo ["), "{}", text(&r));
     }
 
     #[test]

@@ -95,6 +95,7 @@ pub(crate) use tools_place::mesh_drop;
 mod tools_review;
 mod tools_road;
 mod tools_spline;
+mod walk;
 pub(crate) use tools_spline::install as install_spline_finisher;
 mod tools_roadside;
 mod tools_settings;

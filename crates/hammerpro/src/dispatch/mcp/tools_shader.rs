@@ -640,17 +640,19 @@ mod tests {
     fn paths_are_kept_inside_the_map_and_custom_folders() {
         let dir = scratch("paths");
         let mut s = state_in(&dir);
-        assert!(err(&mut s, "create_shader_graph", json!({ "path": "C:/Windows/evil.hpshader" })).contains("only"));
+        let system = if cfg!(windows) { "C:/Windows" } else { "/etc" };
+        let evil = format!("{system}/evil.hpshader");
+        assert!(err(&mut s, "create_shader_graph", json!({ "path": evil })).contains("only"));
         err(&mut s, "create_shader_graph", json!({ "path": "../evil" }));
-        err(&mut s, "read_shader_graph", json!({ "path": "C:/Windows/win.ini" }));
+        err(&mut s, "read_shader_graph", json!({ "path": format!("{system}/win.ini") }));
         let graph = json!({ "nodes": [
-            { "id": 1, "type": "texture", "params": { "source": "C:/Windows/Web/Wallpaper/Windows/img0.jpg" } },
+            { "id": 1, "type": "texture", "params": { "source": format!("{system}/Web/Wallpaper/Windows/img0.jpg") } },
             { "id": 2, "type": "output" }
         ], "links": [{ "from": 1, "out": "rgba", "to": 2, "in": "color" }] });
         let v = ok(&mut s, "validate_shader_graph", json!({ "graph": graph }));
         assert!(!v["problems"].as_array().unwrap().is_empty(), "outside images are not read: {v}");
-        err(&mut s, "open_shader_editor", json!({ "path": "C:/Windows/win.ini" }));
-        err(&mut s, "open_shader_editor", json!({ "source": "C:/Windows/win.ini" }));
+        err(&mut s, "open_shader_editor", json!({ "path": format!("{system}/win.ini") }));
+        err(&mut s, "open_shader_editor", json!({ "source": format!("{system}/win.ini") }));
     }
 
     #[test]

@@ -129,7 +129,7 @@ pub fn terrain_for(
         bilinear: true,
         grid: super::PixelGrid::Corner,
         source: if opts.auto_texture { Source::Auto(opts.auto) } else { Source::None },
-        hole: opts.setup.hole,
+        hole: opts.setup.hole.filter(|_| !opts.replace),
     }
 }
 
@@ -241,6 +241,20 @@ mod tests {
             let step = near.iter().map(|(q, _)| (q.z - p.z).abs()).fold(0.0, f64::max);
             assert!(step < 50.0, "{step} at {p}");
         }
+    }
+
+    #[test]
+    fn a_terrain_surrounds_a_building_even_a_large_one() {
+        let mut o = small();
+        let house = hp_geom::Aabb::new(DVec3::new(1000.0, 200.0, 32.0), DVec3::new(3000.0, 900.0, 300.0));
+        o.setup.surround(&house);
+        o.setup.validate().unwrap();
+        let hole = o.setup.hole.unwrap();
+        assert_eq!((hole.min, hole.max), (DVec2::new(928.0, 128.0), DVec2::new(3072.0, 976.0)));
+        assert_eq!((o.setup.origin.z, o.setup.size.x), (32.0, 2144.0 + 1024.0));
+        // The heights of the selected displacements have no empty middle.
+        o.replace = true;
+        assert!(terrain_for(&o, o.setup.min(), o.setup.size, (9, 9), 64.0, None).hole.is_none());
     }
 
     fn heights(state: &AppState) -> Vec<f64> {

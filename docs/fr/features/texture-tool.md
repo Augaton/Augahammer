@@ -113,7 +113,7 @@ Pour sculpter, voir [Outil displacement](displacement-tool.md).
 | **Appliquer la texture actuelle** | **Outils**, palette d'outils, palette de commandes | `Maj+T` (avec n'importe quel outil : faces sélectionnées, ou toutes les faces des objets sélectionnés). Son icône est une petite vignette de la texture actuelle, mise à jour dès que la texture actuelle change ; le bouton **Appliquer l'actuel** du panneau des faces la montre aussi |
 | **Verrouillage des textures** | **Outils**, barre d'outils | `Maj+L` |
 | **Verrouillage de l'échelle des textures** | **Outils**, barre d'outils | `Maj+K` |
-| **Rechercher et remplacer des textures...** | **Outils** | `Ctrl+Maj+R` (aucune touche avec les préréglages Hammer et Hammer++) |
+| **Rechercher et remplacer des textures...** | **Outils** | aucun (`Ctrl+Maj+R` avec le jeu de raccourcis Hammer Pro) |
 
 Les verrouillages de texture sont décrits dans [Opérations sur les brushes](brush-operations.md).
 

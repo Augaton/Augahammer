@@ -1,3 +1,6 @@
+//! Measures with the memory counters of Windows.
+#![cfg(windows)]
+
 mod common;
 
 use std::path::PathBuf;

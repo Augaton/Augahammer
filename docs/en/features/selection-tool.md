@@ -86,9 +86,9 @@ The **Pick** buttons of the options bar (also **Edit > Selection element**) choo
 
 | Command | Shortcut | What it does |
 |---|---|---|
-| **Select all** | `Ctrl+A` | Selects every visible object |
-| **Clear selection** | `Ctrl+Shift+A` (also `Shift+Q`) | Deselects everything |
-| **Invert selection** | `Ctrl+I` | Selects what was not selected |
+| **Select all** | `Ctrl+Shift+A` (`Ctrl+A` with the Hammer Pro shortcut set) | Selects every visible object |
+| **Clear selection** | `Shift+Q` | Deselects everything |
+| **Invert selection** | `Ctrl+Shift+I` (`Ctrl+I` with the Hammer Pro shortcut set) | Selects what was not selected |
 | **Previous face selection** | `Alt+Z` | Goes back to the previous face selection (switches to the texture tool, where faces show) |
 | **Next face selection** | `Alt+Y` | Goes forward again |
 

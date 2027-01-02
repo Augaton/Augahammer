@@ -8,8 +8,8 @@ Colonnes :
 
 - **Commande** : le libellé de l'interface en français (précédé de son sous-menu s'il en a un).
 - **Id** : l'identifiant stable, utilisé par `[keybindings]` dans `settings.toml`, par les scripts et par l'outil MCP `run_action`.
-- **Par défaut** : le raccourci du jeu de raccourcis **Hammer Pro** (celui par défaut).
-- **Hammer** / **Hammer++** : le raccourci quand ce jeu est choisi dans **Paramètres > Clavier > Jeu de raccourcis**, seulement s'il diffère de celui de Hammer Pro ("(aucun)" : pas de raccourci dans ce jeu).
+- **Hammer Pro** : le raccourci du jeu de raccourcis **Hammer Pro**.
+- **Hammer** / **Hammer++** (le jeu par défaut) : le raccourci quand ce jeu est choisi dans **Paramètres > Clavier > Jeu de raccourcis**, seulement s'il diffère de celui de Hammer Pro ("(aucun)" : pas de raccourci dans ce jeu).
 
 Avec le jeu Hammer Pro, deux touches de Hammer marchent aussi en raccourcis supplémentaires, car elles n'entrent en conflit avec rien : `Maj+Q` (**Effacer la sélection**) et `Maj+R` (**Afficher la grille**). Les raccourcis que vous modifiez vous-même passent toujours avant le jeu choisi. Voir [Raccourcis clavier](../features/keyboard-shortcuts.md) pour changer un raccourci, les conflits et la fenêtre de référence `F1`.
 
@@ -20,7 +20,7 @@ Les touches qui ne sont pas des actions (voler dans la vue 3D avec `Z Q S D`, le
 
 ## Menu Fichier
 
-| Commande | Id | Par défaut | Hammer | Hammer++ |
+| Commande | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Nouvelle map | `new_map` | `Ctrl+N` |  |  |
 | Ouvrir une map... | `open_map` | `Ctrl+O` |  |  |
@@ -57,7 +57,7 @@ Les touches qui ne sont pas des actions (voler dans la vue 3D avec `Z Q S D`, le
 
 ## Menu Édition
 
-| Commande | Id | Par défaut | Hammer | Hammer++ |
+| Commande | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Annuler | `undo` | `Ctrl+Z` |  |  |
 | Rétablir | `redo` | `Ctrl+Y` |  |  |
@@ -100,7 +100,7 @@ Les touches qui ne sont pas des actions (voler dans la vue 3D avec `Z Q S D`, le
 
 ## Menu Map
 
-| Commande | Id | Par défaut | Hammer | Hammer++ |
+| Commande | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Grille plus fine | `grid_smaller` | `[` |  |  |
 | Grille plus large | `grid_larger` | `]` |  |  |
@@ -149,7 +149,7 @@ Les touches qui ne sont pas des actions (voler dans la vue 3D avec `Z Q S D`, le
 
 ## Menu Affichage
 
-| Commande | Id | Par défaut | Hammer | Hammer++ |
+| Commande | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Vue de dessus | `view_top` | `F2` |  |  |
 | Vue de côté | `view_side` | `F3` |  |  |
@@ -266,7 +266,7 @@ Les touches qui ne sont pas des actions (voler dans la vue 3D avec `Z Q S D`, le
 
 ## Menu Outils
 
-| Commande | Id | Par défaut | Hammer | Hammer++ |
+| Commande | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Parcourir les textures... | `browse_textures` | `Maj+F9` |  |  |
 | Rechercher et remplacer des textures... | `replace_textures` | `Ctrl+Maj+R` | (aucun) | (aucun) |
@@ -428,7 +428,7 @@ Les touches qui ne sont pas des actions (voler dans la vue 3D avec `Z Q S D`, le
 
 ## Menu Fenêtre
 
-| Commande | Id | Par défaut | Hammer | Hammer++ |
+| Commande | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Disposition > Enregistrer la disposition... | `save_layout` |  |  |  |
 | Disposition > Réinitialiser la disposition | `reset_layout` |  |  |  |
@@ -438,7 +438,7 @@ Les touches qui ne sont pas des actions (voler dans la vue 3D avec `Z Q S D`, le
 
 ## Menu Aide
 
-| Commande | Id | Par défaut | Hammer | Hammer++ |
+| Commande | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Raccourcis clavier | `keyboard_shortcuts` | `F1` |  |  |
 | Documentation | `open_docs` |  |  |  |
@@ -458,7 +458,7 @@ Voir [Particules](../features/particles.md).
 
 ## Palette de commandes uniquement
 
-| Commande | Id | Par défaut | Hammer | Hammer++ |
+| Commande | Id | Hammer Pro | Hammer | Hammer++ |
 |---|---|---|---|---|
 | Gizmo en repère local | `toggle_gizmo_local` | `Ctrl+J` |  |  |
 | Changer le mode du gizmo (déplacer, pivoter, échelle) | `cycle_gizmo_mode` |  |  |  |

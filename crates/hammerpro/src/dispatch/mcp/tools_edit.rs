@@ -7,7 +7,7 @@ use hp_mcp::protocol::ToolResult;
 use serde_json::{Value, json};
 
 use super::semantic::*;
-use super::tools::{Args, MAX_NAME, R, bounds_json, check_class, edit, material_name, obj_json, v3};
+use super::tools::{Args, MAX_NAME, R, bounds_json, check_class, edit, material_name, obj_json, steps_for, v3};
 use super::tools_curve::{create_curve_brushes, edit_curve_brushes, get_curve_brushes};
 
 domain! { "editing";
@@ -264,7 +264,7 @@ domain! { "editing";
             "torus_arc": number("Torus rotation arc in degrees (over 360 only with torus_rise: a spiral).", 1.0, 3600.0),
             "torus_start_angle": number("Torus rotation start in degrees.", -360.0, 360.0),
             "torus_rise": number("Height gained over the torus arc (spiral ramps, helical pipes).", -16384.0, 16384.0),
-            "stair_steps": integer("Stairs and spiral_stairs: number of steps (default 8).", 1, 256),
+            "stair_steps": integer("Stairs and spiral_stairs: number of steps (default: steps of 12 at most; a player climbs 18).", 1, 256),
             "stair_step_height": number("Stairs and spiral_stairs: height of one step, 0 uses stair_steps.", 0.0, 1024.0),
             "stair_open": boolean("Stairs and spiral_stairs: open steps (slabs two steps thick) instead of solid columns."),
             "spiral_inner": number("Spiral stairs: inner radius, 0 for pie steps (default 16).", 0.0, 65536.0),
@@ -1451,6 +1451,7 @@ fn shape_params(state: &AppState, a: &Args<'_>) -> R<hp_geom::PrimitiveParams> {
     if rise == 0.0 && torus_arc.is_some_and(|t| t > 360.0) {
         return Err("a torus arc over 360 degrees needs torus_rise (a spiral)".to_owned());
     }
+    let up_axis = opt_axis(a, "up")?.unwrap_or(2);
     Ok(hp_geom::PrimitiveParams {
         kind,
         bounds,
@@ -1467,7 +1468,7 @@ fn shape_params(state: &AppState, a: &Args<'_>) -> R<hp_geom::PrimitiveParams> {
         torus_rotation_height: rise,
         stair_steps: a
             .opt_u64("stair_steps", 1, u64::from(hp_geom::MAX_STAIR_STEPS))?
-            .map_or(d.stair_steps, |n| n as u32),
+            .map_or_else(|| steps_for(size[up_axis]), |n| n as u32),
         stair_step_height: a.opt_f64("stair_step_height", 0.0, 1024.0)?.unwrap_or(d.stair_step_height),
         stair_open: a.opt_bool("stair_open")?.unwrap_or(d.stair_open),
         spiral_inner: a.opt_f64("spiral_inner", 0.0, 65536.0)?.unwrap_or(d.spiral_inner),
@@ -1491,7 +1492,7 @@ fn shape_params(state: &AppState, a: &Args<'_>) -> R<hp_geom::PrimitiveParams> {
             .opt_enum("direction", &["+y", "-y", "+x", "-x", "longest"])?
             .and_then(|v| hp_geom::RiseDirection::from_id(&v))
             .unwrap_or(d.direction),
-        up_axis: opt_axis(a, "up")?.unwrap_or(2),
+        up_axis,
         up_flip: a.opt_bool("upside_down")?.unwrap_or(false),
         tex_scale: a.opt_f64("tex_scale", 0.01, 64.0)?.unwrap_or_else(|| {
             let s = state.settings.edit.default_texture_scale;

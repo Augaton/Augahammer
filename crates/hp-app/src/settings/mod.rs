@@ -133,7 +133,8 @@ pub struct Settings {
     pub selection: SelectionSettings,
     #[serde(skip_serializing_if = "is_default")]
     pub brush: BrushSettings,
-    #[serde(skip_serializing_if = "is_default")]
+    /// Always written: a file without it comes from a version that started with the former shortcuts.
+    #[serde(default = "WorkflowSettings::with_former_shortcuts")]
     pub workflow: WorkflowSettings,
     #[serde(skip_serializing_if = "is_default")]
     pub instances: InstancesSettings,
@@ -432,6 +433,18 @@ prepare = true
         );
         let d = Settings::default();
         assert!(!d.compile.background_precompile && !d.lighting.prepare);
+    }
+
+    #[test]
+    fn an_existing_installation_keeps_its_shortcuts() {
+        use crate::actions::KeymapPreset;
+        let shortcuts = |s: &Settings| (s.workflow.keymap_preset, s.workflow.nav_scheme);
+        let hammerpp = (KeymapPreset::HammerPlusPlus, NavScheme::HammerPlusPlus);
+        assert_eq!(shortcuts(&Settings::default()), hammerpp);
+        let text = toml::to_string(&Settings::default()).unwrap();
+        assert_eq!(shortcuts(&toml::from_str(&text).unwrap()), hammerpp, "the choice is written in the file");
+        let old: Settings = toml::from_str("revision = 4").unwrap();
+        assert_eq!(shortcuts(&old), (KeymapPreset::HammerPro, NavScheme::HammerPro));
     }
 
     #[test]

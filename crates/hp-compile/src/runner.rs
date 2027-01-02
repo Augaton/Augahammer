@@ -656,6 +656,7 @@ impl Worker {
                 break;
             }
         }
+        #[cfg_attr(not(windows), allow(clippy::drop_non_drop))]
         drop(killer);
         while let Ok(msg) = rx.try_recv() {
             self.handle_reader_msg(index, step.kind, msg, &mut open_streams);
@@ -866,7 +867,9 @@ mod tests {
         }
         #[cfg(not(windows))]
         {
-            Step::new(StepKind::Custom, "sh", vec!["-c".into(), script.into()])
+            // For sh, brackets are no plain text.
+            let script = script.replace('(', "\\(").replace(')', "\\)");
+            Step::new(StepKind::Custom, "sh", vec!["-c".into(), script])
         }
     }
 
@@ -1116,7 +1119,7 @@ mod tests {
         );
         #[cfg(not(windows))]
         let script = format!(
-            "echo '**** leaked ****'; echo 'Entity info_player_start (-680.00 0.00 8.00) leaked!'; echo '1 2 3' > '{}'",
+            "echo '**** leaked ****'; echo Entity info_player_start (-680.00 0.00 8.00) leaked!; echo '1 2 3' > '{}'",
             lin.display()
         );
         let mut step = shell_step(&script);

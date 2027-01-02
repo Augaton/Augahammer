@@ -69,7 +69,8 @@ pub(crate) fn move_lighting_origins(
     let (mut lump, format) =
         hp_bsp::staticprops::StaticPropLump::parse(&data, version, None).map_err(|e| e.to_string())?;
     let Some(format) = format else { return Ok(0) };
-    let mut headers: HashMap<usize, Option<([f32; 3], [f32; 3], [f32; 3])>> = HashMap::new();
+    type Header = ([f32; 3], [f32; 3], [f32; 3]);
+    let mut headers: HashMap<usize, Option<Header>> = HashMap::new();
     let names = lump.names.clone();
     let mut moved = 0;
     for p in &mut lump.props {

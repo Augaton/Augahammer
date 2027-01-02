@@ -985,21 +985,22 @@ mod tests {
 
     #[test]
     fn generated_gameinfo_adds_the_content_folder() {
-        let game = Path::new("D:/Steam Library/GarrysMod/garrysmod");
-        let content = Path::new("C:/Cache/compile_content");
-        let text = compile_gameinfo(GMOD_GAMEINFO, game, content).expect("gameinfo");
+        let root = if cfg!(windows) { "D:" } else { "" };
+        let game = format!("{root}/Steam Library/GarrysMod/garrysmod");
+        let content = PathBuf::from(format!("{root}/Cache/compile_content"));
+        let text = compile_gameinfo(GMOD_GAMEINFO, Path::new(&game), &content).expect("gameinfo");
         let lines: Vec<&str> = text.lines().map(str::trim).collect();
         let first = lines.iter().position(|l| l.starts_with("SearchPaths")).expect("block") + 2;
         assert!(lines[first].starts_with("//"));
         let content_line = lines[first + 1];
         assert!(content_line.starts_with("game\t\"") && content_line.ends_with("compile_content\""), "{content_line}");
-        assert!(text.contains("mod+mod_write+default_write_path\t\"D:/Steam Library/GarrysMod/garrysmod\""), "{text}");
-        assert!(text.contains("game\t\"D:/Steam Library/GarrysMod/garrysmod/sub dir\""), "{text}");
+        assert!(text.contains(&format!("mod+mod_write+default_write_path\t\"{game}\"")), "{text}");
+        assert!(text.contains(&format!("game\t\"{game}/sub dir\"")), "{text}");
         assert!(!text.to_ascii_lowercase().contains("|gameinfo_path|"));
         assert!(text.contains("game+mod\t\t\tgarrysmod/addons/*"));
         assert!(text.contains("|all_source_engine_paths|sourceengine/hl2_textures.vpk"));
         assert!(text.contains("\"GameData\"\t\t\"garrysmod.fgd\""));
-        assert!(compile_gameinfo("\"GameInfo\" { }", game, content).is_none());
+        assert!(compile_gameinfo("\"GameInfo\" { }", Path::new(&game), &content).is_none());
     }
 
     #[test]

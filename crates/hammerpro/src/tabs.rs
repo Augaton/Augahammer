@@ -754,7 +754,7 @@ mod tests {
         state.doc.set_path(Some(a.clone()));
         let first = tabs.active_id();
         tabs.open_new(&mut state, Sidecar::in_memory());
-        assert_eq!(tabs.session_maps(&state), [a.clone()]);
+        assert_eq!(tabs.session_maps(&state), std::slice::from_ref(&a));
         state.doc.set_path(Some(b.clone()));
         assert_eq!(tabs.session_maps(&state), [a.clone(), b.clone(), b.clone()]);
         assert!(tabs.activate(&mut state, first));

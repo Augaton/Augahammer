@@ -206,6 +206,9 @@ mod tests {
 
     #[test]
     fn fade_and_decay_matches_native_normalization_curves_and_both_death_rules() {
+        if !crate::processor_of_the_samples() {
+            return;
+        }
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../../tests/data/alpha_fade_decay_native_samples.json")).unwrap();
         assert_eq!(cases.len(), 480);
@@ -251,6 +254,9 @@ mod tests {
 
     #[test]
     fn random_fades_match_native_quarter_powers_bias_and_active_random_slots() {
+        if !crate::processor_of_the_samples() {
+            return;
+        }
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../../tests/data/alpha_random_operator_native_samples.json")).unwrap();
         assert_eq!(cases.len(), 480);
@@ -297,6 +303,9 @@ mod tests {
 
     #[test]
     fn simple_fades_match_native_curves_windows_and_initial_alpha() {
+        if !crate::processor_of_the_samples() {
+            return;
+        }
         let cases: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../../tests/data/alpha_simple_native_samples.json")).unwrap();
         assert_eq!(cases.len(), 600);

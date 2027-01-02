@@ -38,6 +38,7 @@ pub struct CompileStats {
 }
 
 pub fn compile_stats() -> CompileStats {
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut out = CompileStats {
         pipelines_created: CREATED.load(Ordering::Relaxed),
         pipelines_ms: CREATE_MICROS.load(Ordering::Relaxed) / 1000,

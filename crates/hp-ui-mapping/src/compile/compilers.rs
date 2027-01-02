@@ -565,7 +565,7 @@ mod tests {
         std::fs::write(&exe, b"MZ").expect("tool");
         let mut p = CompilerProfile::blank("Valve");
         p.id = "user:3".into();
-        p.steps.truncate(0);
+        p.steps.clear();
         let mut st = CompilerStep::new(CompilerStepKind::Rad, exe.display().to_string(), compilers::COMPILE_ARGS);
         st.options.insert("-bounce".into(), "8".into());
         st.options.insert("-StaticPropLighting".into(), String::new());

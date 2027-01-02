@@ -353,6 +353,7 @@ mod tests {
         let c = map_key(Some(Path::new("D:/other/ttt.vmf")));
         assert!(a.starts_with("ttt_") && b.starts_with("ttt_traps_"));
         assert_ne!(a, c, "same file name in another folder");
+        #[cfg(windows)]
         assert_eq!(a, map_key(Some(Path::new("c:\\MAPS\\ttt.vmf"))), "case and slashes do not matter");
         assert_eq!(map_key(None), "untitled");
     }

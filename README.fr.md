@@ -60,19 +60,19 @@ Détails : [Installation](docs/fr/getting-started/installation.md) et [Configura
 
 1. Ouvrez un `.vmf` (**Fichier > Ouvrir une map...**, `Ctrl+O`, ou glissez-le sur la fenêtre) ou créez une nouvelle map (`Ctrl+N`).
 2. Dessinez une pièce avec l'outil bloc (`Maj+B`), placez des entités avec l'outil entité (`Maj+E`), texturez les faces avec `Maj+A`.
-3. Appuyez sur `F9` pour compiler et lancer la map dans Garry's Mod.
+3. Appuyez sur `Ctrl+F9` pour compiler et lancer la map dans Garry's Mod.
 
 Suivez [Votre première map](docs/fr/getting-started/first-map.md) pour un parcours complet.
 
 | Action | Touches |
 |---|---|
-| Voler avec la caméra 3D | maintenir le clic droit + `Z Q S D` (`W A S D` en QWERTY), `Maj` pour aller plus vite |
+| Voler avec la caméra 3D | maintenir le bouton du milieu de la souris + `Z Q S D` (`W A S D` en QWERTY), `Maj` pour aller plus vite |
 | Activer ou couper la vue souris | `Z` |
 | Faire défiler / zoomer les vues 2D | clic molette ou `Espace` + glisser / molette |
 | Grille plus fine / plus large | `[` / `]` |
 | Outils sélection, bloc, entité, texture, découpe, vertex | `Maj+S`, `Maj+B`, `Maj+E`, `Maj+A`, `Maj+X`, `Maj+V` |
 | Palette de commandes | `Ctrl+P` |
-| Compiler maintenant | `F9` |
+| Compiler maintenant / fenêtre de compilation | `Ctrl+F9` / `F9` |
 | Vue joueur | `F6` |
 | Tous les raccourcis | `F1` |
 

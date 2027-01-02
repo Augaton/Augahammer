@@ -14,8 +14,8 @@ pub const TR: TrTable = &[
     ("compilers.options_step", "{0} options", "Options {0}"),
     (
         "compilers.intro",
-        "Choose a compiler on the left to see and change its steps. The one marked with ✔ builds the map of this game when you press F9.",
-        "Choisissez un compilateur à gauche pour voir et changer ses étapes. Celui marqué d'un ✔ construit la map de ce jeu quand vous appuyez sur F9.",
+        "Choose a compiler on the left to see and change its steps. The one marked with ✔ builds the map of this game when you compile.",
+        "Choisissez un compilateur à gauche pour voir et changer ses étapes. Celui marqué d'un ✔ construit la map de ce jeu quand vous compilez.",
     ),
     ("compilers.list_title", "Compilers", "Compilateurs"),
     ("compilers.badge_builtin", "built-in", "intégré"),
@@ -55,8 +55,8 @@ pub const TR: TrTable = &[
     ("compilers.use_for", "Use for {0}", "Utiliser pour {0}"),
     (
         "compilers.use_for_tip",
-        "Make this compiler the one that builds the maps of this game (F9, the compile window, MCP).",
-        "Fait de ce compilateur celui qui construit les maps de ce jeu (F9, la fenêtre de compilation, MCP).",
+        "Make this compiler the one that builds the maps of this game (Compile now, the compile window, MCP).",
+        "Fait de ce compilateur celui qui construit les maps de ce jeu (Compiler maintenant, la fenêtre de compilation, MCP).",
     ),
     (
         "compilers.builtin_info",

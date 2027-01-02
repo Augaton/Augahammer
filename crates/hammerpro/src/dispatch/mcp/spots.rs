@@ -217,11 +217,13 @@ pub(super) fn walkable(state: &AppState, region: Option<Aabb>, max: usize) -> Ve
     out
 }
 
-/// Whether a ray going up met the back of a displacement that makes a ground.
+/// Whether a ray going up met the back of a displacement: a ground, or the rock of a cave.
 fn under_a_terrain(scene: &hp_editor::Scene, above: &Hit) -> bool {
     let (ObjRef::Solid(id), Some(side)) = (above.obj, above.face) else { return false };
-    scene.solid(id).is_some_and(|n| {
-        n.disp_mesh(side).is_some() && n.geom.faces.iter().any(|f| f.side_index == side && f.plane.normal.z > 0.0)
+    scene.solid(id).and_then(|n| n.disp_mesh(side)).is_some_and(|mesh| {
+        let away = |p: &DVec3| p.distance_squared(above.point);
+        let nearest = mesh.positions.iter().zip(&mesh.normals).min_by(|a, b| away(a.0).total_cmp(&away(b.0)));
+        nearest.is_some_and(|(_, normal)| normal.z > 0.0)
     })
 }
 

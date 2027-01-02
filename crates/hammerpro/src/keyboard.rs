@@ -526,6 +526,10 @@ mod tests {
     impl Harness {
         fn new() -> Self {
             let mut state = hp_app::testing::test_state();
+            state.keys = hp_app::actions::KeyBindings::from_preset(
+                hp_app::actions::KeymapPreset::HammerPro,
+                &Default::default(),
+            );
             hp_ui_shell::register_translations();
             hp_app::i18n::register(crate::app::TR);
             state.doc.select_all();

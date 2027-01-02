@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(windows)]
 use crate::flags::FlagChoice;
 
 const EXE: &str = r"C:\Program Files\HammerPro\hammerpro.exe";
@@ -150,10 +151,10 @@ fn bad_map_names() {
     let t = tools();
     let o = PlanOptions::default();
     assert!(matches!(
-        CompilePlan::preset(Preset::Draft, &t, Path::new(r"C:\maps\gm_a.v2.vmf"), &o),
+        CompilePlan::preset(Preset::Draft, &t, Path::new("C:/maps/gm_a.v2.vmf"), &o),
         Err(CompileError::InvalidMapName { problem: MapNameProblem::Dot, .. })
     ));
-    let err = CompilePlan::preset(Preset::Draft, &t, Path::new(r"C:\maps\my map.vmf"), &o);
+    let err = CompilePlan::preset(Preset::Draft, &t, Path::new("C:/maps/my map.vmf"), &o);
     assert!(
         matches!(&err, Err(CompileError::InvalidMapName { problem: MapNameProblem::Whitespace, name }) if name == "my map")
     );
@@ -493,6 +494,7 @@ fn the_cache_keeps_the_visibility_of_the_builtin_compiler() {
 }
 
 #[test]
+#[cfg(windows)]
 fn the_chosen_rad_file_replaces_any_lights_flag() {
     let fin = |opts: &PlanOptions| rad_flags_of(&CompilePlan::preset(Preset::Final, &tools(), &vmf(), opts).unwrap());
     let menu = PlanOptions {

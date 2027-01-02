@@ -347,17 +347,16 @@ impl Poly2 {
         let q = self.p[q];
         let mut f4 = e.dx;
         let mut f2 = e.dx.abs();
-        let f3;
-        if f2 <= f32::from_bits(EPS_SIDE) {
+        let f3 = if f2 <= f32::from_bits(EPS_SIDE) {
             f4 = e.dy;
             f2 = e.dy.abs();
             if f2 <= f32::from_bits(EPS_SIDE) {
                 return false;
             }
-            f3 = q.y - s.y;
+            q.y - s.y
         } else {
-            f3 = q.x - s.x;
-        }
+            q.x - s.x
+        };
         let sg: f32 = if 0.0 < f4 { 1.0 } else { -1.0 };
         let eps = f32::from_bits(EPS_PT);
         eps < f3 * sg && f3 * sg < f2 - eps

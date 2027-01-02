@@ -89,7 +89,7 @@ domain! { "layout";
                     "between": strings("The two rooms, or a room and \"outside\".", 2),
                     "side": choice("The wall of the room that leads outside (only with \"outside\").", &SIDES),
                     "kind": choice("Default doorway. Sizes: door 48x108, double_door 96x108, doorway 64x112, window 64x48 at 40 from the floor, hatch 96x96.", &["door", "double_door", "doorway", "window", "full", "hatch"]),
-                    "at": json!({ "description": "World coordinate of the middle along the wall ([x, y] for a hatch). Default: the middle of the shared wall." }),
+                    "at": json!({ "description": "World coordinate of the middle along the wall: one number (its x or its y), [x, y] for a hatch. Default: the middle of the shared wall." }),
                     "width": number("Width (along x for a hatch).", 1.0, 8192.0),
                     "height": number("Height (along y for a hatch).", 1.0, 8192.0),
                     "sill": number("Height of the lower edge above the higher floor.", 0.0, 8192.0),

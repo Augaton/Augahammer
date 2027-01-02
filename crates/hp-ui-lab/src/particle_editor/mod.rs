@@ -1192,9 +1192,7 @@ mod tests {
 
     #[test]
     fn particle_session_saves_atomically_and_dirty_tracks_undo_to_saved() {
-        let root = PathBuf::from("E:/hp-scratch/ui111");
-        std::fs::create_dir_all(&root).unwrap();
-        let path = root.join(format!("session-{}.pcf", std::process::id()));
+        let path = std::env::temp_dir().join(format!("hp-session-{}.pcf", std::process::id()));
         let mut session = EditorSession::default();
         let system = session.doc.create_system("saved").unwrap();
         session.changed();

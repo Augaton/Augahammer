@@ -7,9 +7,9 @@ use super::Action;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum KeymapPreset {
-    #[default]
     HammerPro,
     Hammer,
+    #[default]
     HammerPlusPlus,
 }
 
@@ -78,15 +78,11 @@ pub struct KeyBindings {
 
 impl Default for KeyBindings {
     fn default() -> Self {
-        Self::from_preset(KeymapPreset::HammerPro, &BTreeMap::new())
+        Self::from_preset(KeymapPreset::default(), &BTreeMap::new())
     }
 }
 
 impl KeyBindings {
-    pub fn from_settings(map: &BTreeMap<String, String>) -> Self {
-        Self::from_preset(KeymapPreset::HammerPro, map)
-    }
-
     pub fn from_preset(preset: KeymapPreset, map: &BTreeMap<String, String>) -> Self {
         let mut overrides = HashMap::new();
         for (id, text) in map {
@@ -531,7 +527,7 @@ mod preset_tests {
 
     #[test]
     fn aliases_come_after_every_binding() {
-        let mut keys = KeyBindings::default();
+        let mut keys = KeyBindings::from_preset(KeymapPreset::HammerPro, &BTreeMap::new());
         assert_eq!(keys.aliases(Action::SelectNone), vec![sc("Shift+Q")]);
         let mut events = vec![press(Key::Q, Modifiers::SHIFT)];
         assert_eq!(keys.take_triggered(&mut events), vec![Action::SelectNone]);
@@ -569,7 +565,7 @@ mod preset_tests {
     fn preset_ids_and_serde() {
         let ids: Vec<&str> = KeymapPreset::ALL.iter().map(|p| p.id()).collect();
         assert_eq!(ids, ["hammerpro", "hammer", "hammerpp"]);
-        assert_eq!(KeymapPreset::default(), KeymapPreset::HammerPro);
+        assert_eq!(KeymapPreset::default(), KeymapPreset::HammerPlusPlus);
     }
 
     #[test]
@@ -590,8 +586,8 @@ mod preset_tests {
 
         let mut saved = BTreeMap::new();
         saved.insert("import_map".to_owned(), "Shift+ShiftLeft".to_owned());
-        let keys = KeyBindings::from_settings(&saved);
-        let defaults = KeyBindings::from_settings(&BTreeMap::new());
+        let keys = KeyBindings::from_preset(KeymapPreset::default(), &saved);
+        let defaults = KeyBindings::default();
         assert_eq!(keys.shortcut(Action::ImportMap), defaults.shortcut(Action::ImportMap), "default restored");
         for key in [Key::ShiftLeft, Key::ShiftRight, Key::ControlLeft, Key::AltLeft] {
             let mut events = vec![press(key, Modifiers::SHIFT)];

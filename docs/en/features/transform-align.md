@@ -24,7 +24,7 @@ Every command below works on the current selection and is one undo step. Most of
 | **Physics placement (drop and settle)** | Tools | none |
 | **Flip X**, **Flip Y**, **Flip Z** | Tools > Arrange | none |
 | **Flip horizontally** | Tools > Arrange | `Ctrl+L` |
-| **Flip vertically** | Tools > Arrange | none (`Ctrl+I` with the Hammer and Hammer++ key presets) |
+| **Flip vertically** | Tools > Arrange | `Ctrl+I` (none with the Hammer Pro shortcut set) |
 | **Align left**, **Align right**, **Align top**, **Align bottom** | Tools > Arrange | none |
 | **Align centers horizontally**, **Align centers vertically** | Tools > Arrange | none |
 | **Paste special...** | Edit | `Ctrl+Shift+V` |

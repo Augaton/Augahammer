@@ -10,9 +10,9 @@ Ce guide emmène une map de l'éditeur jusqu'à Garry's Mod : la compiler avec l
 - La map contient au moins un `info_player_start` et elle est étanche (aucun trou vers le vide).
 - Le nom du fichier de la map ne contient ni espace ni point (`gm_ma_map.vmf`, pas `gm ma.map.vmf`) : le jeu ne sait pas charger ces noms et la compilation les refuse.
 
-## Étape 1 : compiler avec F9
+## Étape 1 : compiler avec Ctrl+F9
 
-1. Appuyez sur `F9` (**Fichier > Compiler > Compiler maintenant**). La map est compilée tout de suite avec les derniers réglages, sans ouvrir de fenêtre. La barre d'état affiche la progression.
+1. Appuyez sur `Ctrl+F9` (**Fichier > Compiler > Compiler maintenant**). La map est compilée tout de suite avec les derniers réglages, sans ouvrir de fenêtre. La barre d'état affiche la progression.
 2. La compilation travaille sur une copie de la map écrite dans `.hammerpro_build\` à côté d'elle : votre `.vmf` n'est jamais enregistré ni modifié par une compilation.
 3. Avec les réglages par défaut, le BSP est copié dans `garrysmod\maps` et Garry's Mod démarre sur la map avec `-console -dev`.
 
@@ -20,7 +20,7 @@ Si la map n'a jamais été enregistrée, Hammer Pro vous demande d'abord où l'e
 
 ## Étape 2 : la fenêtre Compiler et lancer
 
-Appuyez sur `Ctrl+F9` (**Fichier > Compiler > Compiler et lancer...**) pour choisir les réglages. La fenêtre s'ouvre à part (**Fenêtre séparée**).
+Appuyez sur `F9` (**Fichier > Compiler > Compiler et lancer...**) pour choisir les réglages. La fenêtre s'ouvre à part (**Fenêtre séparée**).
 
 1. **Jeu cible** : le jeu pour lequel la map est faite. Gardez Garry's Mod (voir [Porter une map vers un autre jeu](port-to-another-game.md) pour les autres).
 2. **Préréglage** :

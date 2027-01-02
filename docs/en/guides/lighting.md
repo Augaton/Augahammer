@@ -43,7 +43,7 @@ The lightmap scale of a face is its number of units per luxel: lower is finer li
 
 ## Step 5: compile with LDR and HDR
 
-In **File > Compile > Compile and run...** (`Ctrl+F9`), the **Dynamic range** row sets what the lighting computes:
+In **File > Compile > Compile and run...** (`F9`), the **Dynamic range** row sets what the lighting computes:
 
 | Choice | Effect |
 |---|---|

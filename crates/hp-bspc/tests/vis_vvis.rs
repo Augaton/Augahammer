@@ -479,8 +479,9 @@ fn traces() {
         let mut opts = options(extra);
         opts.trace = Some((*a, *b));
         let trace = vis::compute_trace(n, &prt, &opts, None).expect("valid clusters").expect("a trace");
-        let valve = String::from_utf8(fixture(&format!("{name}.lin"))).unwrap();
-        let ours = trace.text();
+        // VVIS writes the line ends of Windows, and Git may change them.
+        let valve = String::from_utf8(fixture(&format!("{name}.lin"))).unwrap().replace("\r\n", "\n");
+        let ours = trace.text().replace("\r\n", "\n");
         if let Some(i) = ours.lines().zip(valve.lines()).position(|(a, b)| a != b) {
             panic!("{name}: line {i}: ours {:?}, VVIS {:?}", ours.lines().nth(i), valve.lines().nth(i));
         }

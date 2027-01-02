@@ -60,9 +60,8 @@ pub(crate) fn lang_lock() -> std::sync::MutexGuard<'static, ()> {
 
 #[cfg(test)]
 pub(crate) fn test_scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/hp-ui-mapping/scratch")
-        .join(format!("{name}_{}", std::process::id()));
+    let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).expect("the project");
+    let dir = project.join("target/hp-ui-mapping/scratch").join(format!("{name}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     if let Err(e) = std::fs::create_dir_all(&dir) {
         panic!("cannot create scratch dir {}: {e}", dir.display());
