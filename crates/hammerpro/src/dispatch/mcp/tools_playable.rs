@@ -18,14 +18,15 @@ domain! { "seeing";
     check_playability: Read, "Check playability",
         "Whether the player can reach every place and gets stuck nowhere (softlocks): walks the map from the spawns \
         as the engine moves a player, and presses the buttons met on the way. Tells the pits without a way back \
-        with their lowest edge (climb; a jump makes 60), the doors that close behind the player with no button \
-        inside, the lifts nobody can call back, the places a door keeps closed, spawns and teleports in an object, \
-        steps too high, doors over a fall. points: whether the player gets to each of them, and back. Faster than \
-        review_map: after every change of doors, lifts, stairs or terrain.",
+        with their lowest edge (climb; a jump makes 60), the places left only with jumps that mostly fail \
+        (hard_jumps; odds: how often a player who aims well gets out at the first try), the doors that close behind \
+        the player with no button inside, the lifts nobody can call back, the places a door keeps closed, spawns \
+        and teleports in an object, steps too high, doors over a fall. points: whether the player gets to each of \
+        them, and back. Faster than review_map: after every change of doors, lifts, stairs or terrain.",
         { "points": json!({
             "type": "array", "maxItems": POINTS, "items": vec3(""),
             "description": "Places the player must reach, on their floor: way is walk, jump (only with a jump), \
-                closed (behind a door that stays closed) or none.",
+                closed (behind a door that stays closed) or none. back is false in a trap.",
         }) }, [];
 }
 
@@ -83,6 +84,18 @@ pub(super) fn ways(w: &Walk, places: &[Spot], out: &mut Rows) -> String {
         out.improve
             .push(row("door_never_opens", 53.0, what, todo).at(w.closed.iter().map(|s| s.place.at)).objects(doors));
     }
+    if let Some((largest, _)) = w.hard.first() {
+        let worst = w.hard.iter().map(|h| h.1).fold(1.0, f64::min) * 100.0;
+        let what = format!(
+            "{} places are left only with jumps that mostly fail: a player who aims well gets out {worst:.0} times of \
+             100 at the first try (the largest: {})",
+            w.hard.len(),
+            side(largest)
+        );
+        let todo = "make the opening over the jump 64 wide, add a step or a ladder, or close the way in; \
+                    check_playability gives the worst jump of each";
+        out.fix.push(row("hard_way_back", 87.5, what, todo).at(w.hard.iter().map(|h| h.0.at)));
+    }
     let mut add = |code: &str, weight: f64, list: &[Place], what: &str, todo: &str| {
         if let Some(largest) = list.first() {
             let size = if largest.area > 0.0 { format!(" (the largest: {})", side(largest)) } else { String::new() };
@@ -130,16 +143,20 @@ pub(super) fn ways(w: &Walk, places: &[Spot], out: &mut Rows) -> String {
 
 /// One line for each place nobody leaves.
 fn traps(w: &Walk) -> Vec<Value> {
-    let pits = w.pits.iter().map(|p| {
+    let pits = w.pits.iter().map(|p| ("pit", p, None));
+    let pits = pits.chain(w.hard.iter().map(|(p, odds)| ("hard_jumps", p, Some(odds))));
+    let pits = pits.map(|(why, p, odds)| {
         let (foot, top, climb) = p.out.map_or((Value::Null, Value::Null, Value::Null), |o| {
-            (v3(o.foot.round()), v3(o.top.round()), json!(o.climb))
+            (v3(o.foot.round()), v3(o.top.round()), json!((o.climb * 10.0).round() / 10.0))
         });
-        json!({ "at": v3(p.at.round()), "size": side(p), "why": "pit", "falls_from": p.from.map(|f| v3(f.round())),
-            "edge_foot": foot, "edge_top": top, "climb": climb, "doors": [], "openers": [] })
+        json!({ "at": v3(p.at.round()), "size": side(p), "why": why, "falls_from": p.from.map(|f| v3(f.round())),
+            "edge_foot": foot, "edge_top": top, "climb": climb, "odds": odds.map(|o| (o * 100.0).round() / 100.0),
+            "doors": [], "openers": [] })
     });
     let shut = w.locked.iter().map(|s| {
         json!({ "at": v3(s.place.at.round()), "size": side(&s.place), "why": if s.lift { "lift" } else { "door" },
-            "falls_from": null, "edge_foot": null, "edge_top": null, "climb": null, "doors": s.gates, "openers": s.openers })
+            "falls_from": null, "edge_foot": null, "edge_top": null, "climb": null, "odds": null,
+            "doors": s.gates, "openers": s.openers })
     });
     pits.chain(shut).take(20).collect()
 }
@@ -330,6 +347,76 @@ mod tests {
         let climb = r["traps"][0]["climb"].as_f64().unwrap();
         assert!((96.0..=104.0).contains(&climb), "{r}");
         assert_eq!((&r["points"][0]["back"], &r["points"][1]["back"]), (&json!(false), &json!(true)), "{r}");
+    }
+
+    #[test]
+    fn a_way_back_through_a_narrow_window_is_told_and_through_a_wide_one_is_not() {
+        for (side, told) in [(24, true), (0, false)] {
+            // The passage is 40 over the floor of the first room, 40 or 64 wide.
+            let mut s = rooms(40, [700, 64, 44]);
+            if side > 0 {
+                let jamb = json!({ "min": [512, 160, 40], "max": [528, 160 + side, 152], "material": "custom/metal" });
+                ok(&mut s, "create_brush", jamb);
+            }
+            let r = check(&mut s, json!([[64, 64, 0], [900, 300, 40]]));
+            assert_eq!(codes(&r).contains(&"hard_way_back"), told, "{side}: {r}");
+            assert_eq!((&r["points"][0]["back"], &r["points"][1]["back"]), (&json!(!told), &json!(true)), "{r}");
+            if told {
+                let t = &r["traps"][0];
+                let here = (&t["why"], &t["climb"], &t["edge_foot"][2], &t["edge_top"][2]);
+                assert_eq!(here, (&json!("hard_jumps"), &json!(40.0), &json!(0.0), &json!(40.0)), "{t}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_way_back_with_many_jumps_is_told_when_each_of_them_may_fail() {
+        // Two crates lead out of the first room: three jumps of 40, each through a window 48 wide or not.
+        for (windows, told) in [(1, false), (3, true)] {
+            let mut s = rooms(120, [700, 64, 124]);
+            for (x, top) in [(384, 40), (448, 80)] {
+                let stair = json!({ "min": [x, 0, 0], "max": [x + 64, 384, top], "material": "custom/metal" });
+                ok(&mut s, "create_brush", stair);
+            }
+            for (x, low, high) in [(384, 40, 256), (448, 80, 256), (512, 120, 232)].into_iter().take(windows) {
+                for (south, north) in [(if x == 512 { 160 } else { 0 }, 168), (216, if x == 512 { 224 } else { 384 })] {
+                    let jamb =
+                        json!({ "min": [x, south, low], "max": [x + 8, north, high], "material": "custom/metal" });
+                    ok(&mut s, "create_brush", jamb);
+                }
+            }
+            let r = check(&mut s, json!([[64, 64, 0], [900, 300, 120]]));
+            assert_eq!(codes(&r).contains(&"hard_way_back"), told, "{windows}: {r}");
+            assert_eq!((&r["points"][0]["back"], &r["points"][1]["back"]), (&json!(!told), &json!(true)), "{r}");
+        }
+    }
+
+    #[test]
+    fn nobody_jumps_high_where_there_is_no_room_to_stand() {
+        for (ceiling, way) in [(71, "none"), (80, "jump")] {
+            let mut s = rooms(34, [64, 64, 4]);
+            let slab = json!({ "min": [128, 0, ceiling], "max": [512, 384, ceiling + 16], "material": "custom/metal" });
+            ok(&mut s, "create_brush", slab);
+            let r = check(&mut s, json!([[400, 192, 0], [800, 192, 34]]));
+            let ways = [&r["points"][0]["way"], &r["points"][1]["way"]];
+            assert_eq!(ways, [&json!("walk"), &json!(way)], "{ceiling}: {r}");
+        }
+    }
+
+    #[test]
+    fn a_player_crawls_through_a_low_opening() {
+        // The passage is 40 high: crouched, and no step higher. Then the same with a sill to jump on.
+        for (sill, way) in [(0, "walk"), (32, "jump")] {
+            let mut s = rooms(0, [64, 64, 4]);
+            for (low, high) in [(0, sill), (sill + 40, 112)] {
+                if low < high {
+                    let wall = json!({ "min": [512, 160, low], "max": [528, 224, high], "material": "custom/metal" });
+                    ok(&mut s, "create_brush", wall);
+                }
+            }
+            let r = check(&mut s, json!([[800, 192, 0]]));
+            assert_eq!((&r["points"][0]["way"], &r["points"][0]["back"]), (&json!(way), &json!(true)), "{r}");
+        }
     }
 
     #[test]

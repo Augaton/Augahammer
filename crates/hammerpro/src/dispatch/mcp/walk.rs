@@ -3,7 +3,7 @@
 //! open on a fall, the doors and the lifts that lock one in.
 
 use std::cell::{LazyCell, OnceCell};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use glam::DVec3;
@@ -23,6 +23,10 @@ pub(super) const CROUCH: f64 = 35.9;
 /// The highest step the engine climbs, and the highest edge a crouched jump reaches.
 const STEP: f64 = 18.0;
 const JUMP: f64 = 60.0;
+/// The highest edge one jumps on where there is no room to stand: the legs are already drawn up.
+const LOW_JUMP: f64 = 32.0;
+/// A way out that succeeds less often at the first try is told.
+const ODDS: f64 = 0.6;
 /// The flattest normal a player stands on.
 const FLOOR: f64 = 0.7;
 const DEEP: f64 = 32_768.0;
@@ -75,8 +79,8 @@ struct Obstacle<'a> {
 }
 
 pub(super) struct Map<'a> {
-    /// The brushes that stop a player.
-    walls: HashSet<u32, IdBuildHasher>,
+    /// The brushes that stop a player, and how low each goes.
+    walls: HashMap<u32, f64, IdBuildHasher>,
     /// What stops a player: these brushes, the triangles of the displacements and of the collision of the props.
     obstacles: Vec<Obstacle<'a>>,
     /// The ones of each block, and those too large to be put in every block they fill.
@@ -111,7 +115,7 @@ impl<'a> Map<'a> {
     fn new(state: &'a AppState) -> Self {
         let scene = state.doc.scene();
         let mut map = Map {
-            walls: HashSet::default(),
+            walls: HashMap::default(),
             obstacles: Vec::new(),
             near: HashMap::default(),
             large: Vec::new(),
@@ -139,7 +143,7 @@ impl<'a> Map<'a> {
                 if n.has_disp() {
                     map.add_displacements(n);
                 } else {
-                    map.walls.insert(*id);
+                    map.walls.insert(*id, n.geom.aabb.min.z);
                     map.add(ObjRef::Solid(*id), n.geom.aabb, Shape::Brush(n, OnceCell::new()));
                 }
             }
@@ -279,6 +283,55 @@ impl<'a> Map<'a> {
         hit
     }
 
+    /// How often the jump from `at` to `to` succeeds when a player aims at the best place around `at` and stands up to
+    /// some units beside it. In the game itself such a player gets 9 times of 10 through a window 64 wide, 6 through
+    /// 48, 5 through 40, 4 through 36. Walls keep the player in place; edges and low ceilings do not.
+    fn odds(&self, at: DVec3, to: DVec3) -> f64 {
+        const FINE: f64 = 4.0;
+        /// The best place is half a cell of the grid away at most, the player twice that from it.
+        const NEAR: i32 = (GRID / 2.0 / FINE) as i32;
+        const FAR: i32 = NEAR * 2;
+        const SIDE: i32 = NEAR + FAR;
+        const AIM: f64 = 8.0;
+        let (rise, across) = (DVec3::Z * (to.z - at.z + 1.0), (to - at).with_z(0.0));
+        // Nothing near the head all the way: no need to look closer.
+        let wide = DVec3::new(HALF * 2.0, HALF * 2.0, CROUCH / 2.0);
+        let middle = at - across.normalize_or_zero() * HALF + DVec3::Z * (CROUCH / 2.0);
+        let (low, high) = (middle + DVec3::Z * STEP, middle + rise.max(DVec3::Z * STEP));
+        if self.trace(low, high, wide).is_none() && self.trace(high, high + across, wide).is_none() {
+            return 1.0;
+        }
+        // Whether the jump succeeds from there. None: a wall is there.
+        let works = |x: i32, y: i32| {
+            let aside = at + DVec3::new(f64::from(x), f64::from(y), 0.0) * FINE;
+            let (over, None) = self.sweep(at, aside, CROUCH) else { return None };
+            let (foot, floor) = self.sweep(over, over - DVec3::Z * STEP, CROUCH);
+            let up = DVec3::Z * (to.z - foot.z + 1.0).max(0.0);
+            let stands = || self.sweep(foot, foot + DVec3::Z * 0.1, STAND).1.is_none();
+            if floor.is_none_or(|(_, h)| h.start_solid || h.normal.z < FLOOR) || up.z > LOW_JUMP && !stands() {
+                return Some(false);
+            }
+            let (top, head) = self.sweep(foot, foot + up, CROUCH);
+            let landed = || self.land(self.sweep(top, top + across, CROUCH).0, CROUCH);
+            Some(head.is_none() && landed().is_some_and(|p| p.z > to.z - STEP))
+        };
+        let square = |by: i32| (-by..=by).flat_map(move |x| (-by..=by).map(move |y| (x, y)));
+        let all: Vec<Option<bool>> = square(SIDE).map(|(x, y)| works(x, y)).collect();
+        let place = |x: i32, y: i32| all[((x + SIDE) * (SIDE * 2 + 1) + y + SIDE) as usize];
+        let share = |x: i32, y: i32| {
+            let (mut good, mut sum) = (0.0, 0.0);
+            for (a, b) in square(FAR) {
+                if let Some(works) = place(x + a, y + b) {
+                    let often = (-f64::from(a * a + b * b) * FINE * FINE / (2.0 * AIM * AIM)).exp();
+                    sum += often;
+                    good += if works { often } else { 0.0 };
+                }
+            }
+            good / sum
+        };
+        square(NEAR).filter(|(x, y)| place(*x, *y) == Some(true)).map(|(x, y)| share(x, y)).fold(0.0, f64::max)
+    }
+
     /// Where a player who is in the air at `from` lands. One slides down what is too steep to stand on.
     fn land(&self, from: DVec3, height: f64) -> Option<DVec3> {
         let (mut at, mut by, mut slides) = (from, STEP * 3.0, 0);
@@ -412,6 +465,11 @@ impl Graph {
         seen
     }
 
+    /// Whether only a jump leads from one node to the other.
+    fn leaps(&self, from: u32, to: u32) -> bool {
+        self.nodes[from as usize].to.iter().filter(|t| t.0 == to).all(|t| matches!(t.1, Way::Jump(_)))
+    }
+
     /// Floor area of these nodes, each standing for the ground around it that no other one covers.
     fn area(&self, of: &[u32]) -> f64 {
         let cells: HashSet<(i32, i32, i32)> = of
@@ -509,6 +567,73 @@ impl Graph {
     }
 }
 
+/// How often a player gets home from each place at the first try, along the easiest way.
+struct Easiest<'a> {
+    map: &'a Map<'a>,
+    graph: &'a Graph,
+    /// 0 where nothing is known.
+    odds: Vec<f64>,
+    next: Vec<u32>,
+    /// The jumps that were looked at.
+    jumps: HashMap<(u32, u32), f64>,
+}
+
+impl<'a> Easiest<'a> {
+    fn new(map: &'a Map<'a>, graph: &'a Graph) -> Self {
+        let n = graph.nodes.len();
+        Self { map, graph, odds: vec![0.0; n], next: vec![u32::MAX; n], jumps: HashMap::new() }
+    }
+
+    /// How often one gets from a place to the next one.
+    fn jump(&mut self, from: u32, to: u32) -> f64 {
+        if !self.graph.leaps(from, to) {
+            return 1.0;
+        }
+        let full = self.jumps.len() >= LOOKS;
+        let at = |i: u32| self.graph.nodes[i as usize].at;
+        let look = || if full { 1.0 } else { self.map.odds(at(from), at(to)) };
+        *self.jumps.entry((from, to)).or_insert_with(look)
+    }
+
+    /// From home backwards, the surest places first.
+    fn search(&mut self, from: &[Vec<u32>], home: &[bool]) {
+        // Odds as whole numbers: they have an order.
+        const FULL: f64 = 1e9;
+        let mut todo: BinaryHeap<(u64, u32)> =
+            (0..home.len() as u32).filter(|i| home[*i as usize]).map(|i| (FULL as u64, i)).collect();
+        todo.iter().for_each(|(_, i)| self.odds[*i as usize] = 1.0);
+        let mut done = vec![false; home.len()];
+        while let Some((_, i)) = todo.pop() {
+            if std::mem::replace(&mut done[i as usize], true) {
+                continue;
+            }
+            for s in &from[i as usize] {
+                if done[*s as usize] || self.odds[*s as usize] >= self.odds[i as usize] {
+                    continue;
+                }
+                let odds = self.odds[i as usize] * self.jump(*s, i);
+                if odds > self.odds[*s as usize] {
+                    (self.odds[*s as usize], self.next[*s as usize]) = (odds, i);
+                    todo.push(((odds * FULL) as u64, *s));
+                }
+            }
+        }
+    }
+
+    /// The jump that fails most often on the way home from there.
+    fn hardest(&mut self, mut i: u32) -> Option<(u32, u32)> {
+        let mut worst: Option<(f64, u32, u32)> = None;
+        while let Some(t) = Some(self.next[i as usize]).filter(|t| *t != u32::MAX) {
+            let odds = self.jump(i, t);
+            if odds < worst.map_or(1.0, |w| w.0) {
+                worst = Some((odds, i, t));
+            }
+            i = t;
+        }
+        worst.map(|(_, i, t)| (i, t))
+    }
+}
+
 /// A place and how large it is.
 #[derive(Debug)]
 pub(super) struct Place {
@@ -561,6 +686,8 @@ pub(super) struct Walk {
     pub(super) jump: Vec<Place>,
     /// Places one falls into and never leaves.
     pub(super) pits: Vec<Place>,
+    /// Places one only leaves with jumps that mostly fail, and how often all of them succeed at the first try.
+    pub(super) hard: Vec<(Place, f64)>,
     /// Covered floors that no spawn leads to.
     pub(super) unreached: Vec<Place>,
     /// Doors with a fall behind them: the door, the place, the height.
@@ -582,6 +709,8 @@ const PIT: f64 = 48.0 * 48.0;
 /// The highest edge told as a way out, and how many places without a way back get one.
 const EDGE: f64 = 256.0;
 const EXITS: usize = 24;
+/// How many jumps are looked at closely: the editor does not wait for more.
+const LOOKS: usize = 500;
 
 /// `points`: places to tell about, one by one.
 pub(super) fn walk(state: &AppState, spots: &[Spot], points: &[DVec3]) -> Walk {
@@ -611,7 +740,8 @@ pub(super) fn walk(state: &AppState, spots: &[Spot], points: &[DVec3]) -> Walk {
         }
     }
     let Some((g, first)) = explore(&map, &starts) else {
-        out.unfinished = Some(if starts.is_empty() { "no spawn is free" } else { "the map is too large" });
+        let late = "it takes over 3 seconds: the computer is busy, try again, or the map is too large";
+        out.unfinished = Some(if starts.is_empty() { "no spawn is free" } else { late });
         return out;
     };
     let forward = |jump: bool| {
@@ -637,17 +767,48 @@ pub(super) fn walk(state: &AppState, spots: &[Spot], points: &[DVec3]) -> Walk {
         out: None,
     };
     let set = |keep: &dyn Fn(usize) -> bool| (0..g.nodes.len()).map(keep).collect::<Vec<bool>>();
-    let mut pits: Vec<(Place, Vec<u32>)> =
-        g.pieces(&from, &set(&|i| all[i] && !back[i])).into_iter().map(|p| (place(&p, None, None), p)).collect();
-    pits.sort_by(|a, b| b.0.area.total_cmp(&a.0.area));
+    // The places of a set, the largest first.
+    let places = |of: &[bool]| {
+        let mut list: Vec<(Place, Vec<u32>)> =
+            g.pieces(&from, of).into_iter().map(|p| (place(&p, None, None), p)).collect();
+        list.sort_by(|a, b| b.0.area.total_cmp(&a.0.area));
+        list
+    };
+    // The ways into these places from others, and the highest fall among them.
+    let into = |nodes: &[u32], home: &[bool]| -> Vec<(u32, u32)> {
+        let ways = nodes.iter().flat_map(|i| from[*i as usize].iter().map(|s| (*s, *i)));
+        ways.filter(|(s, _)| home[*s as usize]).collect()
+    };
+    let fall = |ways: &[(u32, u32)]| {
+        let ends = ways.iter().map(|(s, i)| (g.nodes[*s as usize].at, g.nodes[*i as usize].at));
+        ends.max_by(|a, b| (a.0.z - a.1.z).total_cmp(&(b.0.z - b.1.z))).map(|f| f.0)
+    };
+    let mut pits = places(&set(&|i| all[i] && !back[i]));
     for (pit, nodes) in pits.iter_mut().take(EXITS) {
-        let falls = nodes.iter().flat_map(|i| from[*i as usize].iter().map(|s| (*s, *i)));
-        let falls =
-            falls.filter(|(s, _)| back[*s as usize]).map(|(s, i)| (g.nodes[s as usize].at, g.nodes[i as usize].at));
-        pit.from = falls.max_by(|a, b| (a.0.z - a.1.z).total_cmp(&(b.0.z - b.1.z))).map(|f| f.0);
+        pit.from = fall(&into(nodes, &back));
         pit.out = way_out(&map, &g, nodes, &back);
     }
     out.pits = pits.into_iter().map(|p| p.0).collect();
+    // Most places need no jump to get home. From the other ones, the way that succeeds most often.
+    let mut easy = Easiest::new(&map, &g);
+    easy.search(&from, &g.home(&from, &seeds, |a, b| !g.leaps(a, b)));
+    let mut toil = vec![false; g.nodes.len()];
+    let hard = set(&|i| all[i] && back[i] && (f64::MIN_POSITIVE..ODDS).contains(&easy.odds[i]));
+    for (mut place, nodes) in places(&hard) {
+        let ways = into(&nodes, &set(&|i| back[i] && !hard[i]));
+        // Who got in by such a jump gets out the same way.
+        if place.area < PIT || ways.iter().all(|(s, i)| easy.jump(*s, *i) < ODDS) {
+            continue;
+        }
+        place.from = fall(&ways);
+        let worst = nodes.iter().copied().min_by(|a, b| easy.odds[*a as usize].total_cmp(&easy.odds[*b as usize]));
+        place.out = worst.and_then(|i| easy.hardest(i)).map(|(i, t)| {
+            let (foot, top) = (g.nodes[i as usize].at, g.nodes[t as usize].at);
+            Exit { foot, top, climb: top.z - foot.z }
+        });
+        nodes.iter().for_each(|i| toil[*i as usize] = true);
+        out.hard.push((place, worst.map_or(0.0, |i| easy.odds[i as usize])));
+    }
     let gates = Gates::new(state, &map, &g);
     let (entered, closed) = gates.enter(&g, &first);
     let near_home = g.home(&from, &seeds, |a, b| gates.free(a, b));
@@ -679,7 +840,7 @@ pub(super) fn walk(state: &AppState, spots: &[Spot], points: &[DVec3]) -> Walk {
                 Some(i) if !walked[i] => "jump",
                 Some(_) => "walk",
             };
-            Point { at: *p, way, back: i.is_some_and(|i| entered[i] && back[i] && !held[i]) }
+            Point { at: *p, way, back: i.is_some_and(|i| entered[i] && back[i] && !held[i] && !toil[i]) }
         })
         .collect();
     let around = |s: &Spot| {
@@ -782,7 +943,7 @@ fn flights(map: &Map<'_>, g: &Graph) -> Vec<Place> {
         for (t, way) in &g.nodes[i as usize].to {
             let rise = g.nodes[*t as usize].at.z - at.z;
             if let Way::Jump(Some(o @ ObjRef::Solid(id))) = way
-                && map.walls.contains(id)
+                && map.walls.contains_key(id)
                 && rise <= LEDGE
             {
                 let same = below.iter().filter(|s| (s.3 - rise).abs() < 1.0).max_by_key(|s| s.0);
@@ -862,7 +1023,12 @@ fn explore(map: &Map<'_>, starts: &[DVec3]) -> Option<(Graph, Vec<u32>)> {
         // What a ladder or water does not reach, only the lift does.
         let free = swim.max(highest(&mut map.up.iter().filter(|u| u.1.is_none()).map(|u| &u.0))) + JUMP;
         let by = map.up.iter().filter(|u| u.0.expand(1.0).contains_point(body)).find_map(|u| u.1);
-        let high = LazyCell::new(|| top(JUMP, CROUCH).0);
+        let high = LazyCell::new(|| top(if stands { JUMP } else { LOW_JUMP }, CROUCH).0);
+        // How high the feet may be to pass under what stops a player.
+        let under = |by: ObjRef| match by {
+            ObjRef::Solid(id) => map.walls.get(&id).map(|low| low - at.z - CROUCH - 0.1).filter(|rise| *rise >= 0.0),
+            _ => None,
+        };
         // One gets off a lift at every floor.
         let floors = (1..).map(|n| f64::from(n) * JUMP / 2.0).take_while(|rise| *rise < ride);
         let carried =
@@ -878,7 +1044,7 @@ fn explore(map: &Map<'_>, starts: &[DVec3]) -> Option<(Graph, Vec<u32>)> {
         // The wall of a brush or an edge, and no slope, rock nor tree: these are everywhere on a terrain, and no door
         // is in them.
         let tight = first.iter().any(|(p, _)| match p {
-            Err((o, h)) => map.walls.contains(&o.id()) && matches!(o, ObjRef::Solid(_)) && h.normal.z < FLOOR,
+            Err((o, h)) => map.walls.contains_key(&o.id()) && matches!(o, ObjRef::Solid(_)) && h.normal.z < FLOOR,
             Ok(None) => true,
             Ok(Some(p)) => at.z - p.z > GRID * 2.0,
         });
@@ -897,12 +1063,19 @@ fn explore(map: &Map<'_>, starts: &[DVec3]) -> Option<(Graph, Vec<u32>)> {
             if (!goes || level && !tight) && ride == 0.0 {
                 continue;
             }
+            let over = |from: DVec3| map.step(from, dir * GRID, CROUCH);
             // One step, or a fall.
             let mut close = if odd(dir) { first } else { map.step(low, dir * GRID, tall) };
             if tall > CROUCH && !matches!(close, Ok(Some(_))) {
-                close = map.step(*bent, dir * GRID, CROUCH).or(close);
+                close = match over(*bent) {
+                    Err(by) if close.is_err() => Err(by),
+                    Err(_) => close,
+                    there => there,
+                };
             }
-            if let Ok(Some(p)) = close {
+            // Under a low lintel the feet stay near the floor.
+            let crawl = |by| under(by).filter(|rise| *rise <= STEP).and_then(|rise| over(top(rise, CROUCH).0).ok()?);
+            if let Some(p) = close.unwrap_or_else(|(by, _)| crawl(by)) {
                 to.extend(node(&mut g, p).map(|n| (n, Way::Walk)));
             }
             if lift > 0.0 {
@@ -912,13 +1085,17 @@ fn explore(map: &Map<'_>, starts: &[DVec3]) -> Option<(Graph, Vec<u32>)> {
                     let way = by.filter(|_| top.z - at.z > free).map_or(Way::Walk, Way::Ride);
                     to.extend(p.map(|n| (n, way)));
                 }
-            } else if !level
-                && !matches!(close, Ok(Some(_)))
-                && let Ok(Some(p)) = map.step(*high, dir * GRID, CROUCH)
-                && p.z > at.z
-            {
-                let way = Way::Jump(first.err().or(close.err()).map(|(o, _)| o));
-                to.extend(node(&mut g, p).map(|n| (n, way)));
+            } else if !level && !matches!(close, Ok(Some(_))) {
+                let stop = first.err().or(close.err()).map(|(o, _)| o);
+                // The lintel of a window may stop the highest jump and not a lower one.
+                let highest = if stands { JUMP } else { LOW_JUMP };
+                let lower = |by| under(by).filter(|rise| *rise > STEP && *rise < highest);
+                let landed = over(*high).unwrap_or_else(|(by, _)| over(top(lower(by)?, CROUCH).0).ok()?);
+                if let Some(p) = landed
+                    && p.z > at.z
+                {
+                    to.extend(node(&mut g, p).map(|n| (n, Way::Jump(stop))));
+                }
             }
         }
         for (b, there, by) in &map.jumps {
